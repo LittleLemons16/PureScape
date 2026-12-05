@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { G, CONFIG, Bus, $, log, escapeHtml, sanitizeName, clamp, dist2d, angleLerp, damp } from './config.js';
 import { Audio } from './audio.js';
 import { combatLevel, levelsSnapshot, SKILLS, totalLevel } from './skills.js';
-import { ITEMS, promptNumber, getBonuses, openModal, closeModal, refreshModal, modalType, slotHtml, addItem, removeItem, countItem, canAdd, freeSlots, choose, closeDialogue, isStack } from './inventory.js';
+import { ITEMS, promptNumber, getBonuses, openModal, closeModal, refreshModal, modalType, slotHtml, addItem, removeItem, countItem, canAdd, freeSlots, choose, closeDialogue, isStack, itemStats } from './inventory.js';
 import { createHumanoid, setHumanoidGear, animateModel, playOneShot, setOverheadIcon, gearOf } from './player.js';
 import { makeTextSprite, makeHpBar, registerEntity, unregisterEntity, syncProxy, groundY, regionAt, depleteResource } from './world.js';
 import { attackTarget, damagePlayer, hitsplat, spawnGroundItem, activeOverhead, launchProjectile, applyRemoteMobs, applyRemoteMobDead } from './combat.js';
@@ -750,7 +750,7 @@ function openTrade(rp) {
 function offeredCount(id) { return trade.mine.filter((x) => x.id === id).reduce((a, x) => a + x.qty, 0); }
 function buildTrade(body) {
   if (!trade) return;
-  const offerGrid = (list) => list.length ? list.map((x) => `<div class="slot filled" title="${escapeHtml(ITEMS[x.id].name)}">${slotHtml(x.id, x.qty)}</div>`).join('') : '<span class="muted small">Nothing offered.</span>';
+  const offerGrid = (list) => list.length ? list.map((x) => `<div class="slot filled" title="${escapeHtml(ITEMS[x.id].name + (itemStats(x.id) ? ' — ' + itemStats(x.id) : ''))}">${slotHtml(x.id, x.qty)}</div>`).join('') : '<span class="muted small">Nothing offered.</span>';
   const value = (list) => list.reduce((a, x) => a + ITEMS[x.id].value * x.qty, 0);
   body.innerHTML = `
     <div class="trade-wrap">
@@ -763,7 +763,7 @@ function buildTrade(body) {
     <div class="inv-grid mini" style="grid-template-columns:repeat(7,1fr)">${G.inventory.map((s, i) => {
       if (!s) return '<div class="slot"></div>';
       const left = s.qty - (isStack(s.id) ? offeredCount(s.id) : 0);
-      return `<div class="slot ${left > 0 ? 'filled' : ''}" data-ii="${i}">${left > 0 ? slotHtml(s.id, left) : ''}</div>`;
+      return `<div class="slot ${left > 0 ? 'filled' : ''}" data-ii="${i}" title="${left > 0 ? escapeHtml(ITEMS[s.id].name + (itemStats(s.id) ? ' — ' + itemStats(s.id) : '')) : ''}">${left > 0 ? slotHtml(s.id, left) : ''}</div>`;
     }).join('')}</div>
     <div class="trade-actions"><button class="btn btn-primary" id="trade-accept" ${trade.myAccept ? 'disabled' : ''}>Accept</button><button class="btn" id="trade-decline">Decline</button></div>`;
   body.querySelector('#trade-coins')?.addEventListener('click', () => promptNumber('How many coins?', (v) => { const have = G.coins || 0; const already = trade.mine.filter((x) => x.id === 'coins').reduce((a, x) => a + x.qty, 0); const n = Math.min(v, have - already); if (n <= 0) return; const ex = trade.mine.find((x) => x.id === 'coins'); if (ex) ex.qty += n; else trade.mine.push({ id: 'coins', qty: n }); changed(); openTrade2(); }));

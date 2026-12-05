@@ -585,7 +585,7 @@ function qtyLabel(q) {
 export function tipAttr(st) {
   if (!st || !ITEMS[st.id]) return '';
   const d = ITEMS[st.id];
-  return ` data-tip="${escapeHtml(d.name + (st.qty > 1 ? ' × ' + formatNum(st.qty) : ''))}" data-ex="${escapeHtml(typeof d.examine === 'string' ? d.examine : '')}"`;
+  return ` data-tip="${escapeHtml(d.name + (st.qty > 1 ? ' × ' + formatNum(st.qty) : ''))}" data-ex="${escapeHtml(typeof d.examine === 'string' ? d.examine : '')}" data-st="${escapeHtml(itemStats(st.id))}"`;
 }
 let tipEl = null;
 function hideTip() { if (tipEl) tipEl.classList.add('hidden'); }
@@ -594,7 +594,7 @@ export function enableStorageUi(body) {
   // --- tooltip
   const showTip = (e, el) => {
     if (!tipEl) { tipEl = document.createElement('div'); tipEl.id = 'item-tip'; document.body.appendChild(tipEl); }
-    tipEl.innerHTML = `<b>${escapeHtml(el.dataset.tip)}</b>${el.dataset.ex ? `<br><span>${escapeHtml(el.dataset.ex)}</span>` : ''}`;
+    tipEl.innerHTML = `<b>${escapeHtml(el.dataset.tip)}</b>${el.dataset.st ? `<br><span style="color:#ffd070">${escapeHtml(el.dataset.st)}</span>` : ''}${el.dataset.ex ? `<br><span>${escapeHtml(el.dataset.ex)}</span>` : ''}`;
     tipEl.classList.remove('hidden');
     const w = tipEl.offsetWidth, h = tipEl.offsetHeight;
     tipEl.style.left = Math.max(4, Math.min(window.innerWidth - w - 4, e.clientX + 14)) + 'px';
@@ -606,6 +606,14 @@ export function enableStorageUi(body) {
     if (el && body.contains(el)) showTip(e, el); else hideTip();
   });
   body.addEventListener('pointerleave', hideTip);
+  // touch: press and hold an item to read its stats
+  let holdT = 0;
+  body.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse') return;
+    const el = e.target.closest && e.target.closest('[data-tip]'); clearTimeout(holdT);
+    if (el && body.contains(el)) { const cx = e.clientX, cy = e.clientY; holdT = setTimeout(() => { showTip({ clientX: cx, clientY: cy }, el); setTimeout(hideTip, 3500); }, 420); }
+  });
+  ['pointerup', 'pointercancel', 'pointermove'].forEach((ev) => body.addEventListener(ev, (e) => { if (e.pointerType !== 'mouse') clearTimeout(holdT); }));
   // --- drag a backpack item onto another backpack slot to swap them
   let dragging = false;
   body.querySelectorAll('.inv-grid [data-ii]').forEach((el) => {
@@ -1455,16 +1463,16 @@ export function openShop(shopId) {
     const have = sel ? countItem(sel.id) : 0;
     const qtyNow = sel ? (sel.side === 'sell' ? Math.min(shopQty, have) : shopQty) : 0;
     const detail = sel
-      ? `<div class="shop-detail-card"><img src="${getIcon(sel.id, 1)}" alt=""><div class="sd-text"><div class="sd-name">${escapeHtml(ITEMS[sel.id].name)}</div><div class="sd-sub muted">${escapeHtml(ITEMS[sel.id].examine || '')}</div><div class="sd-price">${sel.side === 'buy' ? 'Costs' : 'Sells for'} <b>${formatNum(unit)}</b> gp each${sel.side === 'sell' ? ` · you have ${formatNum(have)}` : ''}</div></div>
+      ? `<div class="shop-detail-card"><img src="${getIcon(sel.id, 1)}" alt=""><div class="sd-text"><div class="sd-name">${escapeHtml(ITEMS[sel.id].name)}</div><div class="sd-sub muted">${escapeHtml(ITEMS[sel.id].examine || '')}</div>${itemStats(sel.id) ? `<div class="sd-sub" style="color:#ffd070">${escapeHtml(itemStats(sel.id))}</div>` : ''}<div class="sd-price">${sel.side === 'buy' ? 'Costs' : 'Sells for'} <b>${formatNum(unit)}</b> gp each${sel.side === 'sell' ? ` · you have ${formatNum(have)}` : ''}</div></div>
           <div class="sd-btns"><button class="btn btn-primary" id="shop-confirm">${sel.side === 'buy' ? 'Buy' : 'Sell'} ${qtyNow} for ${formatNum(unit * qtyNow)} gp</button><button class="btn" id="shop-back">← Back</button></div></div>`
       : '<div class="shop-detail-hint muted">Click an item to look at it. You then choose <b>Buy</b> (or <b>Sell</b>) and can go <b>Back</b>.</div>';
     body.innerHTML = `
       <div class="shop-coins">Your coins: <b>${formatNum(countItem('coins'))}</b></div>
       <div class="bank-wrap">
-        <div class="shop-grid">${shop.stock.map((id) => `<div class="slot filled shop-item ${sel && sel.side === 'buy' && sel.id === id ? 'sel' : ''}" data-id="${id}" title="${escapeHtml(ITEMS[id].name)} — ${formatNum(price(id, shop.sellRate))} gp">${slotHtml(id, 1)}<span class="price">${formatNum(price(id, shop.sellRate))}</span></div>`).join('')}</div>
+        <div class="shop-grid">${shop.stock.map((id) => `<div class="slot filled shop-item ${sel && sel.side === 'buy' && sel.id === id ? 'sel' : ''}" data-id="${id}" title="${escapeHtml(ITEMS[id].name)} — ${formatNum(price(id, shop.sellRate))} gp${itemStats(id) ? '\n' + escapeHtml(itemStats(id)) : ''}">${slotHtml(id, 1)}<span class="price">${formatNum(price(id, shop.sellRate))}</span></div>`).join('')}</div>
         <div class="bank-side">
           <div class="side-title">Inventory (sell)</div>
-          <div class="inv-grid mini">${G.inventory.map((s, i) => `<div class="slot ${s ? 'filled' : ''} ${s && sel && sel.side === 'sell' && sel.id === s.id ? 'sel' : ''}" data-ii="${i}" title="${s ? escapeHtml(ITEMS[s.id].name) + ' — sells for ' + Math.floor(ITEMS[s.id].value * shop.buyRate) + ' gp' : ''}">${s ? slotHtml(s.id, s.qty) : ''}</div>`).join('')}</div>
+          <div class="inv-grid mini">${G.inventory.map((s, i) => `<div class="slot ${s ? 'filled' : ''} ${s && sel && sel.side === 'sell' && sel.id === s.id ? 'sel' : ''}" data-ii="${i}" title="${s ? escapeHtml(ITEMS[s.id].name) + ' — sells for ' + Math.floor(ITEMS[s.id].value * shop.buyRate) + ' gp' + (itemStats(s.id) ? '\n' + escapeHtml(itemStats(s.id)) : '') : ''}">${s ? slotHtml(s.id, s.qty) : ''}</div>`).join('')}</div>
         </div>
       </div>
       ${detail}
