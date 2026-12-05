@@ -237,6 +237,14 @@ const TOWN_FLATS = [
   [-450, 452, 48, 0.8],     // Duskhollow Abbey
   [-400, -400, 24, 2.0],    // Drake's Roost
 ];
+// (the levelled zones are looked up by map cell: heightAt runs millions of times while the world loads, so it only checks the few zones near the point)
+const flatGrid = new Map();
+const flatKey = (cx, cz) => ((cx + 64) << 8) | (cz + 64);
+function indexFlat(t) {
+  const x0 = Math.floor((t[0] - t[2]) / 64), x1 = Math.floor((t[0] + t[2]) / 64), z0 = Math.floor((t[1] - t[2]) / 64), z1 = Math.floor((t[1] + t[2]) / 64);
+  for (let cx = x0; cx <= x1; cx++) for (let cz = z0; cz <= z1; cz++) { const k = flatKey(cx, cz); let l = flatGrid.get(k); if (!l) flatGrid.set(k, l = []); l.push(t); }
+}
+TOWN_FLATS.forEach(indexFlat);
 const COAST_FLATS = [
   [612, 60, 46, 0.6],       // Saltmere Harbor (applied after the coast)
   [628, 250, 24, 0.5],      // Smugglers' Cove
@@ -316,7 +324,7 @@ function coastInfo(x, z) {
 
 /** Level the ground under a town built at run time (markets, castles). Chunks already cached are rebuilt from the new height. */
 export function addFlatZone(x, z, r, level) {
-  TOWN_FLATS.push([x, z, r, level]);
+  const nz = [x, z, r, level]; TOWN_FLATS.push(nz); indexFlat(nz);
   for (let cj = 0; cj < NCH; cj++) for (let ci = 0; ci < NCH; ci++) {
     const c = chunks[ci + cj * NCH];
     if (!c || !c.vh || c.mesh) continue;
@@ -341,7 +349,7 @@ export function heightAt(x, z) {
     h = flatten(h, x, z, 140, -40, 10, 0.6);
     h = lerp(h, -1.2, smoothstep(44, 30, dist2d(x, z, -158, 18)));
   }
-  for (const t of TOWN_FLATS) h = flatten(h, x, z, t[0], t[1], t[2], t[3]);
+  { const fl = flatGrid.get(flatKey(Math.floor(x / 64), Math.floor(z / 64))); if (fl) for (const t of fl) h = flatten(h, x, z, t[0], t[1], t[2], t[3]); }
   // Dwarven Mine canyon (fades out beyond the mine so the Frostspire road can pass)
   if (z < -50 && z > -270) {
     const d = Math.abs(x - 8);
@@ -3224,7 +3232,7 @@ function buildShoreMap() {
 
 const MAP_RES = 2;
 function buildOverviewMap() {
-  const S = 800;
+  const S = 400;   // a coarse first look (the sharp tiles are painted in the background right after): a quarter of the loading work
   const small = document.createElement('canvas');
   small.width = small.height = S;
   const sctx = small.getContext('2d');
@@ -3248,14 +3256,15 @@ function buildOverviewMap() {
   drawMapOverlays(ctx, null);
   const pend = W.pendingTiles;
   W.pendingTiles = [];
-  for (const c of pend) paintChunkTile(c);
+  // (the sharp map tiles are painted AFTER the game has opened, a few per moment, never all at once during loading)
   // Paint the rest of the island in the background (nearest chunks first) so the whole map is sharp, not just where you've been
   const order = [];
   for (let j = 0; j < NCH; j++) for (let i = 0; i < NCH; i++) order.push({ x0: i * CHUNK - HALF, z0: j * CHUNK - HALF });
   order.sort((a, b) => Math.hypot(a.x0 + CHUNK / 2, a.z0 + CHUNK / 2) - Math.hypot(b.x0 + CHUNK / 2, b.z0 + CHUNK / 2));
   let qi = 0;
   const paintNext = () => { if (qi >= order.length) return; paintChunkTile(order[qi++]); setTimeout(paintNext, 25); };
-  setTimeout(paintNext, 1500);
+  order.unshift(...pend);                               // the chunks built during loading first, then the rest, a few per moment
+  setTimeout(paintNext, 2500);
 }
 
 /** Buildings, walls, bridges, docks and the PvP ditch. clip = {x0,z0,x1,z1} in world units or null. */
