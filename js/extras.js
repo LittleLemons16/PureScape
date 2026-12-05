@@ -53,7 +53,7 @@ function placePen(wx, wz, w, d, type, n) {
       if (Math.hypot(x, z) < 45 || onWalkway(x, z, ww / 2 + 4) || inSafeZone(x, z, ww, dd)) continue;
       let lo = 1e9, hi = -1e9, sum = 0, cnt = 0;
       for (const fx of [-0.5, 0, 0.5]) for (const fz of [-0.5, 0, 0.5]) { const h = heightAt(x + fx * ww, z + fz * dd); lo = Math.min(lo, h); hi = Math.max(hi, h); sum += h; cnt++; }
-      if (hi - lo < 2.4 && clearSpot(x, z, ww, dd, true) && roadFree(x, z, ww, dd, 3)) {
+      if (hi - lo < 2.4 && clearSpot(x, z, ww, dd, true) && roadFree(x, z, ww, dd, 3) && !WB.W.buildingsMap.some((b) => b.x1 > x - ww * 0.8 - 6 && b.x0 < x + ww * 0.8 + 6 && b.z1 > z - dd * 0.8 - 6 && b.z0 < z + dd * 0.8 + 6)) {
         WB.addFlatZone(x, z, Math.hypot(ww / 2, dd / 2) / 0.65 + 2, Math.max(0.35, sum / cnt));
         for (const t of WB.W.trees) if (!t.removed && Math.abs(t.pos.x - x) < ww / 2 + 2 && Math.abs(t.pos.z - z) < dd / 2 + 2) dropTree(t);   // level the paddock, so no fence post or animal sinks into a slope
         PENS.push([x, z, ww, dd]); WB.W.roadAvoid.push({ x0: x - ww / 2, z0: z - dd / 2, x1: x + ww / 2, z1: z + dd / 2 }); pen(x, z, ww, dd, type, Math.max(6, Math.round(n * k0))); return true; }
@@ -68,7 +68,7 @@ function placeWheat(wx, wz, w, d) {
     if (Math.hypot(x, z) < 45 || onWalkway(x, z, w / 2 + 4) || inSafeZone(x, z, w, d)) continue;
     let lo = 1e9, hi = -1e9, sum = 0, cnt = 0;
     for (const fx of [-0.5, 0, 0.5]) for (const fz of [-0.5, 0, 0.5]) { const h = heightAt(x + fx * w, z + fz * d); lo = Math.min(lo, h); hi = Math.max(hi, h); sum += h; cnt++; }
-    if (hi - lo < 2.4 && clearSpot(x, z, w + 2, d + 2, true) && roadFree(x, z, w, d, 3) && !inPen(x, z, w / 2, d / 2, 3)) {
+    if (hi - lo < 2.4 && clearSpot(x, z, w + 2, d + 2, true) && roadFree(x, z, w, d, 3) && !inPen(x, z, w / 2, d / 2, 3) && !WB.W.buildingsMap.some((b) => b.x1 > x - w * 0.8 - 6 && b.x0 < x + w * 0.8 + 6 && b.z1 > z - d * 0.8 - 6 && b.z0 < z + d * 0.8 + 6)) {
       WB.addFlatZone(x, z, Math.hypot(w / 2, d / 2) / 0.65 + 2, Math.max(0.35, sum / cnt));
       for (const t of WB.W.trees) if (!t.removed && Math.abs(t.pos.x - x) < w / 2 + 2 && Math.abs(t.pos.z - z) < d / 2 + 2) dropTree(t);
       PENS.push([x, z, w + 2, d + 2]); WB.W.roadAvoid.push({ x0: x - w / 2 - 1, z0: z - d / 2 - 1, x1: x + w / 2 + 1, z1: z + d / 2 + 1 });
@@ -431,8 +431,9 @@ function buildSkillSites() {
         const n = 12;
         for (let i = 0; i <= n; i++) {
           const fx = cx - hw + (W2 * i) / n, py = H(fx, fz);
+          if (roadDist(fx, fz) < 3.2) continue;                                              // open where a trail crosses the yard
           B.box(0.22, 1.3, 0.22, '#6a4a2a', fx, py + 0.6, fz);
-          if (i < n) { const mx = fx + W2 / n / 2, my = (py + H(fx + W2 / n, fz)) / 2; B.box(W2 / n, 0.07, 0.07, '#c8b070', mx, my + 1.05, fz); }
+          if (i < n && roadDist(fx + W2 / n, fz) >= 3.2) { const mx = fx + W2 / n / 2, my = (py + H(fx + W2 / n, fz)) / 2; B.box(W2 / n, 0.07, 0.07, '#c8b070', mx, my + 1.05, fz); }
         }
       }
       const sx = cx - hw - 1.5, sy = H(sx, cz);
@@ -680,7 +681,9 @@ function castle(site) {
   lazyNpc('lord', pickOf(FIRST), kx - away[0] * 8.5, kz - away[1] * 8.5, 1);
   lazyNpc('steward', pickOf(FIRST), cx - away[0] * 2 + perp[0] * 4, cz - away[1] * 2 + perp[1] * 4, 1);
   lazyNpc('scholar', pickOf(FIRST), cx + R(-6, 6), cz + R(-6, 6), 5);
-  addRoadSegment(cx + gp[0], cz + gp[1], nr.x, nr.z);
+  { // out of the gate straight away from the wall (never along it), then on to the trail
+    const gl = Math.hypot(gp[0], gp[1]) || 1, ux = gp[0] / gl, uz = gp[1] / gl, ox = cx + gp[0] + ux * 9, oz = cz + gp[1] + uz * 9;
+    addRoadSegment(cx + gp[0], cz + gp[1], ox, oz); addRoadSegment(ox, oz, nr.x, nr.z); }
   WB.lantern(cx + gp[0] * 1.3 + (horizG ? 3 : 0), cz + gp[1] * 1.3 + (horizG ? 0 : 3)); WB.lantern(cx + gp[0] * 1.3 - (horizG ? 3 : 0), cz + gp[1] * 1.3 - (horizG ? 0 : 3));
   MAP_LABELS.push({ name: cname, x: cx, z: cz - S - 6, t: 'town', min: 0.3 });
   return cname;
@@ -801,7 +804,7 @@ function buildMarketAndCastles() {
   const hubs = () => [...HUBS, ...CITIES];
   const towns = findSite(4, { spacing: 150, rad: 22, flatTol: 2.4, level: 58, roadMin: 30, roadMax: 95, near: (x, z) => { const g = Math.min(...hubs().map(([hx, hz]) => Math.hypot(hx - x, hz - z))); return g > 130 && g < 240; } });
   for (const t of towns) { clearArea(t.cx, t.cz, 40); marketTown(t); }
-  const castles = findSite(5, { spacing: 150, rad: 26, flatTol: 3.2, level: 44, roadMin: 16, roadMax: 110, minOrigin: 160 });
+  const castles = findSite(5, { spacing: 150, rad: 26, flatTol: 3.2, level: 44, roadMin: 30, roadMax: 130, minOrigin: 160 });
   for (const c of castles) { clearArea(c.cx, c.cz, 28); castle(c); }
 }
 
@@ -883,6 +886,21 @@ function highmarchStreets() {
   for (const u of [-36, -24, 24, 36]) { WB.lantern(cx + u, cz + 3.4); WB.lantern(cx - 3.4, cz + u); }
 }
 const pickOf = (a) => a[Math.floor(rnd() * a.length)];
+/** Nearest point on the trail network that a footpath can reach WITHOUT running along or through a castle / city wall. */
+function nearestOpenRoadPoint(x, z) {
+  const walls = WB.W.wallsMap, sd = (px, pz, a, b, c, d) => { const dx = c - a, dz = d - b, t = Math.max(0, Math.min(1, ((px - a) * dx + (pz - b) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(px - a - dx * t, pz - b - dz * t); };
+  const clear = (px, pz) => { for (let t = 0; t <= 1.001; t += 0.05) { const qx = x + (px - x) * t, qz = z + (pz - z) * t; for (const [a, b, c, d] of walls) if (sd(qx, qz, a, b, c, d) < 3.2) return false; } return true; };
+  let best = null, bd = 1e9;
+  for (const [ax, az, bx, bz] of SEGS) {
+    const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
+    for (const t of [0, 0.25, 0.5, 0.75, 1]) {                                           // sample along each trail so a clear point is found even if the closest one is hemmed in
+      const px = ax + dx * t, pz = az + dz * t, d = Math.hypot(px - x, pz - z);
+      if (d < bd && clear(px, pz)) { bd = d; best = { x: px, z: pz, d }; }
+    }
+    void L2;
+  }
+  return best;
+}
 function buildVillages() {
   const placed = [], bm = WB.W.buildingsMap;
   const cands = [];
@@ -911,7 +929,7 @@ function buildVillages() {
   const makeVillage = (cx, cz, road) => { gapNow = 3; try { return makeVillage0(cx, cz, road); } finally { gapNow = GAP; } };
   const makeVillage0 = (cx, cz, road) => {
     const st = styleAt(cx, cz), perSide = 3 + Math.floor(rnd() * 2);
-    const nr0 = road ? null : nearestRoadPoint(cx, cz);
+    const nr0 = road ? null : (nearestOpenRoadPoint(cx, cz) || nearestRoadPoint(cx, cz));
     const alongX = road ? Math.abs(road[2] - road[0]) >= Math.abs(road[3] - road[1]) : (!nr0 || Math.abs(nr0.x - cx) >= Math.abs(nr0.z - cz));
     const dirSign = nr0 ? Math.sign(alongX ? nr0.x - cx : nr0.z - cz) || 1 : 1;
     // centre line of the street at an along-street coordinate u
@@ -1087,7 +1105,9 @@ export function buildExtras() {
   tidySpawns();
   ensureBosses();           // optional world bosses must never be lost to the clean-up passes (runs after every town, market and village exists)
   connectDoors();
+  WB.settleScenery();            // every tree and rock back on the final (levelled) ground
   clearTreesFromPaths();
+  WB.flushFences();              // fences last: they leave an opening wherever a trail crosses
   carveRoads();
   recolorChunks();
 }

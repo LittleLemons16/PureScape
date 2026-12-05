@@ -2009,7 +2009,7 @@ function wheatField(x0, z0, x1, z1) {
     });
   }
 }
-function fence(x0, z0, x1, z1, color = '#7a5a32', opts = {}) {
+function drawFence(x0, z0, x1, z1, color = '#7a5a32', opts = {}) {
   const len = Math.hypot(x1 - x0, z1 - z0);
   const n = Math.max(1, Math.round(len / 2));
   const ang = Math.atan2(x1 - x0, z1 - z0);
@@ -2017,11 +2017,13 @@ function fence(x0, z0, x1, z1, color = '#7a5a32', opts = {}) {
     const t = i / n;
     const x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
     if (opts.gapAt !== undefined && Math.abs((z0 === z1 ? x : z) - opts.gapAt) < 1.6) continue;
+    if (roadDist(x, z) < 2.5) continue;                                   // a fence never stands on a trail: leave it open
     const y = heightAt(x, z);
     B.box(0.18, 1.2, 0.18, color, x, y + 0.6, z);
     if (i < n) {
       const xm = x0 + (x1 - x0) * (t + 0.5 / n), zm = z0 + (z1 - z0) * (t + 0.5 / n);
       if (opts.gapAt !== undefined && Math.abs((z0 === z1 ? xm : zm) - opts.gapAt) < 1.6) continue;
+      if (roadDist(xm, zm) < 2.5) continue;
       const ym = heightAt(xm, zm);
       B.boxR(0.08, 0.12, len / n, color, xm, ym + 0.85, zm, 0, ang, 0);
       B.boxR(0.08, 0.12, len / n, color, xm, ym + 0.45, zm, 0, ang, 0);
@@ -2033,7 +2035,29 @@ function fence(x0, z0, x1, z1, color = '#7a5a32', opts = {}) {
     const t = i / steps;
     const x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
     if (opts.gapAt !== undefined && Math.abs((z0 === z1 ? x : z) - opts.gapAt) < 1.6) continue;
+    if (roadDist(x, z) < 2.5) continue;
     blockCircle(x, z, 0.45);
+  }
+}
+let fenceQueue = [];      // fences are drawn LAST, once every trail exists, so none ever stands across a trail
+let fencesDeferred = true;
+function fence(...args) { if (fencesDeferred) fenceQueue.push(args); else drawFence(...args); }
+/** Draws every queued fence (with openings wherever a trail crosses). Called once the world's trails are all laid. */
+function flushFences() { fencesDeferred = false; const q = fenceQueue; fenceQueue = []; for (const a of q) drawFence(...a); }
+/** After all ground levelling is done: put every tree and rock back on the final ground (they were placed on the old height). */
+function settleScenery() {
+  for (const t of W.trees) {
+    if (t.removed || !t.group) continue;
+    const y = heightAt(t.pos.x, t.pos.z), dy = y - t.group.position.y;
+    if (Math.abs(dy) < 0.01) continue;
+    t.group.position.y = y; t.pos.y = y; t.group.updateMatrixWorld(true);
+    if (t.ao) t.ao.position.y += dy;
+  }
+  for (const r of W.rocks) {
+    if (!r.group) continue;
+    const y = heightAt(r.pos.x, r.pos.z), dy = y - r.group.position.y;
+    if (Math.abs(dy) < 0.01) continue;
+    r.group.position.y = y; r.pos.y = y; r.group.updateMatrixWorld(true);
   }
 }
 
@@ -3580,7 +3604,7 @@ export const MAP_LABELS = [
 export const WB = {
   get B() { return B; },
   get scene() { return scene_; },
-  W, decks, setDeckInside, clipRoadsFromBox, wheatField, building, addFlatZone, addNPC, addTree, addRock, addFishSpot, addFireEntity, lantern, fence,
+  W, decks, setDeckInside, clipRoadsFromBox, wheatField, flushFences, settleScenery, building, addFlatZone, addNPC, addTree, addRock, addFishSpot, addFireEntity, lantern, fence,
   registerEntity, blockCircle, blockRect, unblockRect, blockSeg, setRect, occMark, makeWaterMaterial,
   rr: (a, b) => rr(a, b), rng: () => rng(), Batcher,
 };
