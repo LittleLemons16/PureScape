@@ -1251,3 +1251,5 @@ body.mobile #dialogue { max-height: calc(100vh - 16px); }
 #panel-inventory .inv-head > * { min-width: 0; flex-shrink: 1; }
 #panel-inventory .inv-head .pouch { overflow: hidden; text-overflow: ellipsis; flex: 1 1 auto; text-align: center; }
 #panel-inventory .inv-head .inv-sort, #panel-inventory .inv-head .belt-btn { flex: 0 0 auto; padding: 2px 7px; }
+
+.smith-item .si-stats { display: block; margin-top: 2px; font-size: 10px; line-height: 1.25; color: #b8e0a0; font-weight: normal; }

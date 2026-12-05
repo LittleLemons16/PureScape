@@ -5,7 +5,7 @@
 // ============================================================================
 import * as THREE from 'three';
 import { G, CONFIG, clamp, damp, angleLerp, log, Bus, dist2d } from './config.js';
-import { ITEMS } from './inventory.js';
+import { ITEMS, METALS } from './inventory.js';
 import { Audio } from './audio.js';
 import * as Gear3D from './gear3d.js';
 import { groundY, findPath, isWalkable, lineWalkable, regionAt } from './world.js';
@@ -359,29 +359,48 @@ export function makeHeldModel(id) {
     case 'sword': {
       const big = id === 'gravewarden_blade';
       const vr = d.icon.variant;
-      if (vr === 'mace') {   // blunt weapons: a heavy head on a short haft
+      const tier = Math.max(0, METALS.findIndex((m) => m.id === d.metal));                    // 0 bronze ... 5 rune: better metals get grander weapons
+      const accent = mat(['#8a5a2a', '#55555e', '#9ab0c8', '#3a4a9a', '#2f7a44', '#2fb0c8'][tier] || '#5a4a2a');
+      const glint = tier >= 4 ? mat(['#9fffb0', '#9ffcff'][tier - 4], { basic: true }) : null;
+      if (vr === 'mace') {   // blunt weapons: a heavy head on a short haft; flanges from steel, spikes from mithril
         g.add(M(cylGeo(0.03, 0.03, 0.55, 5), wood, 0, 0.3, 0));
-        g.add(M(boxGeo(0.16, 0.2, 0.16), metal, 0, 0.66, 0));
+        g.add(M(boxGeo(0.07, 0.07, 0.07), accent, 0, 0.03, 0, false));
+        if (tier >= 2) { for (const a2 of [0, Math.PI / 2]) { const f = M(boxGeo(0.05, 0.22, 0.2 + tier * 0.02), metal, 0, 0.66, 0); f.rotation.y = a2; g.add(f); } }
+        else g.add(M(boxGeo(0.16, 0.2, 0.16), metal, 0, 0.66, 0));
+        g.add(M(boxGeo(0.12, 0.12, 0.12), metal, 0, 0.66, 0));
+        if (tier >= 3) for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const sp = M(coneGeo(0.035, 0.1 + tier * 0.012, 4), metal, sx * 0.12, 0.66, sz * 0.12, false); sp.rotation.set(sz * Math.PI / 2, 0, -sx * Math.PI / 2); g.add(sp); }
+        if (glint) g.add(M(boxGeo(0.05, 0.05, 0.05), glint, 0, 0.8, 0, false));
         g.rotation.x = 0.35;
         break;
       }
-      const L = big ? 1.3 : vr === 'dagger' ? 0.42 : vr === 'great' ? 1.5 : 0.85;
-      g.add(M(boxGeo(big ? 0.12 : vr === 'great' ? 0.15 : vr === 'dagger' ? 0.06 : 0.07, L, 0.025), metal, 0, 0.14 + L / 2, 0));
-      g.add(M(boxGeo(0.26, 0.05, 0.06), mat('#5a4a2a'), 0, 0.12, 0, false));
-      g.add(M(boxGeo(0.05, 0.2, 0.05), mat('#3a2a1a'), 0, 0.0, 0, false));
+      const L = (big ? 1.3 : vr === 'dagger' ? 0.4 : vr === 'great' ? 1.5 : 0.8) * (1 + tier * 0.04);
+      const wBase = big ? 0.12 : vr === 'great' ? 0.15 : vr === 'dagger' ? 0.06 : 0.07, w = wBase * (1 + tier * 0.1);
+      g.add(M(boxGeo(w, L, 0.025), metal, 0, 0.14 + L / 2, 0));                                       // blade
+      const tip = M(coneGeo(w * 0.72, w * 1.6, 4), metal, 0, 0.14 + L + w * 0.7, 0, false); tip.rotation.y = Math.PI / 4; tip.scale.set(1, 1, 0.35); g.add(tip);   // a pointed tip
+      if (vr !== 'dagger') g.add(M(boxGeo(w * 0.28, L * 0.8, 0.034), mat(new THREE.Color(c).offsetHSL(0, 0, -0.12).getStyle()), 0, 0.16 + L * 0.42, 0, false));   // fuller down the middle
+      if (glint) g.add(M(boxGeo(0.012, L * 0.95, 0.03), glint, w / 2, 0.14 + L / 2, 0, false));      // a glowing edge on adamant and rune
+      const gw = vr === 'dagger' ? 0.16 : vr === 'great' ? 0.42 : 0.24 + tier * 0.02;
+      g.add(M(boxGeo(gw, 0.05, 0.07), accent, 0, 0.12, 0, false));                                   // crossguard
+      if (vr === 'great' || tier >= 3) for (const sx of [-1, 1]) g.add(M(boxGeo(0.04, 0.09, 0.07), accent, sx * gw / 2, 0.15, 0, false));   // up-turned quillons
+      g.add(M(boxGeo(0.05, vr === 'great' ? 0.34 : 0.2, 0.05), mat('#3a2a1a'), 0, vr === 'great' ? -0.06 : 0.0, 0, false));   // grip
+      g.add(M(sphGeo(0.045, 5, 4), accent, 0, vr === 'great' ? -0.24 : -0.11, 0, false));            // pommel
       g.rotation.x = 0.35;
       break;
     }
-    case 'axe':
+    case 'axe': {
+      const tier = Math.max(0, METALS.findIndex((m) => m.id === d.metal)), sc = 1 + tier * 0.07;
       if (d.icon.variant === 'battleaxe') {
         g.add(M(cylGeo(0.03, 0.03, 1.0, 5), wood, 0, 0.35, 0));
-        g.add(M(boxGeo(0.05, 0.3, 0.42), metal, 0, 0.78, 0.15));
-        g.add(M(boxGeo(0.05, 0.3, 0.42), metal, 0, 0.78, -0.15));
+        for (const sz of [1, -1]) { g.add(M(boxGeo(0.05, 0.3 * sc, 0.28 * sc), metal, 0, 0.78, sz * 0.2 * sc)); const edge = M(boxGeo(0.04, 0.38 * sc, 0.06), metal, 0, 0.78, sz * 0.36 * sc, false); g.add(edge); }
+        g.add(M(coneGeo(0.04, 0.16, 4), metal, 0, 0.98 + tier * 0.01, 0, false));                       // a spike on top
+        g.add(M(boxGeo(0.08, 0.05, 0.1), mat(['#8a5a2a', '#55555e', '#9ab0c8', '#3a4a9a', '#2f7a44', '#2fb0c8'][tier] || '#5a4a2a'), 0, 0.62, 0, false));   // collar
         break;
       }
       g.add(M(cylGeo(0.025, 0.025, 0.75, 5), wood, 0, 0.25, 0));
-      g.add(M(boxGeo(0.04, 0.17, 0.22), metal, 0, 0.55, 0.1));
+      g.add(M(boxGeo(0.04, 0.17 * sc, 0.22 * sc), metal, 0, 0.55, 0.1 * sc));
+      g.add(M(boxGeo(0.045, 0.05, 0.05), metal, 0, 0.55, -0.02, false));                              // the poll behind the blade
       break;
+    }
     case 'pickaxe':
       g.add(M(cylGeo(0.025, 0.025, 0.75, 5), wood, 0, 0.25, 0));
       g.add(M(boxGeo(0.045, 0.06, 0.55), metal, 0, 0.6, 0.0));
@@ -419,7 +438,12 @@ export function makeHeldModel(id) {
       break;
     case 'harpoon':
       g.add(M(cylGeo(0.02, 0.02, 1.2, 5), wood, 0, 0.45, 0));
-      g.add(M(coneGeo(d.icon.variant === 'spear' ? 0.07 : 0.05, d.icon.variant === 'spear' ? 0.32 : 0.2, 4), metal, 0, d.icon.variant === 'spear' ? 1.2 : 1.12, 0));
+      if (d.icon.variant === 'spear') {   // a leaf-shaped head on a wrapped socket
+        const tier = Math.max(0, METALS.findIndex((m) => m.id === d.metal));
+        g.add(M(boxGeo(0.06, 0.1, 0.06), mat(['#8a5a2a', '#55555e', '#9ab0c8', '#3a4a9a', '#2f7a44', '#2fb0c8'][tier] || '#5a4a2a'), 0, 1.04, 0, false));
+        const leaf = M(boxGeo(0.1 + tier * 0.012, 0.3 + tier * 0.03, 0.025), metal, 0, 1.24, 0); g.add(leaf);
+        const lt = M(coneGeo(0.06 + tier * 0.008, 0.16, 4), metal, 0, 1.46 + tier * 0.015, 0, false); lt.rotation.y = Math.PI / 4; lt.scale.set(1, 1, 0.3); g.add(lt);
+      } else g.add(M(coneGeo(0.05, 0.2, 4), metal, 0, 1.12, 0));
       break;
     case 'cage':
       g.add(M(boxGeo(0.35, 0.25, 0.35), mat('#9a7a4a', { opacity: 0.7 }), 0, 0, 0.1));

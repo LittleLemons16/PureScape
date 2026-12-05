@@ -202,6 +202,16 @@ export function burnChance(rawId, isRange) {
 // ---------------------------------------------------------------------------
 // Smithing: furnace & anvil
 // ---------------------------------------------------------------------------
+/** One-line stats of an item for the smithing windows: damage and defence bonuses, weapon speed and reach, tool power. */
+export function itemStats(id) {
+  const d = ITEMS[id]; if (!d) return '';
+  const N = { atk: 'Attack', str: 'Strength', def: 'Defence', mag: 'Magic', rng: 'Ranged', pray: 'Prayer', rngStr: 'Ranged str' };
+  const parts = Object.entries(d.bonus || {}).filter(([, v]) => v).map(([k, v]) => `${N[k] || k} ${v > 0 ? '+' : ''}${v}`);
+  if (d.type === 'weapon') { parts.push(`Speed ${d.speed || 4}`); if (d.range > 2) parts.push(`Reach ${d.range}`); if (d.twoHanded) parts.push('two-handed'); }
+  if (d.tool) parts.push(`${d.tool.kind === 'axe' ? 'Woodcutting' : 'Mining'} tool, power ${d.tool.power}`);
+  if (d.req && Object.keys(d.req).length) parts.push('needs ' + Object.entries(d.req).map(([k, v]) => `${k} ${v}`).join(', '));
+  return parts.join(' · ');
+}
 let smithQty = 1;       // every furnace / anvil window starts on 1 (it is reset below each time one opens)
 Bus.on('modalFresh', () => { smithQty = 1; });
 function needsText(needs) {
@@ -246,7 +256,8 @@ export function openAnvil() {
     body.innerHTML = `<div class="smith-tabs">${tabs}<button class="btn btn-small" id="anvil-reinforce">✨ Reinforce gear</button></div>${qtyRow()}<div class="muted small" style="margin-bottom:6px">Smithing level: <b style="color:#ff0">${lvl}</b></div><div class="smith-grid">${list.map((r) => {
       const can = Math.floor(countItem(r.bar) / r.bars);
       const locked = lvl < r.level;
-      return `<button class="smith-item ${locked || can === 0 ? 'locked' : ''}" data-id="${r.id}"><img src="${getIcon(r.id, r.qty)}" alt=""><span><span class="si-name">${escapeHtml(ITEMS[r.id].name)}${r.qty > 1 ? ' ×' + r.qty : ''}</span><br><span class="si-req">Lvl ${r.level} · ${r.bars} bar${r.bars > 1 ? 's' : ''}</span></span></button>`;
+      const st = itemStats(r.id);
+      return `<button class="smith-item ${locked || can === 0 ? 'locked' : ''}" data-id="${r.id}" title="${escapeHtml(ITEMS[r.id].name + (st ? ' — ' + st : ''))}"><img src="${getIcon(r.id, r.qty)}" alt=""><span><span class="si-name">${escapeHtml(ITEMS[r.id].name)}${r.qty > 1 ? ' ×' + r.qty : ''}</span><br><span class="si-req">Lvl ${r.level} · ${r.bars} bar${r.bars > 1 ? 's' : ''}</span><br><span class="si-stats">${escapeHtml(st)}</span></span></button>`;
     }).join('')}</div>`;
     body.querySelector('#anvil-reinforce').addEventListener('click', () => openReinforce());
     body.querySelectorAll('[data-metal]').forEach((b) => b.addEventListener('click', () => { anvilMetal = b.dataset.metal; build(body); }));
