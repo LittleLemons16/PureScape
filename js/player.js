@@ -88,6 +88,9 @@ function itemColor(id, fallback = '#888') {
  * opts: { skin, hair, tunic, legs, shoes, scale, build, beard, capeColor }
  * build: normal | goblin | skeleton | demon | knight | ghost | dwarf
  */
+function shade(hex, k) {   // lighten (k>0) or darken (k<0) a colour
+  const c = new THREE.Color(hex); c.offsetHSL(0, 0, k); return '#' + c.getHexString();
+}
 export function createHumanoid(opts = {}) {
   const o = Object.assign({ skin: '#e0ac7e', hair: '#3b2414', tunic: '#2f6fbf', legs: '#4a3a28', shoes: '#3a2a1a', scale: 1, build: 'normal' }, opts);
   const ghost = o.build === 'ghost';
@@ -106,6 +109,11 @@ export function createHumanoid(opts = {}) {
   hips.add(torso);
   const pelvis = M(boxGeo(tw - 0.02, 0.16, 0.25), mat(o.legs, mo), 0, 0.0, 0);
   hips.add(pelvis);
+  if (o.build === 'normal') {
+    hips.add(M(boxGeo(tw + 0.02, 0.06, 0.28), mat('#4a3420'), 0, 0.075, 0, false));                      // belt
+    hips.add(M(boxGeo(0.07, 0.07, 0.03), mat('#d4b24a', { basic: true }), 0, 0.075, 0.147, false));      // buckle
+    hips.add(M(boxGeo(0.26, 0.05, 0.28), mat(shade(o.tunic, 0.14)), 0, 0.575, 0, false));                // collar
+  }
   if (skel) {
     for (let i = 0; i < 3; i++) hips.add(M(boxGeo(0.4, 0.04, 0.27), mat('#d8d0b8'), 0, 0.15 + i * 0.12, 0, false));
   }
@@ -125,6 +133,16 @@ export function createHumanoid(opts = {}) {
   if (!skel && o.build !== 'demon' && o.build !== 'knight' && o.hair) {
     hairGroup.add(M(boxGeo(0.32, 0.09, 0.32), mat(o.hair, mo), 0, 0.345, 0, false));
     hairGroup.add(M(boxGeo(0.32, 0.22, 0.07), mat(o.hair, mo), 0, 0.23, -0.13, false));
+  }
+  // a friendlier, more finished face and head for ordinary people: brows, nose, mouth, ears, a neck, a fringe and sideburns
+  if (o.build === 'normal' && !skel && !ghost) {
+    const darker = mat(shade(o.skin, -0.12));
+    headG.add(M(boxGeo(0.06, 0.07, 0.05), darker, 0, 0.14, 0.168, false));                              // nose
+    headG.add(M(boxGeo(0.1, 0.018, 0.02), mat('#6a2a2a'), 0, 0.075, 0.153, false));                     // mouth
+    if (o.hair) { const bm = mat(o.hair, mo); headG.add(M(boxGeo(0.085, 0.022, 0.02), bm, -0.07, 0.245, 0.153, false)); headG.add(M(boxGeo(0.085, 0.022, 0.02), bm, 0.07, 0.245, 0.153, false)); }   // brows
+    headG.add(M(boxGeo(0.04, 0.09, 0.06), skinM, -0.17, 0.15, 0, false)); headG.add(M(boxGeo(0.04, 0.09, 0.06), skinM, 0.17, 0.15, 0, false));   // ears
+    hips.add(M(boxGeo(0.13, 0.1, 0.13), skinM, 0, 0.6, 0, false));                                      // neck
+    if (o.hair) { const hm = mat(o.hair, mo); hairGroup.add(M(boxGeo(0.31, 0.07, 0.05), hm, 0, 0.305, 0.14, false)); hairGroup.add(M(boxGeo(0.04, 0.14, 0.2), hm, -0.165, 0.27, 0, false)); hairGroup.add(M(boxGeo(0.04, 0.14, 0.2), hm, 0.165, 0.27, 0, false)); }   // fringe + sideburns
   }
   if (o.beard) headG.add(M(boxGeo(0.26, 0.2, 0.08), mat(o.beard), 0, 0.02, 0.14, false));
   if (o.build === 'goblin') {

@@ -971,6 +971,12 @@ export function recolorChunks() {
     if (c.mesh) { c.mesh.geometry.attributes.color.needsUpdate = true; c.mesh.geometry.setAttribute('aRoad', new THREE.BufferAttribute(roadMask(c), 1)); }
   }
 }
+/** Is (x, z) inside a building or right on a wall? (these keep blocking even on a trail) */
+function structureAt(x, z) {
+  for (const b of W.buildingsMap) if (x > b.x0 - 0.3 && x < b.x1 + 0.3 && z > b.z0 - 0.3 && z < b.z1 + 0.3) return true;
+  for (const [a, b, c, d] of W.wallsMap) { const dx = c - a, dz = d - b, t = Math.max(0, Math.min(1, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(x - a - dx * t, z - b - dz * t) < 1.2) return true; }
+  return false;
+}
 /** Makes sure every road tile can be walked (natural bumps never block a road; placed objects still do). */
 export function carveRoads() {
   for (const [ax, az, bx, bz] of SEGS) {
@@ -979,9 +985,12 @@ export function carveRoads() {
       const x = ax + (bx - ax) * t / L, z = az + (bz - az) * t / L;
       for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
         const cx = cellOf(x + dx * 0.8), cz = cellOf(z + dz * 0.8);
-        if (cx < 0 || cz < 0 || cx >= GRID || cz >= GRID || mark[idx(cx, cz)] !== 0) continue;
+        if (cx < 0 || cz < 0 || cx >= GRID || cz >= GRID) continue;
+        const m0 = mark[idx(cx, cz)];
+        if (m0 !== 0 && m0 !== 1) continue;
         const wx = cx - HALF + 0.5, wz = cz - HALF + 0.5, wl = waterLevelAt(wx, wz);
         if (wl !== null && heightAt(wx, wz) < wl + 0.1) continue;       // not through water
+        if (m0 === 1 && structureAt(wx, wz)) continue;                  // walls and buildings stay solid; lamps, barrels, crates and the like never block a trail
         mark[idx(cx, cz)] = 2;
       }
     }

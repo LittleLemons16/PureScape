@@ -609,7 +609,7 @@ function marketTown(site) {
   let built = 0;
   gapNow = 2.5;
   try {
-    for (const u of [-12.5, 12.5, -25, 25]) for (const [ax, az, door] of [[0, -1, 's'], [0, 1, 'n'], [-1, 0, 'e'], [1, 0, 'w']]) {
+    for (const u of [-12.5, 12.5, -25, 25, -37.5, 37.5]) for (const [ax, az, door] of [[0, -1, 's'], [0, 1, 'n'], [-1, 0, 'e'], [1, 0, 'w']]) {
       const sp = built < specials.length && Math.abs(u) < 13 ? specials[built] : null;
       const along = sp ? sp[1] : Math.round(R(7, 9)), deep = sp ? sp[2] : Math.round(R(6, 8));
       const w = ax ? deep : along, d = ax ? along : deep;
@@ -671,9 +671,24 @@ function castle(site) {
   const away = { n: [0, 1], s: [0, -1], w: [1, 0], e: [-1, 0] }[gate];
   const kx = cx + away[0] * 9, kz = cz + away[1] * 9;
   WB.building(kx, kz, 14, 11, 8, stone, '#3f4f70', gate, { floorY: y + 0.1, roofH: 4.5, floor: '#6a6258', trim: '#6a655c' }); lastDoorSkip();
-  const perp = [away[1], away[0]];
+  const perp = [away[1], away[0]], perpAxis = perp;
   for (const sgn of [-1, 1]) { WB.building(cx + perp[0] * sgn * 13 - away[0] * 3, cz + perp[1] * sgn * 13 - away[1] * 3, 7, 6, 4, '#a89878', '#7a3a2a', away[0] ? (sgn > 0 ? 'n' : 's') : (sgn > 0 ? 'w' : 'e'), { floorY: y + 0.1 }); lastDoorSkip(); }
   B.cyl(1.0, 1.1, 0.8, 10, '#8a867c', cx - away[0] * 5, y + 0.5, cz - away[1] * 5); B.cyl(0.6, 0.6, 0.12, 10, '#2a6a9a', cx - away[0] * 5, y + 0.88, cz - away[1] * 5); WB.blockCircle(cx - away[0] * 5, cz - away[1] * 5, 1.2);
+  // the courtyard: flagstones, a training row, banners, a forge, weapon racks and stores (so a castle feels lived in)
+  { const fl = S - 1.6, py = y + 0.06;
+    B.box(fl * 2, 0.4, fl * 2, '#8e8a80', cx, py - 0.2, cz);
+    WB.decks.push({ x0: cx - fl, x1: cx + fl, z0: cz - fl, z1: cz + fl, y: py });
+    for (let i = -fl + 4; i <= fl - 3; i += 5.2) { B.box(fl * 2 - 1, 0.04, 0.1, '#7a766c', cx, py + 0.03, cz + i); B.box(0.1, 0.04, fl * 2 - 1, '#7a766c', cx + i, py + 0.03, cz); }   // joints
+    const face = (px, pz) => Math.atan2(cx - px, cz - pz);
+    const dummy = (px, pz) => { const ang = face(px, pz); B.box(0.2, 1.8, 0.2, '#6b4a2a', px, py + 0.9, pz); B.boxR(0.7, 0.9, 0.42, '#c8b080', px, py + 1.5, pz, 0, ang, 0); B.boxR(1.5, 0.16, 0.16, '#6b4a2a', px, py + 1.75, pz, 0, ang, 0); B.box(0.38, 0.4, 0.38, '#c8b080', px, py + 2.18, pz); B.box(0.5, 0.12, 0.5, '#5e3e22', px, py + 0.06, pz); WB.blockCircle(px, pz, 0.5); };
+    const sx = perpAxis[0], sz = perpAxis[1], ax = away[0], az = away[1];
+    for (let k = -1; k <= 1; k++) dummy(cx + sx * (k * 3.4) + ax * 6.5 + sx * 9, cz + sz * (k * 3.4) + az * 6.5 + sz * 9);            // a row of training dummies
+    for (const [bx, bz] of [[-10, 3], [10, 3], [-10, -9], [10, -9]]) { const px = cx + sx * bx + ax * bz, pz = cz + sz * bx + az * bz; B.box(0.22, 5.4, 0.22, '#4e3420', px, py + 2.7, pz); B.box(1.1, 2.0, 0.06, bx > 0 ? '#c0302a' : '#2e4a8a', px + 0.6, py + 4.3, pz); B.box(0.5, 0.5, 0.08, '#e8c84a', px + 0.6, py + 4.4, pz + 0.04); WB.blockCircle(px, pz, 0.4); }   // banners
+    // forge and anvil, weapon rack, barrels and crates by the halls
+    { const fx = cx - sx * 13 - ax * 9, fz = cz - sz * 13 - az * 9; B.box(1.8, 0.9, 1.4, '#5a4a42', fx, py + 0.45, fz); B.box(1.4, 0.2, 1.0, '#ff7a1a', fx, py + 0.95, fz, 0, 'glow', 0); B.box(0.9, 0.7, 0.5, '#4a4a50', fx + 2.0, py + 0.35, fz); B.box(0.3, 0.2, 0.7, '#4a4a50', fx + 2.0, py + 0.8, fz); WB.blockCircle(fx, fz, 1.3);
+      const rx = cx + sx * 13 - ax * 9, rz = cz + sz * 13 - az * 9; B.box(2.4, 0.12, 0.5, '#6b4a2a', rx, py + 0.9, rz); for (const o of [-1, -0.3, 0.4, 1]) B.box(0.1, 1.2, 0.1, '#8a8a92', rx + o, py + 1.4, rz); B.box(0.12, 1.2, 0.5, '#6b4a2a', rx - 1.3, py + 0.6, rz); B.box(0.12, 1.2, 0.5, '#6b4a2a', rx + 1.3, py + 0.6, rz); WB.blockRect(rx - 1.4, rz - 0.4, rx + 1.4, rz + 0.4);
+      for (const [bx, bz] of [[-9, 11], [-10.2, 10.6], [9, 11], [10.2, 10.6]]) { const px = cx + sx * bx + ax * bz, pz = cz + sz * bx + az * bz; if (bz > 10.8) { B.cyl(0.42, 0.38, 0.9, 8, '#6e4a28', px, py + 0.45, pz); } else { B.box(0.8, 0.8, 0.8, '#8a6a42', px, py + 0.4, pz); } WB.blockCircle(px, pz, 0.5); } }
+  }
   // people: gate guards, patrols, a lord and steward, knights
   const ggx = cx + gp[0] * 1.15, ggz = cz + gp[1] * 1.15;
   for (const sgn of [-1, 1]) lazyNpc('guard', pickOf(FIRST), ggx + (horizG ? sgn * 2.6 : 0), ggz + (horizG ? 0 : sgn * 2.6), 0, Math.atan2(gp[0], gp[1]));

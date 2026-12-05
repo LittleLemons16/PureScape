@@ -3,8 +3,9 @@
 // Global configuration, shared game state (G), event bus and small utilities.
 // ============================================================================
 
+import { TURN_SERVERS } from './turn-config.js';
 export const CONFIG = {
-  VERSION: '3.81.1',
+  VERSION: '3.82.0',
   GAME_NAME: 'PureScape',
 
   // OSRS-style game tick (seconds)
@@ -269,3 +270,5 @@ export function log(text, opts = {}) {
   while (box.childElementCount > CONFIG.CHAT_MAX_LINES) box.firstElementChild.remove();
   if (atBottom || opts.scroll) box.scrollTop = box.scrollHeight;
 }
+// your own relay servers (js/turn-config.js) are tried first, then the built-in ones
+try { if (Array.isArray(TURN_SERVERS) && TURN_SERVERS.length) CONFIG.PEER_OPTIONS.config.iceServers.unshift(...TURN_SERVERS); } catch (e) { /* ignore */ }
