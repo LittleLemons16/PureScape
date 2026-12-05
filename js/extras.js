@@ -1126,6 +1126,14 @@ export function buildExtras() {
   for (const t of [...WB.W.trees]) if (!t.removed && Math.hypot(t.pos.x - 420, t.pos.z - 420) < 88) dropTree(t);
   for (const t of [...WB.W.trees]) if (!t.removed && t.pos.x > 30 && t.pos.x < 52 && t.pos.z > 16 && t.pos.z < 40) dropTree(t);   // the graveyard by the chapel: no trees among the graves
   highmarchStreets();
+  // the Ashen Circle (Vaz'goroth's arena): the trail goes round it, never through the fight
+  { WB.clipRoadsFromBox(-165, -60, -135, -30);
+    const a = nearestRoadPoint(-140, -28), b = nearestRoadPoint(-149, -62);
+    if (a && b && a.d < 6 && b.d < 6) { addRoadSegment(a.x, a.z, -127, -34); addRoadSegment(-127, -34, -127, -56); addRoadSegment(-127, -56, b.x, b.z); } }
+  // the old wheat field beside the dairy pen: fenced like the others, with a gate in the middle of the north and south sides
+  { const x0 = -78.5, x1 = -61.5, z0 = 11.5, z1 = 28.5, cx = -70;
+    WB.fence(x0, z0, x1, z0, '#7a5a32', { gapAt: cx }); WB.fence(x0, z1, x1, z1, '#7a5a32', { gapAt: cx });
+    WB.fence(x0, z0, x0, z1); WB.fence(x1, z0, x1, z1); }
   tidySpawns();
   ensureBosses();           // optional world bosses must never be lost to the clean-up passes (runs after every town, market and village exists)
   connectDoors();
