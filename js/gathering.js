@@ -6,7 +6,7 @@
 import { G, CONFIG, Bus, log, clamp, escapeHtml, randInt, showNeed } from './config.js';
 import { Audio } from './audio.js';
 import { addXp, getLevel } from './skills.js';
-import { ITEMS, ITEM_ACTS, METALS, FIRE_LOGS, addItem, removeItem, countItem, hasItem, canAdd, backpackFull, openModal, closeModal, getIcon } from './inventory.js';
+import { itemStats, ITEMS, ITEM_ACTS, METALS, FIRE_LOGS, addItem, removeItem, countItem, hasItem, canAdd, backpackFull, openModal, closeModal, getIcon } from './inventory.js';
 import { depleteResource, spawnFire, fireNear, isWalkable } from './world.js';
 import { damagePlayer } from './combat.js';
 
@@ -202,16 +202,6 @@ export function burnChance(rawId, isRange) {
 // ---------------------------------------------------------------------------
 // Smithing: furnace & anvil
 // ---------------------------------------------------------------------------
-/** One-line stats of an item for the smithing windows: damage and defence bonuses, weapon speed and reach, tool power. */
-export function itemStats(id) {
-  const d = ITEMS[id]; if (!d) return '';
-  const N = { atk: 'Attack', str: 'Strength', def: 'Defence', mag: 'Magic', rng: 'Ranged', pray: 'Prayer', rngStr: 'Ranged str' };
-  const parts = Object.entries(d.bonus || {}).filter(([, v]) => v).map(([k, v]) => `${N[k] || k} ${v > 0 ? '+' : ''}${v}`);
-  if (d.type === 'weapon') { parts.push(`Speed ${d.speed || 4}`); if (d.range > 2) parts.push(`Reach ${d.range}`); if (d.twoHanded) parts.push('two-handed'); }
-  if (d.tool) parts.push(`${d.tool.kind === 'axe' ? 'Woodcutting' : 'Mining'} tool, power ${d.tool.power}`);
-  if (d.req && Object.keys(d.req).length) parts.push('needs ' + Object.entries(d.req).map(([k, v]) => `${k} ${v}`).join(', '));
-  return parts.join(' · ');
-}
 let smithQty = 1;       // every furnace / anvil window starts on 1 (it is reset below each time one opens)
 Bus.on('modalFresh', () => { smithQty = 1; });
 function needsText(needs) {

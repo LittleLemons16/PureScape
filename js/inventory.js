@@ -656,11 +656,11 @@ export function slotHtml(id, qty, extra = '') {
 // ============================================================================
 // GENERIC UI: context menu, modal, quantity prompt, dialogue
 // ============================================================================
-export function showContextMenu(x, y, title, options, byTouch) {
+export function showContextMenu(x, y, title, options, byTouch, menuSub = '') {
   const m = $('context-menu');
   if (!m) return;
   m.dataset.t = String(performance.now());
-  m.innerHTML = `<div class="cm-title">${escapeHtml(title || 'Choose Option')}</div>`;
+  m.innerHTML = `<div class="cm-title">${escapeHtml(title || 'Choose Option')}</div>${menuSub ? `<div class="cm-sub">${escapeHtml(menuSub)}</div>` : ''}`;
   const all = [...options, { label: 'Cancel', fn: () => {} }];
   all.forEach((o) => {
     const b = document.createElement('button');
@@ -897,7 +897,7 @@ function itemActions(i) {
   for (const a of ITEM_ACTS[s.id] || []) acts.push(a);
   acts.push({ label: 'Use', fn: () => useItem(i) });
   acts.push({ label: 'Drop', fn: () => dropSlot(i) });
-  acts.push({ label: 'Examine', fn: () => log(d.examine || `It's ${d.name.toLowerCase()}.`, { color: '#fff' }) });
+  acts.push({ label: 'Examine', fn: () => { log(d.examine || `It's ${d.name.toLowerCase()}.`, { color: '#fff' }); const st = itemStats(s.id); if (st) log(st, { color: '#b8e0a0' }); } });
   return acts;
 }
 
@@ -1051,7 +1051,7 @@ export function renderInventory() {
     el.innerHTML = s ? slotHtml(s.id, s.qty) : '';
     el.classList.toggle('filled', !!s);
     el.draggable = !!s && !G.isTouch;
-    el.title = s && !G.isTouch ? ITEMS[s.id].name : '';
+    el.title = s && !G.isTouch ? ITEMS[s.id].name + (itemStats(s.id) ? ' — ' + itemStats(s.id) : '') : '';
   }
 }
 
@@ -1064,7 +1064,7 @@ function attachSlotHandlers(el, i) {
     pressT = setTimeout(() => {
       longFired = true;
       const s = G.inventory[i];
-      if (s) showContextMenu(sx, sy, ITEMS[s.id].name, itemActions(i).map((a) => ({ ...a, target: ITEMS[s.id].name, color: '#ff9040' })), true);
+      if (s) showContextMenu(sx, sy, ITEMS[s.id].name, itemActions(i).map((a) => ({ ...a, target: ITEMS[s.id].name, color: '#ff9040' })), true, itemStats(s.id));
     }, 480);
   });
   el.addEventListener('pointermove', (e) => { if (Math.hypot(e.clientX - sx, e.clientY - sy) > 12) clearTimeout(pressT); });
@@ -1085,7 +1085,7 @@ function attachSlotHandlers(el, i) {
     const s = G.inventory[i];
     if (!s) return;
     { const cm = $('context-menu'); if (cm && !cm.classList.contains('hidden') && performance.now() - Number(cm.dataset.t || 0) < 1500) return; }   // a long press already opened it
-    showContextMenu(e.clientX, e.clientY, ITEMS[s.id].name, itemActions(i).map((a) => ({ ...a, target: ITEMS[s.id].name, color: '#ff9040' })));
+    showContextMenu(e.clientX, e.clientY, ITEMS[s.id].name, itemActions(i).map((a) => ({ ...a, target: ITEMS[s.id].name, color: '#ff9040' })), false, itemStats(s.id));
   });
   el.addEventListener('dragstart', (e) => { dragFrom = i; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i)); });
   el.addEventListener('dragover', (e) => { e.preventDefault(); el.classList.add('drag-over'); });
@@ -1214,13 +1214,25 @@ export function weaponDef() {
 /** Returns 'melee' | 'ranged' | 'magic' given equipment */
 export function currentStyle() { return weaponDef().style; }
 
+/** One-line stats of an item for the smithing windows: damage and defence bonuses, weapon speed and reach, tool power. */
+export function itemStats(id) {
+  const d = ITEMS[id]; if (!d) return '';
+  const N = { atk: 'Attack', str: 'Strength', def: 'Defence', mag: 'Magic', rng: 'Ranged', pray: 'Prayer', rngStr: 'Ranged str' };
+  const parts = Object.entries(d.bonus || {}).filter(([, v]) => v).map(([k, v]) => `${N[k] || k} ${v > 0 ? '+' : ''}${v}`);
+  if (d.type === 'weapon') { parts.push(`Speed ${d.speed || 4}`); if (d.range > 2) parts.push(`Reach ${d.range}`); if (d.twoHanded) parts.push('two-handed'); }
+  if (d.tool) parts.push(`${d.tool.kind === 'axe' ? 'Woodcutting' : 'Mining'} tool, power ${d.tool.power}`);
+  if (d.type === 'food' && d.heal) parts.push(`Heals ${d.heal}`);
+  if (d.type === 'bones' && d.prayerXp) parts.push(`${d.prayerXp} Prayer XP`);
+  if (d.req && Object.keys(d.req).length) parts.push('needs ' + Object.entries(d.req).map(([k, v]) => `${k} ${v}`).join(', '));
+  return parts.join(' · ');
+}
 export function renderEquipment() {
   const panel = $('panel-equipment');
   if (!panel) return;
   const b = getBonuses();
   const cell = (slot) => {
     const e = G.equipment[slot];
-    return `<div class="eq-slot slot ${e ? 'filled' : ''}" data-slot="${slot}" title="${SLOT_LABEL[slot]}">${e ? slotHtml(e.id, e.qty) : `<span class="eq-ghost">${SLOT_GLYPH[slot]}</span>`}</div>`;
+    return `<div class="eq-slot slot ${e ? 'filled' : ''}" data-slot="${slot}" title="${e ? escapeHtml(ITEMS[e.id].name + (itemStats(e.id) ? ' — ' + itemStats(e.id) : '')) : SLOT_LABEL[slot]}">${e ? slotHtml(e.id, e.qty) : `<span class="eq-ghost">${SLOT_GLYPH[slot]}</span>`}</div>`;
   };
   panel.innerHTML = `
     <div class="eq-layout">
@@ -1250,8 +1262,8 @@ export function renderEquipment() {
       const d = ITEMS[it.id];
       showContextMenu(e.clientX, e.clientY, d.name, [
         { label: 'Remove', target: d.name, color: '#ff9040', fn: () => unequip(slot) },
-        { label: 'Examine', target: d.name, color: '#ff9040', fn: () => log(d.examine || d.name, { color: '#fff' }) },
-      ]);
+        { label: 'Examine', target: d.name, color: '#ff9040', fn: () => { log(d.examine || d.name, { color: '#fff' }); const st = itemStats(it.id); if (st) log(st, { color: '#b8e0a0' }); } },
+      ], false, itemStats(it.id));
     });
   });
 }
