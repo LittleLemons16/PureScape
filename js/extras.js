@@ -307,13 +307,14 @@ function populateWorld() {
   const STEP = 50;
   let packs = 0;
   const lairs = [];
-  const siteOk = (cx, cz, minHome = 100, roadMin = 16) => {
+  const siteOk = (cx, cz, minHome = 100, roadMin = 16, penMargin = 34) => {
     if (Math.hypot(cx, cz) < minHome) return false;                          // Lumhaven (the castle and its town) stays free of monsters
     if (HUBS.some(([hx, hz]) => Math.hypot(hx - cx, hz - cz) < 75) || inCity(cx, cz, 30) || regionAt(cx, cz).safe) return false;
     if (cx < -60 && cz < -80) return false;                                  // Ashlands (hand-placed)
     if (Math.abs(cx - 8) < 100 && cz < -50 && cz > -300) return false;       // the Dwarven Mine canyon and its ridges: miners only
     if (roadDist(cx, cz) < roadMin || regionAt(cx, cz).dungeon || avoid.some(([ax, az, ar]) => Math.hypot(ax - cx, az - cz) < ar)) return false;
     if (lairs.some(([lx, lz]) => Math.hypot(lx - cx, lz - cz) < 40)) return false;
+    if (WB.W.roadAvoid.some((b) => cx > b.x0 - penMargin && cx < b.x1 + penMargin && cz > b.z0 - penMargin && cz < b.z1 + penMargin)) return false;   // never beside the farm pens and the wheat field
     if (WB.W.buildingsMap.some((b) => cx > b.x0 - 22 && cx < b.x1 + 22 && cz > b.z0 - 22 && cz < b.z1 + 22)) return false;
     // a lair needs a patch of open, dry, fairly level ground
     let lo = 1e9, hi = -1e9;
@@ -342,10 +343,10 @@ function populateWorld() {
       }
     }); }
   // quest lairs: the monsters a quest sends you after live where the quest says (Bram's spiders, the chapel's zombies, Tamsin's wolves)
-  for (const [type, ax, az] of [['giant_spider', 136, -40], ['zombie', 56, 52], ['wolf', 336, 516]]) {
+  for (const [type, ax, az] of [['giant_spider', 136, -40], ['zombie', 41, 27], ['wolf', 336, 516]]) {
     for (let t = 0; t < 80; t++) {
-      const a = rnd() * Math.PI * 2, r = R(28, 62), cx = ax + Math.sin(a) * r, cz = az + Math.cos(a) * r;
-      if (siteOk(cx, cz, 80)) { makeLair(cx, cz, type); break; }
+      const a = rnd() * Math.PI * 2, r = R(30, 64), cx = ax + Math.sin(a) * r, cz = az + Math.cos(a) * r;
+      if (siteOk(cx, cz, 80, 16, 24)) { makeLair(cx, cz, type); break; }
     }
   }
   // 2) lairs across the rest of the island, the monster depending on the land and the distance from home
@@ -374,7 +375,8 @@ function tidySpawns() {
   const good = (x, z, keep) => isWalkable(x, z) && (keep || !bm.some((b) => x > b.x0 - 1 && x < b.x1 + 1 && z > b.z0 - 1 && z < b.z1 + 1));
   for (let i = ENEMY_SPAWNS.length - 1; i >= 0; i--) {
     const sp = ENEMY_SPAWNS[i];
-    if (!sp.dg && !sp.keep && regionAt(sp.x, sp.z).safe) { ENEMY_SPAWNS.splice(i, 1); continue; }     // no animals, mobs or enemies inside towns and bases
+    if (!sp.dg && !sp.keep && regionAt(sp.x, sp.z).safe) { ENEMY_SPAWNS.splice(i, 1); continue; }
+    if (!sp.dg && !sp.keep && sp.type !== 'cow' && sp.type !== 'chicken' && WB.W.roadAvoid.some((b) => sp.x > b.x0 - 3 && sp.x < b.x1 + 3 && sp.z > b.z0 - 3 && sp.z < b.z1 + 3)) { ENEMY_SPAWNS.splice(i, 1); continue; }   // no monsters in the fields     // no animals, mobs or enemies inside towns and bases
     if (sp.dg || good(sp.x, sp.z, sp.keep)) continue;      // keep: bosses that stand inside ruins (e.g. the Wraith Lord)
     let fixed = false;
     for (let r = 1; r <= 9 && !fixed; r += 1) for (let k = 0; k < 12 && !fixed; k++) {
