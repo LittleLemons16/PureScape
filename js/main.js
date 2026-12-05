@@ -606,7 +606,7 @@ async function checkForUpdate() {
     if (!b) { b = document.createElement('div'); b.id = 'update-banner'; document.body.appendChild(b); }
     b.innerHTML = `<span>🔄 New version ${m[1]} is ready.</span> <button id="update-go" class="btn btn-small">Reload</button> <button id="update-x" class="btn btn-small">Later</button>`;
     b.classList.add('show');
-    b.querySelector('#update-go').onclick = () => { try { if (G.started) saveGame('manual'); } catch (e) { /* ignore */ } location.reload(); };
+    b.querySelector('#update-go').onclick = () => { try { if (G.started) saveGame('manual'); } catch (e) { /* ignore */ } hardReload(); };
     b.querySelector('#update-x').onclick = () => b.classList.remove('show');
   } catch (e) { /* offline: ignore */ }
 }
@@ -614,6 +614,17 @@ setTimeout(checkForUpdate, 4000);
 setInterval(checkForUpdate, 5 * 60 * 1000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkForUpdate(); });
 
+/** Reload that really fetches the new version: forgets the service worker and cached copies, re-downloads every script from the server, then reloads. */
+export async function hardReload() {
+  try {
+    const btn = document.getElementById('update-go'); if (btn) btn.textContent = 'Updating…';
+    if ('serviceWorker' in navigator) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+    if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
+    const urls = [...new Set(performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin) && /\.(js|css|html|webmanifest)(\?|$)/.test(u)))];
+    await Promise.all([...urls, location.pathname].map((u) => fetch(u, { cache: 'reload' }).catch(() => null)));      // refresh the browser's own copy of every file
+  } catch (e) { /* reload anyway */ }
+  location.replace(location.pathname + '?r=' + Date.now());
+}
 function showLogin() {
   const vt = $('version-tag');
   vt.textContent = `PureScape · Version ${CONFIG.VERSION}`;
