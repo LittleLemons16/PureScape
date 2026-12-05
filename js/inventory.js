@@ -1023,7 +1023,7 @@ export function renderInventory() {
     const hk = (G.coins || 0) + '|' + nBelt;
     if (head.dataset.k !== hk) {
       head.dataset.k = hk;
-      head.innerHTML = `<button class="inv-sort btn btn-small" id="inv-sort" title="Sort the whole backpack">⇅ Sort</button><span class="pouch" title="Coin pouch">🪙 ${(G.coins || 0).toLocaleString('en-US')}</span><button class="belt-btn btn btn-small" title="Open your toolbelt">🧰 Toolbelt <b>${nBelt}/${BELT.size}</b></button>`;
+      head.innerHTML = `<button class="inv-sort btn btn-small" id="inv-sort" title="Sort the whole backpack">⇅ Sort</button><span class="pouch" title="Coin pouch">🪙 ${(G.coins || 0).toLocaleString('en-US')}</span><button class="belt-btn btn btn-small" title="Open your toolbelt">🧰 <b>${nBelt}/${BELT.size}</b></button>`;
     }
   }
   const grid = panel.querySelector('.inv-grid');
