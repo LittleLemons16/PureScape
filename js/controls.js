@@ -310,7 +310,7 @@ function nearestInteractable(range) {
 function showMarker(x, z, red) {
   if (!marker) return;
   marker.g.position.set(x, groundY(x, z) + 0.08, z);
-  marker.m.color.set(red ? 0xff2020 : 0xffff00);
+  marker.m.color.set(0xff2020);                       // always a small red X, shown for a second after a click
   marker.t = 0;
   marker.g.visible = true;
 }
@@ -365,9 +365,9 @@ export function updateControls(dt) {
   // Markers
   if (marker.g.visible) {
     marker.t += dt;
-    const k = marker.t / 0.6;
-    marker.g.scale.setScalar(1 - k * 0.4);
-    marker.m.opacity = 1 - k;
+    const k = marker.t / 1.0;
+    marker.g.scale.setScalar(0.75 - k * 0.2);
+    marker.m.opacity = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
     if (k >= 1) marker.g.visible = false;
   }
   if (ripple.mesh.visible) {

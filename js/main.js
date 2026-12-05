@@ -1131,7 +1131,7 @@ function renderSettings() {
         row('Rain', tog('set-rain', G.settings.rain !== false, 'Rain')),
         row('Snow', tog('set-snow', G.settings.snow !== false, 'Snow'), 'Winter only (Dec–Feb)'),
         row('Loot beams', tog('set-beams', G.settings.lootBeams !== false, 'Loot beams'), 'Light on valuable drops'),
-        row('Tile indicators', tog('set-tiles', G.settings.tiles !== false && !(G.isTouch && G.settings.tiles === undefined), 'Tile indicators')),
+        row('Tile indicators', tog('set-tiles', G.settings.tiles === true, 'Tile indicators')),
         row('More options', '<button class="btn btn-small" id="set-gfx2">🎨 Graphics…</button>'),
         row('Screen setup', '<button class="btn btn-small" id="set-redetect">🔍 Re-detect</button>', escapeHtml(device.info)),
       ])}
@@ -1187,7 +1187,7 @@ function renderSettings() {
   panel.querySelector('#set-hd').onclick = () => { G.settings.hd = G.settings.hd === false; applyGraphics(); saveSettings(); renderSettings(); };
   for (const [id, key] of [['set-wx', 'weather'], ['set-rain', 'rain'], ['set-snow', 'snow']]) panel.querySelector('#' + id).onclick = () => { G.settings[key] = G.settings[key] === false; saveSettings(); renderSettings(); };
   panel.querySelector('#set-gfx2').onclick = () => { Audio.click(); openGraphicsSettings(); };
-  panel.querySelector('#set-tiles').onclick = () => { const on = G.settings.tiles !== false && !(G.isTouch && G.settings.tiles === undefined); G.settings.tiles = !on; saveSettings(); renderSettings(); };
+  panel.querySelector('#set-tiles').onclick = () => { const on = G.settings.tiles === true; G.settings.tiles = !on; saveSettings(); renderSettings(); };
   panel.querySelector('#set-beams').onclick = () => { G.settings.lootBeams = G.settings.lootBeams === false; for (const gi of G.groundItems) if (gi.beam) gi.beam.visible = G.settings.lootBeams !== false; saveSettings(); renderSettings(); };
   panel.querySelector('#set-zoom').oninput = (e) => { cam.maxDist = Math.max(cam.maxDist, 60); cam.dist = Number(e.target.value); };
   panel.querySelector('#set-freerun').onclick = () => { G.settings.freeRun = G.settings.freeRun === false; saveSettings(); renderSettings(); };

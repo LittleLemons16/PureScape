@@ -17,7 +17,7 @@ function outline(color) {
   m.renderOrder = 8; m.visible = false; m.frustumCulled = false;
   return m;
 }
-const enabled = () => G.settings.tiles !== false && !(G.isTouch && G.settings.tiles === undefined);
+const enabled = () => G.settings.tiles === true;   // off unless you turn it on in Settings: a click shows a small red X for a second instead (see controls.js)
 
 export function initTiles() {
   hover = outline(0xffe040); dest = outline(0xff4040);
