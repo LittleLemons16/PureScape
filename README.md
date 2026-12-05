@@ -76,3 +76,10 @@ Then **☁️ Account** on the start menu lets players create an account / sign 
 
 ## Multiplayer notes
 Multiplayer is peer-to-peer (WebRTC through PeerJS): the first player into a world hosts it and everyone else connects through them. The game ships with several STUN/TURN relay servers so strict routers and mobile networks can still connect, the host sends keep-alive beats, silent connections are dropped after about 12 seconds, and if the host leaves the rest of the group elects a new host and reconnects. Phones that sleep reconnect when they wake, and tapping the connection label (top of the screen) retries by hand. There is no game server: nothing in the world is stored online, only characters (locally, or in your email account).
+
+## What's new (v3.x highlights)
+- **Towns laid out like real towns:** planned villages along the trails, Highmarch avenues, market towns framed by houses, paved castle courtyards, big fenced pens, a wheat field and a dairy pen.
+- **Monster lairs** (camps, nests, graveyards, dens, circles) instead of random packs, with quiet countryside between.
+- **Gathering like old-school:** your axe or pickaxe sets the swing time (bronze 4.0s ... crystal 1.0s) and skill level shaves off more; dragon, infernal and crystal tools with special attacks, felling axes and forester's rations. Get them from the great bosses, a smouldering stone and the singing bowl at the Prism Spire.
+- **Toolbelt window** (🧰 button in the backpack), **friends that belong to you** (kept across characters and synced to your account), a Friends page on the start menu with **Join** buttons, and a performance readout in Settings.
+- **Own relay for multiplayer:** if players cannot connect, add your own TURN server in `js/turn-config.js`.

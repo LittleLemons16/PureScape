@@ -1123,6 +1123,7 @@ function renderSettings() {
         row('Full screen', '<button class="btn btn-small" id="set-fs">⛶ Toggle</button>'),
         pc ? row('Full screen on first click', tog('set-autofs', G.settings.autoFullscreen !== false, 'Auto full screen')) : '',
         row('Show FPS', tog('set-fps', G.settings.showFps, 'FPS')),
+        row('Performance', '<span id="set-perf-txt" class="small">measuring…</span>', 'Live frame time, draw calls and your graphics card — handy when something feels slow'),
       ])}
       ${sec('effects', '✨', 'Graphics & effects', [
         row('HD graphics', tog('set-hd', G.settings.hd !== false, 'HD graphics'), 'Detailed ground & lighting'),
@@ -1244,7 +1245,13 @@ function setOrb(id, cur, max, label) {
 function updateHud(dt) {
   const p = G.player;
   fpsFrames++; fpsTime += dt;
-  if (fpsTime >= 0.5) { G.fps = Math.round(fpsFrames / fpsTime); $('fps-counter').textContent = `${G.fps} FPS`; fpsFrames = 0; fpsTime = 0; }
+  if (fpsTime >= 0.5) {
+    G.fps = Math.round(fpsFrames / fpsTime); $('fps-counter').textContent = `${G.fps} FPS`;
+    const inf = G.renderer && G.renderer.info;
+    G.perf = { ms: +(1000 * fpsTime / Math.max(1, fpsFrames)).toFixed(1), calls: inf ? inf.render.calls : 0, tris: inf ? inf.render.triangles : 0, gpu: G.perf && G.perf.gpu ? G.perf.gpu : (readGpuName() || 'unknown') };
+    const pe = document.getElementById('set-perf-txt'); if (pe) pe.innerHTML = `<b>${G.perf.ms} ms</b> / frame · <b>${G.perf.calls}</b> draw calls · <b>${(G.perf.tris / 1000).toFixed(0)}k</b> triangles<br><span class="muted small">${G.perf.gpu.slice(0, 70)}</span>`;
+    fpsFrames = 0; fpsTime = 0;
+  }
   hudTimer += dt;
   if (hudTimer < 0.2) return;
   hudTimer = 0;

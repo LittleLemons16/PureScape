@@ -818,7 +818,7 @@ export function addItem(id, qty = 1, opts = {}) {
   const d = ITEMS[id];
   if (!d || qty <= 0) return 0;
   if (id === 'coins') { G.coins = Math.min(2147000000, (G.coins || 0) + qty); invChanged(opts.silentSave); return qty; }
-  if (BELT.has(id)) { if (!G.toolbelt[id]) { G.toolbelt[id] = true; log(`The ${d.name.toLowerCase()} has been added to your toolbelt.`, { color: '#9fe0ff' }); } invChanged(opts.silentSave); return qty; }
+  if (BELT.has(id)) { if (!G.toolbelt[id]) { G.toolbelt[id] = true; log(`The ${d.name.toLowerCase()} has been added to your toolbelt.`, { color: '#9fe0ff' }); try { if (!localStorage.getItem('ps_belt_hint')) { localStorage.setItem('ps_belt_hint', '1'); log('Tip: tap the 🧰 button at the top of your backpack to open your toolbelt, read about a tool and take it out.', { color: '#ffd24a' }); } } catch (e) { /* ignore */ } } invChanged(opts.silentSave); return qty; }
   let added = 0;
   if (d.stack) {
     const ex = G.inventory.find((s) => s && s.id === id);
@@ -1846,7 +1846,7 @@ function talkToDefault(npcId, pos) {
         ['Goodbye.', () => closeDialogue()],
       ], pos), pos);
     case 'smith':
-      return talk([['Thrain the Smith', 'Aye, the furnace smelts ore into bars and the anvil turns bars into gear. Copper and tin make bronze; iron and two coal make steel.'], ['Thrain the Smith', 'Mithril needs four coal, adamant six. The higher your Smithing, the finer the gear!']], null, pos);
+      return talk([['Thrain the Smith', 'Aye, the furnace smelts ore into bars and the anvil turns bars into gear. Copper and tin make bronze; iron and two coal make steel.'], ['Thrain the Smith', 'Mithril needs four coal, adamant six. The higher your Smithing, the finer the gear!'], ['Thrain the Smith', 'Legendary tools are the stuff of the great bosses: a dragon axe from the Old Gnarl, the Gravel King or the Gravewarden, a dragon pickaxe from Amunhotep or the Ember Drake. Fuse one with a smouldering stone (from Vaz\'goroth) at 85 Firemaking or Smithing for an infernal tool.']], null, pos);
     case 'fisher':
       return talk([['Old Pike', 'Net for shrimp, rod and bait for trout and salmon, a pot for lobster, and a harpoon if you\'re after swordfish. The fire on the dock is free to use!']], null, pos);
     case 'farmer':
@@ -1888,9 +1888,9 @@ const NPC_LINES = {
   villager: ['Villager', 'Lovely cottage, isn\'t it? The woods are full of trees to chop, and the pens are full of beasts if you fancy a fight.'],
   ge_clerk: ['Exchange Clerk', 'Welcome to the Grand Exchange! Buy and sell goods with adventurers across the realm.'],
   jarl: ['Jarl Hjalmar', 'Welcome to Hjalmar\'s Rest, southlander. Keep your cloak tight — the wolves grow bold when the snow falls.', 'Ice trolls roam the high peaks. Only fools and heroes climb up there.'],
-  frostsmith: ['Brynja the Smith', 'My furnace never goes cold, even up here. Bring your ore, I\'ve an anvil going spare.', 'Runite? You\'ll need a Smithing level of 85 and plenty of coal.'],
+  frostsmith: ['Brynja the Smith', 'My furnace never goes cold, even up here. Bring your ore, I\'ve an anvil going spare.', 'Dragon and infernal tools are rare boss drops; ask the Archmage about crystal ones.', 'Runite? You\'ll need a Smithing level of 85 and plenty of coal.'],
   frontier: ['Ulf the Trader', 'Tools, arrows and good fish. Everything a mountain trip needs.'],
-  archmage: ['Archmage Seraphine', 'The Prism Spire gathers starlight into the great crystal above us.', 'The crystal golems guard the runite veins nearby. Bring strong magic — or a stronger sword.'],
+  archmage: ['Archmage Seraphine', 'The Prism Spire gathers starlight into the great crystal above us.', 'Crystal tools are grown at the singing bowl by the waystone: a dragon tool, a crystal tool seed (the golems sometimes carry one) and 120 crystal shards, with Smithing and Crafting 76 — and finish Essence of Magic first.', 'The crystal golems guard the runite veins nearby. Bring strong magic — or a stronger sword.'],
   faequeen: ['Queen Elowen', 'Mortal, you stand in the Fae Circle. Speak softly; the wisps are listening.', 'The elder trees of Glimmerwood are older than your kingdom. Their wood sings when it is cut.'],
   highmarch_mayor: ['Lord Aldric', 'Highmarch welcomes you! The Iron Stag has watched over our city for three hundred years.', 'Our cathedral\'s altar will restore your prayer, and the bank serves all travellers.'],
   citizen: ['Citizen', 'Have you seen the Iron Stag in the plaza? They say it once walked.', 'The harbour road east leads to Saltmere. Lovely seafood!'],

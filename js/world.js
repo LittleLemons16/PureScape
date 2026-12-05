@@ -125,6 +125,7 @@ function segHitsBox(ax, az, bx, bz, x0, z0, x1, z1) {
  * instead of running straight through it.
  */
 export function addRoadSegment(ax, az, bx, bz, depth = 0) {
+  if (!(Math.hypot(bx - ax, bz - az) > 0.3)) return;                          // (a trail of no length is no trail)
   if (depth < 4 && (W.buildingsMap.length || W.roadAvoid.length)) {
     const M = 3.2;
     for (const b of [...W.buildingsMap, ...W.roadAvoid]) {

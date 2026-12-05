@@ -684,6 +684,13 @@ function castle(site) {
     const sx = perpAxis[0], sz = perpAxis[1], ax = away[0], az = away[1];
     for (let k = -1; k <= 1; k++) dummy(cx + sx * (k * 3.4) + ax * 6.5 + sx * 9, cz + sz * (k * 3.4) + az * 6.5 + sz * 9);            // a row of training dummies
     for (const [bx, bz] of [[-10, 3], [10, 3], [-10, -9], [10, -9]]) { const px = cx + sx * bx + ax * bz, pz = cz + sz * bx + az * bz; B.box(0.22, 5.4, 0.22, '#4e3420', px, py + 2.7, pz); B.box(1.1, 2.0, 0.06, bx > 0 ? '#c0302a' : '#2e4a8a', px + 0.6, py + 4.3, pz); B.box(0.5, 0.5, 0.08, '#e8c84a', px + 0.6, py + 4.4, pz + 0.04); WB.blockCircle(px, pz, 0.4); }   // banners
+    { // a stable: an open-fronted lean-to with hay and troughs in the far corner
+      const stx = cx + sx * 15 + ax * 15, stz = cz + sz * 15 + az * 15; const ang = Math.atan2(cx - stx, cz - stz);
+      for (const [lx, lz] of [[-2.6, -1.6], [2.6, -1.6], [-2.6, 1.6], [2.6, 1.6]]) B.box(0.26, 2.8, 0.26, '#5e3e22', stx + lx, py + 1.4, stz + lz);
+      B.boxR(6.4, 0.16, 4.2, '#7a3a2a', stx, py + 3.0, stz, 0.12, ang, 0); B.box(6, 1.6, 0.14, '#6e4a28', stx, py + 0.8, stz - 1.7);
+      for (const hx of [-1.8, 0, 1.8]) { B.box(1.2, 0.7, 0.9, '#c8a84a', stx + hx, py + 0.35, stz - 0.9); B.box(1.4, 0.4, 0.5, '#6e4a28', stx + hx, py + 0.2, stz + 0.9); B.box(1.2, 0.05, 0.3, '#3a7aa8', stx + hx, py + 0.42, stz + 0.9); }
+      WB.blockRect(stx - 3.2, stz - 2, stx + 3.2, stz + 0.4);
+    }
     // forge and anvil, weapon rack, barrels and crates by the halls
     { const fx = cx - sx * 13 - ax * 9, fz = cz - sz * 13 - az * 9; B.box(1.8, 0.9, 1.4, '#5a4a42', fx, py + 0.45, fz); B.box(1.4, 0.2, 1.0, '#ff7a1a', fx, py + 0.95, fz, 0, 'glow', 0); B.box(0.9, 0.7, 0.5, '#4a4a50', fx + 2.0, py + 0.35, fz); B.box(0.3, 0.2, 0.7, '#4a4a50', fx + 2.0, py + 0.8, fz); WB.blockCircle(fx, fz, 1.3);
       const rx = cx + sx * 13 - ax * 9, rz = cz + sz * 13 - az * 9; B.box(2.4, 0.12, 0.5, '#6b4a2a', rx, py + 0.9, rz); for (const o of [-1, -0.3, 0.4, 1]) B.box(0.1, 1.2, 0.1, '#8a8a92', rx + o, py + 1.4, rz); B.box(0.12, 1.2, 0.5, '#6b4a2a', rx - 1.3, py + 0.6, rz); B.box(0.12, 1.2, 0.5, '#6b4a2a', rx + 1.3, py + 0.6, rz); WB.blockRect(rx - 1.4, rz - 0.4, rx + 1.4, rz + 0.4);
@@ -833,7 +840,7 @@ const VILLAGE_A = ['Oak', 'Elder', 'Stone', 'Willow', 'Raven', 'Fox', 'Mill', 'B
 const VILLAGE_B = ['hollow', 'ford', 'wick', 'stead', 'brook', 'haven', 'vale', 'moor', 'cross', 'bridge', 'field', 'gate', 'rest', 'watch', 'ton', 'by'];
 const JOBS = {
   farmer: { title: 'Farmer', tunic: ['#6a8a3a', '#8a6a3a', '#7a7a3a'], lines: ['The soil here is good, if you mind the weather.', 'Keep an eye out for goblins near the fields.'] },
-  woodcutter: { title: 'Woodcutter', tunic: ['#8a3a2a', '#6a4a2a'], lines: ['An axe is a woodcutter\'s best friend. Mind the oaks — they fight back.', 'There\'s plenty of timber in these parts.'] },
+  woodcutter: { title: 'Woodcutter', tunic: ['#8a3a2a', '#6a4a2a'], lines: ['Fit a felling axe handle (fletched from oak logs) onto an axe and carry forester\'s rations: ten percent more experience, and the general store sells the rations.', 'An axe is a woodcutter\'s best friend. Mind the oaks — they fight back.', 'There\'s plenty of timber in these parts.'] },
   miner: { title: 'Miner', tunic: ['#6a6a72', '#8a7a4a'], lines: ['Coal for the forge, copper for the pot. The Dwarven Mine never runs dry.', 'They say the richest veins are far below.'] },
   fisher: { title: 'Fisher', tunic: ['#3a5a7a', '#4a7a8a'], lines: ['The fish move on every so often. Keep your eyes on the ripples.', 'A good net and a bit of patience, that\'s all it takes.'] },
   baker: { title: 'Baker', tunic: ['#f0f0f0', '#e8e0d0'], lines: ['Fresh bread? Not today, I\'m afraid — the miller is late again.', 'Eggs, milk and flour. That\'s the whole secret.'] },
