@@ -288,6 +288,13 @@ function buildHighlands() {
     shard.userData.orbit = { cx, cz, r: 4 + i * 0.5, a: i * 2.1 };
   }
   waystone('prism', 'The Prism Spire', cx + 10, cz + 12);
+  // the singing bowl: grows crystal tools (dragon tool + crystal tool seed + 120 crystal shards)
+  { const bx = cx - 6, bz = cz + 16, by = heightAt(bx, bz);
+    B.cyl(1.2, 1.5, 0.6, 12, '#8a8ab0', bx, by + 0.3, bz); B.cyl(1.5, 1.1, 0.5, 12, '#bfe8ff', bx, by + 0.85, bz, 'glow', 0); B.blob(0.3, '#e8f8ff', bx, by + 1.25, bz, 1, 1, 1, 'glow');
+    WB.blockCircle(bx, bz, 1.5);
+    WB.registerEntity({ kind: 'object', name: 'Singing bowl', pos: new THREE.Vector3(bx, by, bz), radius: 1.3, hitR: 1.8, height: 1.4, range: 2.6,
+      options: () => [{ label: 'Craft-crystal-tool', target: 'Singing bowl', color: '#00ffff', fn: () => import('./gathering.js').then((m) => m.openSingingBowl()) },
+        { label: 'Examine', target: 'Singing bowl', color: '#00ffff', instant: true, fn: () => log('An elven bowl that hums. Crystal tools are grown here from a dragon tool, a crystal tool seed and 120 crystal shards.') }] }); }
   npc('archmage', 'Archmage Seraphine', cx - 8, cz + 10, { tunic: '#4a3a9a', legs: '#2a2a6a', hair: '#f0f0f0', gear: { head: 'wizard_hat', weapon: 'mystic_staff' } }, { wander: 2, extra: [{ label: 'Trade', fn: () => openShop('magic') }] });
   rocks('runite', [[500, -530], [545, -535]]);
   trees('elder', [[460, -400], [590, -410]]);

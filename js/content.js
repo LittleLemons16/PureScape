@@ -176,16 +176,16 @@ const bossLook = (skin, tunic, legs, hair, scale) => ({ skin, tunic, legs, hair,
 Object.assign(ENEMY_DEFS, {
   old_gnarl: { name: 'Old Gnarl', level: 58, hp: 520, att: 110, str: 80, def: 55, atkB: 65, defB: 25, maxHit: 44, speed: 5, aggro: 9, aggroCb: 300, respawn: 150, wander: 3, boss: true, examine: 'An ancient tree that learned to walk.',
     look: bossLook('#6a4a2a', '#3a5a22', '#4a3a1a', '#4a8a2a', 2.3), gear: {},
-    drops: { always: [['big_bones', 1]], table: [['elder_logs', 3, 8, 0.6], ['yew_logs', 10, 25, 0.8], ['coins', 2000, 6000, 1], ['gnarlwood_bow', 1, 1, 0.07], ['gnarl_hood', 1, 1, 0.1], ['gnarl_tunic', 1, 1, 0.1], ['gnarl_leggings', 1, 1, 0.1], ['death_rune', 5, 15, 0.3]] } },
+    drops: { always: [['big_bones', 1]], table: [['dragon_axe', 1, 1, 0.0078], ['elder_logs', 3, 8, 0.6], ['yew_logs', 10, 25, 0.8], ['coins', 2000, 6000, 1], ['gnarlwood_bow', 1, 1, 0.07], ['gnarl_hood', 1, 1, 0.1], ['gnarl_tunic', 1, 1, 0.1], ['gnarl_leggings', 1, 1, 0.1], ['death_rune', 5, 15, 0.3]] } },
   morwen: { name: 'Morwen the Bog Hag', level: 66, hp: 750, att: 102, str: 60, def: 50, atkB: 55, defB: 30, maxHit: 48, speed: 4, aggro: 10, aggroCb: 300, respawn: 160, wander: 3, boss: true, range: 8, magic: true, projColor: 0x60ff60, examine: 'She has outlived three swamps.',
     look: bossLook('#8ab070', '#1a0a30', '#1a0a30', '#c0c0c0', 1.7), gear: { head: 'wizard_hat', body: 'wizard_robe', legs: 'wizard_skirt' },
     drops: { always: [['big_bones', 1]], table: [['death_rune', 20, 60, 0.9], ['coins', 3000, 8000, 1], ['hag_staff', 1, 1, 0.06], ['witch_hat', 1, 1, 0.1], ['witch_robe', 1, 1, 0.1], ['witch_skirt', 1, 1, 0.1], ['master_wand', 1, 1, 0.02]] } },
   amunhotep: { name: 'Pharaoh Amunhotep', level: 78, hp: 800, att: 105, str: 90, def: 70, atkB: 60, defB: 40, maxHit: 54, speed: 5, aggro: 10, aggroCb: 300, respawn: 180, wander: 3, boss: true, examine: 'Three thousand years dead, and unhappy about visitors.',
     look: bossLook('#c8a060', '#d4af37', '#2a4aa0', null, 2.0), gear: { weapon: 'adamant_spear', shield: 'adamant_kiteshield' },
-    drops: { always: [['ancient_bones', 1]], table: [['coins', 5000, 15000, 1], ['sun_scimitar', 1, 1, 0.06], ['pharaoh_crown', 1, 1, 0.1], ['pharaoh_chest', 1, 1, 0.1], ['pharaoh_skirt', 1, 1, 0.1], ['scarab_charm', 1, 1, 0.08], ['death_rune', 20, 50, 0.5], ['rune_bar', 1, 1, 0.1]] } },
+    drops: { always: [['ancient_bones', 1]], table: [['dragon_pickaxe', 1, 1, 0.0078], ['coins', 5000, 15000, 1], ['sun_scimitar', 1, 1, 0.06], ['pharaoh_crown', 1, 1, 0.1], ['pharaoh_chest', 1, 1, 0.1], ['pharaoh_skirt', 1, 1, 0.1], ['scarab_charm', 1, 1, 0.08], ['death_rune', 20, 50, 0.5], ['rune_bar', 1, 1, 0.1]] } },
   gravel_king: { name: 'The Gravel King', level: 62, hp: 640, att: 64, str: 66, def: 70, atkB: 20, defB: 50, maxHit: 38, speed: 6, aggro: 5, aggroCb: 300, respawn: 170, wander: 2, boss: true, examine: 'Stone given a very bad temper.',
     look: bossLook('#8a8478', '#6a645c', '#5a554e', null, 2.4), gear: { weapon: 'mithril_mace' },
-    drops: { always: [['big_bones', 1]], table: [['runite_ore', 1, 3, 0.5], ['adamant_ore', 3, 8, 0.8], ['coal', 20, 50, 1], ['coins', 4000, 9000, 1], ['gravel_hammer', 1, 1, 0.06], ['delver_helm', 1, 1, 0.1], ['delver_body', 1, 1, 0.1], ['delver_legs', 1, 1, 0.1]] } },
+    drops: { always: [['big_bones', 1]], table: [['dragon_axe', 1, 1, 0.0078], ['runite_ore', 1, 3, 0.5], ['adamant_ore', 3, 8, 0.8], ['coal', 20, 50, 1], ['coins', 4000, 9000, 1], ['gravel_hammer', 1, 1, 0.06], ['delver_helm', 1, 1, 0.1], ['delver_body', 1, 1, 0.1], ['delver_legs', 1, 1, 0.1]] } },
 });
 for (const [type, x, z, label] of [['old_gnarl', 372, -22, "Old Gnarl's Grove"], ['morwen', -428, 142, "Morwen's Hollow"], ['amunhotep', 131, 672, "Pharaoh's Tomb"], ['gravel_king', -14, 742, null]]) {
   ENEMY_SPAWNS.push({ type, x, z });

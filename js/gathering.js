@@ -368,7 +368,12 @@ function chopDone(p, a) {
   }
   if (!addItem(def.log, 1)) { backpackFull(); return stop(p); }
   log(`You get some ${ITEMS[def.log].name.toLowerCase()}.`);
-  addXp('woodcutting', def.xp); Bus.emit('skillSuccess', 'woodcutting');
+  let wcXp = def.xp;
+  if (ITEMS[a.tool]?.tool?.felling && hasItem('forester_ration')) {                  // felling axe: +10% experience, one ration eaten every 25 logs
+    wcXp *= 1.1; G.fellLogs = (G.fellLogs || 0) + 1;
+    if (G.fellLogs >= 25) { G.fellLogs = 0; removeItem('forester_ration', 1); log("Your felling axe eats a forester's ration.", { color: '#9fe0ff' }); }
+  }
+  addXp('woodcutting', wcXp); Bus.emit('skillSuccess', 'woodcutting');
   if (Math.random() < def.deplete) {
     depleteResource(ent, def.respawn);
     Audio.treeFall();
@@ -413,7 +418,63 @@ function useSpecial() {
   Audio.magic && Audio.magic('air');
   log('You unleash your tool\'s special attack: you gather 20% faster for 30 seconds!', { color: '#ffd24a' });
 }
-export function registerToolActs() { for (const id of Object.keys(ITEMS)) if (ITEMS[id].tool && ITEMS[id].tool.spec) ITEM_ACTS[id] = [{ label: 'Special attack', fn: useSpecial }]; }
+export function registerToolActs() {
+  for (const id of Object.keys(ITEMS)) if (ITEMS[id].tool && ITEMS[id].tool.spec) ITEM_ACTS[id] = [{ label: 'Special attack', fn: useSpecial }];
+  ITEM_ACTS.smouldering_stone = [{ label: 'Combine', fn: combineStone }];
+  ITEM_ACTS.felling_axe_handle = [{ label: 'Attach', fn: attachHandle }];
+}
+const slotsOf = (pred) => G.inventory.map((s, i) => (s && pred(s.id) ? i : -1)).filter((i) => i >= 0);
+function pickFrom(title, ids, onPick) {
+  if (!ids.length) { log('You have nothing to use that on.', { color: '#ff9f6a' }); return; }
+  if (ids.length === 1) { onPick(ids[0]); return; }
+  openModal(title, (body) => {
+    body.innerHTML = `<div class="muted small" style="margin-bottom:6px">Choose one:</div><div class="smith-grid">${ids.map((id) => `<button class="smith-item" data-id="${id}"><img src="${getIcon(id)}" alt=""><span><span class="si-name">${escapeHtml(ITEMS[id].name)}</span></span></button>`).join('')}</div>`;
+    body.querySelectorAll('[data-id]').forEach((b) => b.addEventListener('click', () => { closeModal(); onPick(b.dataset.id); }));
+  });
+}
+/** Smouldering stone + dragon axe (85 Firemaking) or dragon pickaxe (85 Smithing) = infernal axe / pickaxe, like old-school. */
+function combineStone() {
+  const ids = ['dragon_axe', 'dragon_pickaxe'].filter((id) => hasItem(id));
+  pickFrom('Combine the smouldering stone with...', ids, (id) => {
+    const axe = id === 'dragon_axe', need = axe ? ['firemaking', 'Firemaking'] : ['smithing', 'Smithing'];
+    if (getLevel(need[0]) < 85) { Audio.error(); log(`You need ${need[1]} level 85 to make an infernal ${axe ? 'axe' : 'pickaxe'}.`, { color: '#ff6060' }); return; }
+    if (!hasItem('smouldering_stone') || !hasItem(id)) return;
+    removeItem('smouldering_stone', 1); removeItem(id, 1); addItem(axe ? 'infernal_axe' : 'infernal_pickaxe', 1);
+    log(`The stone fuses into your dragon ${axe ? 'axe' : 'pickaxe'}: you now hold an infernal ${axe ? 'axe' : 'pickaxe'}!`, { color: '#ff9f40' });
+  });
+}
+/** Felling axe handle + any axe (with a hammer) = the felling version of that axe. */
+function attachHandle() {
+  if (!hasItem('hammer')) { Audio.error(); log('You need a hammer to fit a felling handle.', { color: '#ff6060' }); return; }
+  const ids = [...new Set(G.inventory.filter((x) => x && ITEMS[x.id].tool && ITEMS[x.id].tool.kind === 'axe' && !ITEMS[x.id].tool.felling && ITEMS[x.id.replace('_axe', '') + '_felling_axe']).map((x) => x.id))];
+  pickFrom('Attach the handle to...', ids, (id) => {
+    if (!hasItem('felling_axe_handle') || !hasItem(id)) return;
+    removeItem('felling_axe_handle', 1); removeItem(id, 1); addItem(id.replace('_axe', '') + '_felling_axe', 1);
+    log(`You fit the long handle: ${ITEMS[id.replace('_axe', '') + '_felling_axe'].name}.`, { color: '#9fe0ff' });
+  });
+}
+/** The singing bowl (Prism Spire): dragon tool + crystal tool seed + 120 crystal shards = crystal tool (76 Smithing and Crafting, and the Archmage's trust). */
+export function openSingingBowl() {
+  openModal('Singing bowl', (body) => {
+    const trusted = !!(G.quests.essence_magic && G.quests.essence_magic.done);
+    const row = (kind) => {
+      const dragon = `dragon_${kind}`, out = `crystal_${kind}`;
+      const have = hasItem(dragon) && hasItem('crystal_tool_seed') && countItem('crystal_shard') >= 120;
+      const lv = getLevel('smithing') >= 76 && getLevel('crafting') >= 76;
+      return `<button class="smith-item ${have && lv && trusted ? '' : 'locked'}" data-k="${kind}"><img src="${getIcon(out)}" alt=""><span><span class="si-name">Crystal ${kind}</span><span class="si-sub">${ITEMS[dragon].name} + crystal tool seed + 120 crystal shards</span></span></button>`;
+    };
+    body.innerHTML = `<div class="muted small" style="margin-bottom:6px">The elven bowl sings the shards into a tool. Needs <b>Smithing 76</b> and <b>Crafting 76</b>${trusted ? '' : ', and the Archmage must trust you (finish <b>Essence of Magic</b>)'}.</div><div class="smith-grid">${row('axe')}${row('pickaxe')}</div>`;
+    body.querySelectorAll('[data-k]').forEach((b) => b.addEventListener('click', () => {
+      const kind = b.dataset.k, dragon = `dragon_${kind}`;
+      if (!trusted) { Audio.error(); log('The Archmage does not trust you with elven magic yet. Finish Essence of Magic first.', { color: '#ff6060' }); return; }
+      if (getLevel('smithing') < 76 || getLevel('crafting') < 76) { Audio.error(); log('You need Smithing 76 and Crafting 76.', { color: '#ff6060' }); return; }
+      if (!hasItem(dragon) || !hasItem('crystal_tool_seed') || countItem('crystal_shard') < 120) { Audio.error(); log(`You need a ${ITEMS[dragon].name.toLowerCase()}, a crystal tool seed and 120 crystal shards.`, { color: '#ff6060' }); return; }
+      removeItem(dragon, 1); removeItem('crystal_tool_seed', 1); removeItem('crystal_shard', 120); addItem(`crystal_${kind}`, 1);
+      addXp('smithing', 1000); addXp('crafting', 1000);
+      log(`The bowl sings, and the crystals weave into a crystal ${kind}!`, { color: '#9fe8ff' }); closeModal();
+    }));
+  });
+}
 
 /** Runs every 50 ms: finishes a log / ore exactly when its bar fills. */
 function gatherCheck() {

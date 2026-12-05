@@ -90,6 +90,7 @@ export function openMake(cfg) {
 
 // ---- Fletching ---------------------------------------------------------------------------------
 const FLETCH = [
+  { name: 'Felling axe handle', level: 20, xp: 15, needs: { oak_logs: 1 }, out: { id: 'felling_axe_handle' } },
   { name: 'Arrow shafts', level: 1, xp: 5, needs: { logs: 1 }, out: { id: 'arrow_shaft', qty: 15 } },
   { name: 'Shortbow (u)', level: 5, xp: 5, needs: { logs: 1 }, out: { id: 'shortbow_u' } },
   { name: 'Oak shortbow (u)', level: 20, xp: 16.5, needs: { oak_logs: 1 }, out: { id: 'oak_shortbow_u' } },

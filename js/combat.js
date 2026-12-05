@@ -55,13 +55,13 @@ export const ENEMY_DEFS = {
     drops: { always: [['bones', 1]], table: [['coins', 20, 80, 0.6], ['iron_sword', 1, 1, 0.06], ['steel_sword', 1, 1, 0.04], ['steel_med_helm', 1, 1, 0.04], ['steel_kiteshield', 1, 1, 0.03], ['steel_platebody', 1, 1, 0.015], ['iron_arrow', 10, 30, 0.15], ['gold_ore', 1, 1, 0.1], ['fire_rune', 5, 15, 0.1], ['chaos_rune', 2, 6, 0.06], ['coal', 1, 3, 0.08]] } },
   lesser_demon: { name: 'Lesser demon', level: 42, hp: 160, att: 45, str: 45, def: 40, atkB: 30, defB: 30, maxHit: 26, speed: 4, aggro: 7, aggroCb: 90, respawn: 45, wander: 5, demon: true, examine: 'Lesser, but still pretty big.',
     look: { build: 'demon', scale: 1.5, skin: '#a8281e', tunic: '#8a1e16', legs: '#6a1610', shoes: '#2a1a10', hair: null },
-    drops: { always: [['big_bones', 1]], table: [['coins', 80, 260, 0.7], ['mithril_sword', 1, 1, 0.06], ['mithril_med_helm', 1, 1, 0.05], ['mithril_kiteshield', 1, 1, 0.04], ['mithril_platelegs', 1, 1, 0.03], ['adamant_med_helm', 1, 1, 0.02], ['chaos_rune', 5, 15, 0.15], ['fire_rune', 20, 40, 0.15], ['mithril_ore', 1, 2, 0.1], ['amulet_of_strength', 1, 1, 0.015], ['lobster', 1, 2, 0.1]] } },
+    drops: { always: [['big_bones', 1]], table: [['smouldering_stone', 1, 1, 0.001], ['coins', 80, 260, 0.7], ['mithril_sword', 1, 1, 0.06], ['mithril_med_helm', 1, 1, 0.05], ['mithril_kiteshield', 1, 1, 0.04], ['mithril_platelegs', 1, 1, 0.03], ['adamant_med_helm', 1, 1, 0.02], ['chaos_rune', 5, 15, 0.15], ['fire_rune', 20, 40, 0.15], ['mithril_ore', 1, 2, 0.1], ['amulet_of_strength', 1, 1, 0.015], ['lobster', 1, 2, 0.1]] } },
   vazgoroth: { name: 'Vaz\'goroth', level: 50, hp: 260, att: 55, str: 55, def: 50, atkB: 40, defB: 40, maxHit: 30, speed: 5, aggro: 8, aggroCb: 200, respawn: 60, wander: 3, demon: true, needsEmberbrand: true, examine: 'A demon of ash and flame. Only Emberbrand can harm it.',
     look: { build: 'demon', scale: 1.9, skin: '#5a0e0a', tunic: '#3a0806', legs: '#2a0604', shoes: '#1a0a06', hair: null },
-    drops: { always: [['ancient_bones', 1], ['coins', 500, 1000]], table: [['adamant_sword', 1, 1, 0.1], ['adamant_platebody', 1, 1, 0.05], ['amulet_of_power', 1, 1, 0.04], ['chaos_rune', 15, 30, 0.3]] } },
+    drops: { always: [['ancient_bones', 1], ['coins', 500, 1000]], table: [['smouldering_stone', 1, 1, 0.0078], ['adamant_sword', 1, 1, 0.1], ['adamant_platebody', 1, 1, 0.05], ['amulet_of_power', 1, 1, 0.04], ['chaos_rune', 15, 30, 0.3]] } },
   gravewarden: { name: 'Gravewarden', level: 65, hp: 450, att: 70, str: 70, def: 65, atkB: 60, defB: 60, maxHit: 40, speed: 5, aggro: 10, aggroCb: 200, respawn: 90, wander: 2, boss: true, special: true, examine: 'The undying guardian of Hollowmere Crypt.',
     look: { build: 'knight', scale: 1.7, skin: '#2a2430', tunic: '#2a2430', legs: '#2a2430', hair: null }, gear: { weapon: 'gravewarden_blade', shield: 'rune_kiteshield' },
-    drops: { always: [['ancient_bones', 1], ['coins', 800, 2000]], table: [['rune_sword', 1, 1, 0.08], ['rune_med_helm', 1, 1, 0.08], ['rune_platelegs', 1, 1, 0.06], ['rune_platebody', 1, 1, 0.04], ['rune_kiteshield', 1, 1, 0.05], ['warden_greaves', 1, 1, 0.06], ['gravewarden_blade', 1, 1, 0.02], ['adamant_ore', 2, 4, 0.25], ['swordfish', 2, 4, 0.25], ['mystic_staff', 1, 1, 0.04], ['yew_longbow', 1, 1, 0.05], ['rune_arrow', 20, 50, 0.15]] } },
+    drops: { always: [['ancient_bones', 1], ['coins', 800, 2000]], table: [['dragon_axe', 1, 1, 0.0078], ['rune_sword', 1, 1, 0.08], ['rune_med_helm', 1, 1, 0.08], ['rune_platelegs', 1, 1, 0.06], ['rune_platebody', 1, 1, 0.04], ['rune_kiteshield', 1, 1, 0.05], ['warden_greaves', 1, 1, 0.06], ['gravewarden_blade', 1, 1, 0.02], ['adamant_ore', 2, 4, 0.25], ['swordfish', 2, 4, 0.25], ['mystic_staff', 1, 1, 0.04], ['yew_longbow', 1, 1, 0.05], ['rune_arrow', 20, 50, 0.15]] } },
   // ---- The far kingdoms --------------------------------------------------------
   bandit: { name: 'Desert bandit', level: 20, hp: 55, att: 20, str: 20, def: 16, atkB: 8, defB: 8, maxHit: 10, speed: 4, aggro: 6, aggroCb: 45, respawn: 25, wander: 5, examine: 'He wants your coins.',
     look: { tunic: '#c8a878', legs: '#6a4a2a', hair: '#2a1a10', skin: '#b07850' }, gear: { weapon: 'iron_sword' },
@@ -89,7 +89,7 @@ export const ENEMY_DEFS = {
     drops: { always: [], table: [['coins', 100, 300, 0.8], ['chaos_rune', 10, 25, 0.3], ['gold_bar', 1, 2, 0.15], ['adamant_sword', 1, 1, 0.04], ['mystic_staff', 1, 1, 0.01]] } },
   crystal_golem: { name: 'Crystal golem', level: 64, hp: 260, att: 66, str: 64, def: 70, atkB: 40, defB: 60, maxHit: 34, speed: 5, aggro: 8, aggroCb: 140, respawn: 45, wander: 3, examine: 'Living crystal. Very hard to hurt.',
     look: { scale: 1.8, skin: '#7fe8ff', tunic: '#4ac8e8', legs: '#3aa8c8', shoes: '#2a88a8', hair: null },
-    drops: { always: [], table: [['coins', 120, 400, 0.8], ['runite_ore', 1, 1, 0.04], ['chaos_rune', 15, 30, 0.3], ['air_rune', 50, 120, 0.3], ['rune_arrow', 10, 30, 0.12]] } },
+    drops: { always: [['crystal_shard', 6, 14], ], table: [['crystal_tool_seed', 1, 1, 0.003], ['coins', 120, 400, 0.8], ['runite_ore', 1, 1, 0.04], ['chaos_rune', 15, 30, 0.3], ['air_rune', 50, 120, 0.3], ['rune_arrow', 10, 30, 0.12]] } },
   fire_elemental: { name: 'Fire elemental', level: 72, hp: 300, att: 74, str: 72, def: 64, atkB: 50, defB: 50, maxHit: 38, speed: 5, aggro: 9, aggroCb: 160, respawn: 45, wander: 4, demon: true, magic: true, range: 6, projColor: 0xff6a1a, examine: 'Living flame from the heart of Mount Cinder.',
     look: { build: 'demon', scale: 1.6, skin: '#ff7a20', tunic: '#c04010', legs: '#802008', shoes: '#401004', hair: null },
     drops: { always: [], table: [['fire_rune', 60, 200, 0.6], ['coins', 150, 500, 0.8], ['runite_ore', 1, 1, 0.03], ['rune_platelegs', 1, 1, 0.02]] } },
@@ -100,7 +100,7 @@ export const ENEMY_DEFS = {
   ember_drake: { name: 'Ember Drake', level: 92, hp: 900, att: 94, str: 96, def: 88, atkB: 80, defB: 80, maxHit: 52, speed: 5, aggro: 12, aggroCb: 200, respawn: 150, wander: 2, boss: true, special: true, demon: true,
     specialMsg: 'The Ember Drake breathes a torrent of fire!', specialColor: 0xff5a10, examine: 'The great drake of Mount Cinder. Its scales glow like coals.',
     look: { build: 'demon', scale: 2.7, skin: '#6a1410', tunic: '#3a0808', legs: '#2a0606', shoes: '#1a0404', hair: null },
-    drops: { always: [['drake_bones', 1], ['coins', 2000, 5000]], table: [['dragon_pickaxe', 1, 1, 0.05], ['dragon_axe', 1, 1, 0.05], ['drakescale_shield', 1, 1, 0.06], ['ember_staff', 1, 1, 0.05], ['rune_platebody', 1, 1, 0.08], ['rune_kiteshield', 1, 1, 0.08], ['runite_ore', 3, 5, 0.4], ['shark', 3, 6, 0.3]] } },
+    drops: { always: [['drake_bones', 1], ['coins', 2000, 5000]], table: [['dragon_pickaxe', 1, 1, 0.0078], ['drakescale_shield', 1, 1, 0.06], ['ember_staff', 1, 1, 0.05], ['rune_platebody', 1, 1, 0.08], ['rune_kiteshield', 1, 1, 0.08], ['runite_ore', 3, 5, 0.4], ['shark', 3, 6, 0.3]] } },
   // ---- Dungeon dwellers ------------------------------------------------------------
   frost_wraith: { name: 'Frost wraith', level: 66, hp: 240, att: 66, str: 64, def: 60, atkB: 44, defB: 48, maxHit: 32, speed: 5, aggro: 9, aggroCb: 999, respawn: 600, wander: 3, magic: true, range: 6, projColor: 0xbfe8ff, examine: 'A spirit frozen mid-scream.',
     look: { build: 'ghost', scale: 1.4, tunic: '#bfe8ff', legs: '#bfe8ff', skin: '#e8f8ff', hair: null },
@@ -114,7 +114,7 @@ export const ENEMY_DEFS = {
   hollow_king: { name: 'The Hollow King', level: 120, hp: 1600, att: 115, str: 118, def: 105, atkB: 90, defB: 90, maxHit: 62, speed: 5, aggro: 14, aggroCb: 999, respawn: 600, wander: 2, boss: true, special: true,
     specialMsg: 'The Hollow King hurls a bolt of pure void!', specialColor: 0xb040ff, examine: 'A crowned shell that rules the Abyssal Vault.',
     look: { build: 'knight', scale: 2.6, skin: '#2a2430', tunic: '#2a2430', legs: '#2a2430', hair: null }, gear: { weapon: 'gravewarden_blade', shield: 'rune_kiteshield', head: 'voidwalker_hood' },
-    drops: { always: [['ancient_bones', 1], ['coins', 5000, 12000]], table: [['infernal_pickaxe', 1, 1, 0.05], ['infernal_axe', 1, 1, 0.05], ['crystal_pickaxe', 1, 1, 0.04], ['crystal_axe', 1, 1, 0.04], ['voidwalker_chest', 1, 1, 0.15], ['wraith_cloak', 1, 1, 0.1], ['ember_staff', 1, 1, 0.05], ['runite_ore', 4, 8, 0.5], ['rune_platelegs', 1, 1, 0.12]] } },
+    drops: { always: [['ancient_bones', 1], ['coins', 5000, 12000]], table: [['voidwalker_chest', 1, 1, 0.15], ['wraith_cloak', 1, 1, 0.1], ['ember_staff', 1, 1, 0.05], ['runite_ore', 4, 8, 0.5], ['rune_platelegs', 1, 1, 0.12]] } },
 };
 
 // ============================================================================
