@@ -6,7 +6,7 @@
 import { G, CONFIG, Bus, log, clamp, escapeHtml, randInt, showNeed } from './config.js';
 import { Audio } from './audio.js';
 import { addXp, getLevel } from './skills.js';
-import { ITEMS, METALS, FIRE_LOGS, addItem, removeItem, countItem, hasItem, canAdd, backpackFull, openModal, closeModal, getIcon } from './inventory.js';
+import { ITEMS, ITEM_ACTS, METALS, FIRE_LOGS, addItem, removeItem, countItem, hasItem, canAdd, backpackFull, openModal, closeModal, getIcon } from './inventory.js';
 import { depleteResource, spawnFire, fireNear, isWalkable } from './world.js';
 import { damagePlayer } from './combat.js';
 
@@ -340,13 +340,14 @@ function roll(a, pr) {
 // Woodcutting and mining: a 4-second bar per log / ore. When the bar is full you always get it (no failed rolls).
 // Like old-school: your TOOL sets how fast you swing (bronze 4.0s ... rune 1.5s per log / ore), and your skill level shaves a little more off
 // (up to 25% quicker once you are well past the resource's level). Essence is quick since it never runs out. Never faster than 1 second.
-const SWING_S = [4.0, 3.5, 3.0, 2.5, 2.0, 1.5];
+const SWING_S = [4.0, 3.5, 3.0, 2.5, 2.0, 1.5, 1.2, 1.2, 1.0];   // ... then dragon / infernal 1.2s and crystal 1.0s
 const gatherMs = (a) => {
   const power = (a.tool && ITEMS[a.tool]?.tool?.power) || 1;
   let sec = SWING_S[Math.min(SWING_S.length, Math.max(1, power)) - 1];
   const skill = a.type === 'mine' ? 'mining' : 'woodcutting', lv = getLevel(skill), need = (a.ent && a.ent.def && a.ent.def.level) || 1;
   sec *= 1 - Math.min(0.25, Math.max(0, lv - need) * 0.003);
   if (a.ent && a.ent.def && a.ent.def.ore === 'rune_essence') sec *= 0.5;
+  if (G.time < (G.gatherBoostUntil || 0)) sec *= 0.8;                      // a special attack is running (like the +3 level boost)
   return Math.max(1000, Math.round(sec * 1000));
 };
 function chopTick(p, a) {
@@ -359,6 +360,12 @@ function chopTick(p, a) {
 }
 function chopDone(p, a) {
   const ent = a.ent, def = ent.def;
+  if (ITEMS[a.tool]?.tool?.infernal && FIRE_LOGS[def.log] && Math.random() < 1 / 3) {          // infernal axe: the log is burnt as it falls
+    log(`Your infernal axe burns the ${ITEMS[def.log].name.toLowerCase()} as you cut it.`, { color: '#ff9f40' });
+    addXp('woodcutting', def.xp); addXp('firemaking', FIRE_LOGS[def.log][1]); Bus.emit('skillSuccess', 'woodcutting');
+    if (Math.random() < def.deplete) { depleteResource(ent, def.respawn); Audio.treeFall(); return stop(p); }
+    return;
+  }
   if (!addItem(def.log, 1)) { backpackFull(); return stop(p); }
   log(`You get some ${ITEMS[def.log].name.toLowerCase()}.`);
   addXp('woodcutting', def.xp); Bus.emit('skillSuccess', 'woodcutting');
@@ -380,6 +387,13 @@ function mineTick(p, a) {
 }
 function mineDone(p, a) {
   const ent = a.ent, def = ent.def;
+  const barDef = ITEMS[a.tool]?.tool?.infernal && def.ore !== 'rune_essence' ? BAR_DEFS.find((b) => { const k = Object.keys(b.needs); return k.length === 1 && k[0] === def.ore && b.needs[def.ore] === 1; }) : null;
+  if (barDef && Math.random() < 1 / 3 && getLevel('smithing') >= barDef.level) {                // infernal pickaxe: the ore is smelted as it is mined
+    if (!addItem(barDef.id, 1)) { backpackFull(); return stop(p); }
+    log(`Your infernal pickaxe smelts the ore into a ${ITEMS[barDef.id].name.toLowerCase()}.`, { color: '#ff9f40' });
+    addXp('mining', def.xp); addXp('smithing', barDef.xp); Bus.emit('skillSuccess', 'mining');
+    depleteResource(ent, def.respawn); Audio.rockDeplete(); return stop(p);
+  }
   if (!addItem(def.ore, 1)) { backpackFull(); return stop(p); }
   log(`You manage to mine some ${ITEMS[def.ore].name.toLowerCase().replace(' ore', '')}.`);
   addXp('mining', def.xp); Bus.emit('skillSuccess', 'mining');
@@ -392,6 +406,15 @@ function mineDone(p, a) {
   Audio.rockDeplete();
   return stop(p);
 }
+// Special attack of the dragon / infernal / crystal tools: 30 seconds of swinging 20% quicker (like the old-school +3 level boost), then a minute's rest.
+function useSpecial() {
+  if (G.time < (G.gatherCooldownUntil || 0)) { log(`Your special attack needs ${Math.ceil(G.gatherCooldownUntil - G.time)} more seconds to recover.`, { color: '#ff9f6a' }); return; }
+  G.gatherBoostUntil = G.time + 30; G.gatherCooldownUntil = G.time + 90;
+  Audio.magic && Audio.magic('air');
+  log('You unleash your tool\'s special attack: you gather 20% faster for 30 seconds!', { color: '#ffd24a' });
+}
+export function registerToolActs() { for (const id of Object.keys(ITEMS)) if (ITEMS[id].tool && ITEMS[id].tool.spec) ITEM_ACTS[id] = [{ label: 'Special attack', fn: useSpecial }]; }
+
 /** Runs every 50 ms: finishes a log / ore exactly when its bar fills. */
 function gatherCheck() {
   const p = G.player, a = p && !p.dead ? p.action : null;

@@ -100,7 +100,7 @@ export const ENEMY_DEFS = {
   ember_drake: { name: 'Ember Drake', level: 92, hp: 900, att: 94, str: 96, def: 88, atkB: 80, defB: 80, maxHit: 52, speed: 5, aggro: 12, aggroCb: 200, respawn: 150, wander: 2, boss: true, special: true, demon: true,
     specialMsg: 'The Ember Drake breathes a torrent of fire!', specialColor: 0xff5a10, examine: 'The great drake of Mount Cinder. Its scales glow like coals.',
     look: { build: 'demon', scale: 2.7, skin: '#6a1410', tunic: '#3a0808', legs: '#2a0606', shoes: '#1a0404', hair: null },
-    drops: { always: [['drake_bones', 1], ['coins', 2000, 5000]], table: [['drakescale_shield', 1, 1, 0.06], ['ember_staff', 1, 1, 0.05], ['rune_platebody', 1, 1, 0.08], ['rune_kiteshield', 1, 1, 0.08], ['runite_ore', 3, 5, 0.4], ['shark', 3, 6, 0.3]] } },
+    drops: { always: [['drake_bones', 1], ['coins', 2000, 5000]], table: [['dragon_pickaxe', 1, 1, 0.05], ['dragon_axe', 1, 1, 0.05], ['drakescale_shield', 1, 1, 0.06], ['ember_staff', 1, 1, 0.05], ['rune_platebody', 1, 1, 0.08], ['rune_kiteshield', 1, 1, 0.08], ['runite_ore', 3, 5, 0.4], ['shark', 3, 6, 0.3]] } },
   // ---- Dungeon dwellers ------------------------------------------------------------
   frost_wraith: { name: 'Frost wraith', level: 66, hp: 240, att: 66, str: 64, def: 60, atkB: 44, defB: 48, maxHit: 32, speed: 5, aggro: 9, aggroCb: 999, respawn: 600, wander: 3, magic: true, range: 6, projColor: 0xbfe8ff, examine: 'A spirit frozen mid-scream.',
     look: { build: 'ghost', scale: 1.4, tunic: '#bfe8ff', legs: '#bfe8ff', skin: '#e8f8ff', hair: null },
@@ -114,7 +114,7 @@ export const ENEMY_DEFS = {
   hollow_king: { name: 'The Hollow King', level: 120, hp: 1600, att: 115, str: 118, def: 105, atkB: 90, defB: 90, maxHit: 62, speed: 5, aggro: 14, aggroCb: 999, respawn: 600, wander: 2, boss: true, special: true,
     specialMsg: 'The Hollow King hurls a bolt of pure void!', specialColor: 0xb040ff, examine: 'A crowned shell that rules the Abyssal Vault.',
     look: { build: 'knight', scale: 2.6, skin: '#2a2430', tunic: '#2a2430', legs: '#2a2430', hair: null }, gear: { weapon: 'gravewarden_blade', shield: 'rune_kiteshield', head: 'voidwalker_hood' },
-    drops: { always: [['ancient_bones', 1], ['coins', 5000, 12000]], table: [['voidwalker_chest', 1, 1, 0.15], ['wraith_cloak', 1, 1, 0.1], ['ember_staff', 1, 1, 0.05], ['runite_ore', 4, 8, 0.5], ['rune_platelegs', 1, 1, 0.12]] } },
+    drops: { always: [['ancient_bones', 1], ['coins', 5000, 12000]], table: [['infernal_pickaxe', 1, 1, 0.05], ['infernal_axe', 1, 1, 0.05], ['crystal_pickaxe', 1, 1, 0.04], ['crystal_axe', 1, 1, 0.04], ['voidwalker_chest', 1, 1, 0.15], ['wraith_cloak', 1, 1, 0.1], ['ember_staff', 1, 1, 0.05], ['runite_ore', 4, 8, 0.5], ['rune_platelegs', 1, 1, 0.12]] } },
 };
 
 // ============================================================================

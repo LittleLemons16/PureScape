@@ -31,6 +31,12 @@ const ARROW_STR = [7, 10, 16, 22, 31, 49];
 
 def('coins', { name: 'Coins', stack: true, value: 1, type: 'currency', icon: { shape: 'coins', color: '#e8c33a' }, examine: 'Lovely money!' });
 
+// ---- the great tools: dragon, infernal and crystal axes and pickaxes (rare drops from the world's bosses) ----
+[['dragon', 'Dragon', '#c8302a', 7, 61, 60000, {}, {}], ['infernal', 'Infernal', '#ff7a1a', 8, 61, 150000, { firemaking: 85 }, { smithing: 85 }], ['crystal', 'Crystal', '#9fe8ff', 9, 71, 250000, {}, {}]].forEach(([id, nm, col, power, lvl, val, axeExtra, pickExtra]) => {
+  def(`${id}_axe`, { name: `${nm} axe`, value: val, type: 'tool', tool: { kind: 'axe', power, spec: true, infernal: id === 'infernal', req: { woodcutting: lvl, ...axeExtra } }, icon: { shape: 'axe', color: col }, examine: id === 'infernal' ? 'An axe of fire: it burns a third of the logs it cuts, for Firemaking experience. Has a special attack.' : `A ${id} axe${id === 'crystal' ? ': the fastest there is' : ''}. Has a special attack.` });
+  def(`${id}_pickaxe`, { name: `${nm} pickaxe`, value: val, type: 'tool', tool: { kind: 'pickaxe', power, spec: true, infernal: id === 'infernal', req: { mining: lvl, ...pickExtra } }, icon: { shape: 'pickaxe', color: col }, examine: id === 'infernal' ? 'A pickaxe of fire: it smelts a third of the ore it mines straight into bars, for Smithing experience. Has a special attack.' : `A ${id} pickaxe${id === 'crystal' ? ': the fastest there is' : ''}. Has a special attack.` });
+});
+
 METALS.forEach((m, t) => {
   const v = m.val;
   def(`${m.id}_sword`, {

@@ -999,6 +999,7 @@ async function enter(mode) {
     } else log(`Your progress was loaded. Total play time: ${Math.floor(G.playTime / 60)} minutes.`, { color: '#bfe0ff' });
   });
   safe('Save', () => saveGame('event'));
+  try { (await import('./gathering.js')).registerToolActs(); } catch (e) { console.error('[start-up] tool actions failed', e); }
   try { initFriends(); } catch (e) { console.error('[start-up] friends failed', e); }
   try { await initNetwork(mode); } catch (e) { console.error('[start-up] network failed', e); }
 }
