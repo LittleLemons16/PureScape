@@ -685,6 +685,7 @@ export function hideContextMenu() { $('context-menu')?.classList.add('hidden'); 
 
 let modalState = null;
 export function openModal(title, build, opts = {}) {
+  if ($('modal-backdrop').classList.contains('hidden')) Bus.emit('modalFresh');     // a window opened from nothing (not a refresh of the same one): every Make / amount picker starts back at 1
   closeModal(true);
   const back = $('modal-backdrop');
   const modal = $('modal');
@@ -1261,6 +1262,7 @@ const fmtB = (v) => (v >= 0 ? '+' + v : String(v));
 // ============================================================================
 export const BANK_SIZE = 100;
 let bankQty = 1;
+Bus.on('modalFresh', () => { bankQty = 1; shopQty = 1; });
 let bankSearch = '';
 export function initBank(saved) {
   G.bank = [];

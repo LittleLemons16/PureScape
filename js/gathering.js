@@ -202,7 +202,8 @@ export function burnChance(rawId, isRange) {
 // ---------------------------------------------------------------------------
 // Smithing: furnace & anvil
 // ---------------------------------------------------------------------------
-let smithQty = Infinity;       // remembers your last choice; starts on All
+let smithQty = 1;       // every furnace / anvil window starts on 1 (it is reset below each time one opens)
+Bus.on('modalFresh', () => { smithQty = 1; });
 function needsText(needs) {
   return Object.entries(needs).map(([id, n]) => `${n} ${ITEMS[id].name.replace(' ore', '')}`).join(' + ');
 }

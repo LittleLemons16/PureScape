@@ -742,6 +742,7 @@ function onTrade(msg) {
   }
 }
 let tradeQty = 1;
+Bus.on('modalFresh', () => { tradeQty = 1; });
 function openTrade(rp) {
   trade = { with: rp.id, name: rp.name, mine: [], theirs: [], myAccept: false, theirAccept: false };
   openModal(`Trading with ${rp.name}`, buildTrade, { type: 'trade', cls: 'wide', onClose: (silent) => { if (!silent && trade) { send({ t: 'trade', to: trade.with, op: 'cancel' }); trade = null; } } });

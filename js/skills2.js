@@ -44,6 +44,7 @@ export function initSkills2() {
 
 // ---- a generic "make things" window -----------------------------------------------------------
 let makeQty = 1;
+Bus.on('modalFresh', () => { makeQty = 1; });
 let making = null;
 const needsText = (needs) => Object.entries(needs).map(([id, n]) => `${n > 1 ? n + ' ' : ''}${ITEMS[id]?.name || id}`).join(' + ');
 const canMake = (r) => Object.entries(r.needs).every(([id, n]) => countItem(id) >= n);
