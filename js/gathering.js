@@ -338,8 +338,17 @@ function roll(a, pr) {
 }
 
 // Woodcutting and mining: a 4-second bar per log / ore. When the bar is full you always get it (no failed rolls).
-const GATHER_MS = 4000;
-const gatherMs = (a) => (a.ent && a.ent.def && a.ent.def.ore === 'rune_essence' ? 2000 : GATHER_MS);   // essence never runs out, so it comes quicker
+// Like old-school: your TOOL sets how fast you swing (bronze 4.0s ... rune 1.5s per log / ore), and your skill level shaves a little more off
+// (up to 25% quicker once you are well past the resource's level). Essence is quick since it never runs out. Never faster than 1 second.
+const SWING_S = [4.0, 3.5, 3.0, 2.5, 2.0, 1.5];
+const gatherMs = (a) => {
+  const power = (a.tool && ITEMS[a.tool]?.tool?.power) || 1;
+  let sec = SWING_S[Math.min(SWING_S.length, Math.max(1, power)) - 1];
+  const skill = a.type === 'mine' ? 'mining' : 'woodcutting', lv = getLevel(skill), need = (a.ent && a.ent.def && a.ent.def.level) || 1;
+  sec *= 1 - Math.min(0.25, Math.max(0, lv - need) * 0.003);
+  if (a.ent && a.ent.def && a.ent.def.ore === 'rune_essence') sec *= 0.5;
+  return Math.max(1000, Math.round(sec * 1000));
+};
 function chopTick(p, a) {
   const ent = a.ent;
   if (ent.depleted) return stop(p);
