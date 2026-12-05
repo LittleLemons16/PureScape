@@ -6,7 +6,7 @@
 // ============================================================================
 import * as THREE from 'three';
 import { G, Bus, log } from './config.js';
-import { biomeAt, SEGS, WB, ENEMY_SPAWNS, MAP_LABELS, heightAt, isWalkable, regionAt, roadDist, unregisterEntity, addRoadSegment, nearestRoadPoint, recolorChunks, carveRoads, CITY_SITES, inCity } from './world.js';
+import { biomeAt, SEGS, WB, ENEMY_SPAWNS, MAP_LABELS, heightAt, isWalkable, regionAt, roadDist, unregisterEntity, addRoadSegment, nearestRoadPoint, recolorChunks, rerouteRoadsAround, carveRoads, CITY_SITES, inCity } from './world.js';
 import { openShop, openBank, registerNpcLines } from './inventory.js';
 import { ALTARS, OBSTACLES, craftRunes, agilityObstacle } from './skills2.js';
 import { cylGeo } from './player.js';
@@ -1130,8 +1130,14 @@ export function buildExtras() {
   { WB.clipRoadsFromBox(-165, -60, -135, -30);
     const a = nearestRoadPoint(-140, -28), b = nearestRoadPoint(-149, -62);
     if (a && b && a.d < 6 && b.d < 6) { addRoadSegment(a.x, a.z, -127, -34); addRoadSegment(-127, -34, -127, -56); addRoadSegment(-127, -56, b.x, b.z); } }
+  // any other trail that still runs through a pen or field goes round it
+  for (const b of [...WB.W.roadAvoid]) rerouteRoadsAround(b.x0 + 1, b.z0 + 1, b.x1 - 1, b.z1 - 1);
+  // the dairy pen and the chicken coop at Giles' Farm: the trail from the mill to the farmhouse goes round them, never through
+  { WB.clipRoadsFromBox(-76, 31, -48.5, 54);
+    addRoadSegment(-63, 30, -46, 31); addRoadSegment(-46, 31, -46, 44); }
   // the old wheat field beside the dairy pen: fenced like the others, with a gate in the middle of the north and south sides
-  { const x0 = -78.5, x1 = -61.5, z0 = 11.5, z1 = 28.5, cx = -70;
+  { const x0 = -83.5, x1 = -66.5, z0 = 11.5, z1 = 28.5, cx = -75;
+    for (const t of WB.W.trees) if (!t.removed && t.pos.x > x0 - 1 && t.pos.x < x1 + 1 && t.pos.z > z0 - 1 && t.pos.z < z1 + 1) dropTree(t);
     WB.fence(x0, z0, x1, z0, '#7a5a32', { gapAt: cx }); WB.fence(x0, z1, x1, z1, '#7a5a32', { gapAt: cx });
     WB.fence(x0, z0, x0, z1); WB.fence(x1, z0, x1, z1); }
   tidySpawns();

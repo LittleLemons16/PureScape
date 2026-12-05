@@ -185,6 +185,38 @@ export function clipRoadsFromBox(x0, z0, x1, z1) {
   SEGS.length = 0; for (const sg of out) SEGS.push(sg);
   roadBuckets.clear(); for (const sg of SEGS) bucketSeg(sg);
 }
+/** Re-routes every road that runs through a fenced area (pen, field) round it instead: the road leaves its line just before the area, follows the shorter way round the outside and rejoins it. Roads that merely end at a gate are left alone. */
+export function rerouteRoadsAround(x0, z0, x1, z1, margin = 3.5) {
+  const E = [x0 - margin, z0 - margin, x1 + margin, z1 + margin], R = [E[0] - 0.8, E[1] - 0.8, E[2] + 0.8, E[3] + 0.8];
+  const W = R[2] - R[0], H = R[3] - R[1], per = 2 * (W + H);
+  const inside = (x, z, b) => x > b[0] && x < b[2] && z > b[1] && z < b[3];
+  const uOf = (x, z) => {                       // clockwise distance along the ring from its north-west corner, after snapping the point onto the ring
+    const cx = clamp(x, R[0], R[2]), cz = clamp(z, R[1], R[3]);
+    const d = [Math.abs(cz - R[1]), Math.abs(cx - R[2]), Math.abs(cz - R[3]), Math.abs(cx - R[0])], m = d.indexOf(Math.min(...d));
+    return m === 0 ? cx - R[0] : m === 1 ? W + (cz - R[1]) : m === 2 ? W + H + (R[2] - cx) : 2 * W + H + (R[3] - cz);
+  };
+  const ptOf = (u) => { u = ((u % per) + per) % per; return u <= W ? [R[0] + u, R[1]] : u <= W + H ? [R[2], R[1] + u - W] : u <= 2 * W + H ? [R[2] - (u - W - H), R[3]] : [R[0], R[3] - (u - 2 * W - H)]; };
+  const out = []; let changed = false;
+  for (const sg of SEGS) {
+    const [ax, az, bx, bz] = sg, L = Math.hypot(bx - ax, bz - az), n = Math.max(2, Math.ceil(L / 0.5));
+    const at = (t) => [ax + (bx - ax) * t, az + (bz - az) * t];
+    let through = false, i0 = -1, i1 = -1;
+    for (let i = 0; i <= n; i++) { const [x, z] = at(i / n); if (inside(x, z, [x0 + 0.5, z0 + 0.5, x1 - 0.5, z1 - 0.5])) through = true; if (inside(x, z, E)) { if (i0 < 0) i0 = i; i1 = i; } }
+    if (!through || i0 <= 0 || i1 >= n) { if (through) { changed = true; continue; } out.push(sg); continue; }   // a road that starts or ends inside the area just stops at its edge
+    const [px, pz] = at((i0 - 1) / n), [qx, qz] = at((i1 + 1) / n);
+    const up = uOf(px, pz), uq = uOf(qx, qz); let fw = ((uq - up) % per + per) % per; const dir = fw <= per - fw ? 1 : -1; fw = dir === 1 ? fw : per - fw;
+    const pts = [[px, pz]]; const a0 = ptOf(up); pts.push(a0);
+    for (const c of [0, W, W + H, 2 * W + H]) { const rel = dir === 1 ? ((c - up) % per + per) % per : ((up - c) % per + per) % per; if (rel > 0.01 && rel < fw - 0.01) pts.push({ rel, p: ptOf(c) }); }
+    const mids = pts.slice(2).sort((p, q) => p.rel - q.rel).map((o) => o.p);
+    const path = [[px, pz], a0, ...mids, ptOf(uq), [qx, qz]];
+    out.push([ax, az, px, pz]);
+    for (let k = 0; k + 1 < path.length; k++) out.push([path[k][0], path[k][1], path[k + 1][0], path[k + 1][1]]);
+    out.push([qx, qz, bx, bz]); changed = true;
+  }
+  if (!changed) return;
+  SEGS.length = 0; for (const sg of out) if (Math.hypot(sg[2] - sg[0], sg[3] - sg[1]) > 0.05) SEGS.push(sg);
+  roadBuckets.clear(); for (const sg of SEGS) bucketSeg(sg);
+}
 /** Closest point on any road to (x, z), with its distance. */
 export function nearestRoadPoint(x, z) {
   let best = null, bd = 1e9;
@@ -497,7 +529,7 @@ function terrainColor(x, z, h, slope) {
   if (reg) {
     if (x > 40 && !inWild(x, z)) c = mix3(c, C.forest, smoothstep(40, 60, x) * 0.8);
     if (reg.id === 'farm') c = mix3(c, C.farm, 0.7);
-    if (x > -78 && x < -62 && z > 12 && z < 28) c = C.wheat;
+    if (x > -83 && x < -67 && z > 12 && z < 28) c = C.wheat;
     for (const [wx0, wz0, wx1, wz1] of WHEAT_FIELDS) if (x > wx0 - 0.5 && x < wx1 + 0.5 && z > wz0 - 0.5 && z < wz1 + 0.5) c = mix3(C.wheat, [150, 120, 70], Math.abs(Math.round(x) - x));
     if (reg.id === 'crypt') c = mix3(c, C.crypt, 0.85);
     if (reg.id === 'ashen') c = mix3(c, C.ash, 0.8);
@@ -2111,12 +2143,12 @@ function buildFarm(scene) {
   MAP_LABELS.push({ name: 'Dairy pen', x: -63, z: 31.5, t: 'lm', min: 1.4 });
   // Wheat field
   for (let i = 0; i < 360; i++) {
-    const x = rr(-77.5, -62.5), z = rr(12.5, 27.5);
+    const x = rr(-82.5, -67.5), z = rr(12.5, 27.5);
     const y = heightAt(x, z);
     B.box(0.07, rr(0.8, 1.1), 0.07, '#c9a94e', x, y + 0.45, z, 0, 'solid', 0.15);
     B.box(0.12, 0.22, 0.12, '#e0c060', x, y + 1.0, z, 0, 'solid', 0.1);
   }
-  for (const [wx, wz] of [[-74, 16], [-70, 23], [-65, 18]]) {
+  for (const [wx, wz] of [[-79, 16], [-75, 23], [-70, 18]]) {
     registerEntity({
       kind: 'object', name: 'Wheat', pos: new THREE.Vector3(wx, heightAt(wx, wz), wz), radius: 0.8, hitR: 1.6, height: 1.2, range: 2.0,
       options: () => [
@@ -3501,7 +3533,7 @@ export const MAP_LABELS = [
   // Farm
   { name: 'Chicken Coop', x: -43, z: 24, t: 'mon', min: 2.2 },
   { name: 'Cow Pen', x: -63, z: 43, t: 'mon', min: 2.2 },
-  { name: 'Wheat Field', x: -70, z: 20, t: 'res', min: 2.2 },
+  { name: 'Wheat Field', x: -75, z: 20, t: 'res', min: 2.2 },
   { name: 'Millstone', x: -56, z: 14, t: 'svc', min: 2.2 },
   { name: 'Farmhouse', x: -40, z: 44, t: 'lm', min: 2.4 },
   // Woods
