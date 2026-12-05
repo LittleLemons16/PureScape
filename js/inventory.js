@@ -26,7 +26,7 @@ export const METALS = [
   { id: 'rune', name: 'Rune', color: '#39aec4', lvl: 40, wc: 41, val: 800 },
 ];
 const SW = { atk: [7, 10, 16, 23, 33, 48], str: [6, 9, 14, 21, 30, 45] };
-const ARM = { head: [3, 5, 7, 10, 14, 20], body: [15, 21, 32, 46, 65, 82], legs: [8, 11, 17, 24, 33, 51], shield: [7, 10, 15, 22, 31, 44] };
+const ARM = { head: [3, 5, 7, 10, 14, 20], body: [15, 21, 32, 46, 65, 82], legs: [8, 11, 17, 24, 33, 51], shield: [7, 10, 15, 22, 31, 44], boots: [2, 3, 4, 6, 8, 11] };
 const ARROW_STR = [7, 10, 16, 22, 31, 49];
 
 def('coins', { name: 'Coins', stack: true, value: 1, type: 'currency', icon: { shape: 'coins', color: '#e8c33a' }, examine: 'Lovely money!' });
@@ -50,6 +50,10 @@ METALS.forEach((m, t) => {
   def(`${m.id}_med_helm`, {
     name: `${m.name} med helm`, value: Math.round(24 * v), type: 'armour', slot: 'head', req: { defence: m.lvl }, bonus: { def: ARM.head[t] }, metal: m.id,
     icon: { shape: 'helm', color: m.color }, examine: `A medium sized ${m.name.toLowerCase()} helmet.`,
+  });
+  def(`${m.id}_boots`, {
+    name: `${m.name} boots`, value: Math.round(18 * v), type: 'armour', slot: 'boots', req: { defence: m.lvl }, bonus: { def: ARM.boots[t] }, metal: m.id,
+    icon: { shape: 'boots', color: m.color }, color3d: m.color, examine: `Sturdy ${m.name.toLowerCase()} boots.`,
   });
   def(`${m.id}_platebody`, {
     name: `${m.name} platebody`, value: Math.round(160 * v), type: 'armour', slot: 'body', req: { defence: m.lvl }, bonus: { def: ARM.body[t], mag: -6, rng: -3 }, metal: m.id,
@@ -1371,7 +1375,7 @@ export const SHOPS = {
   armoury: {
     name: 'Reyna\'s Armoury', sellRate: 1.0, buyRate: 0.6,
     stock: ['bronze_sword', 'iron_sword', 'steel_sword', 'mithril_sword', 'bronze_med_helm', 'iron_med_helm', 'steel_med_helm',
-      'bronze_platebody', 'iron_platebody', 'steel_platebody', 'bronze_platelegs', 'iron_platelegs', 'steel_platelegs',
+      'bronze_boots', 'iron_boots', 'steel_boots', 'bronze_platebody', 'iron_platebody', 'steel_platebody', 'bronze_platelegs', 'iron_platelegs', 'steel_platelegs',
       'bronze_kiteshield', 'iron_kiteshield', 'steel_kiteshield', 'steel_arrow', 'mithril_arrow', 'willow_shortbow', 'maple_shortbow',
       'staff_of_air', 'staff_of_water', 'staff_of_earth', 'staff_of_fire', 'amulet_of_strength', 'holy_symbol'],
   },

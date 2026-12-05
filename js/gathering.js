@@ -62,7 +62,7 @@ export const BAR_DEFS = [
 // Smithing and mining levels follow the old-school scale (iron 15, steel 30, mithril 50/55, adamant 70, rune 85)
 const SMITH_BASE = { bronze: [1, 12.5], iron: [15, 25], steel: [30, 37.5], mithril: [50, 50], adamant: [70, 62.5], rune: [85, 75] };
 export const SMITH_LV = [1, 15, 30, 50, 70, 85];
-const SMITH_ITEMS = [['axe', 1, 0], ['sword', 1, 4], ['med_helm', 1, 3], ['pickaxe', 2, 5], ['arrow', 1, 7, 15], ['kiteshield', 3, 12], ['platelegs', 3, 16], ['platebody', 5, 18]];
+const SMITH_ITEMS = [['axe', 1, 0], ['sword', 1, 4], ['med_helm', 1, 3], ['pickaxe', 2, 5], ['arrow', 1, 7, 15], ['kiteshield', 3, 12], ['boots', 1, 6], ['platelegs', 3, 16], ['platebody', 5, 18]];
 export const SMITH_RECIPES = [];
 for (const [metal, [base, barXp]] of Object.entries(SMITH_BASE)) {
   for (const [kind, bars, off, qty] of SMITH_ITEMS) {
