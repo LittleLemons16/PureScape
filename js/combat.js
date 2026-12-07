@@ -709,6 +709,12 @@ function dropLoot(e, x, z) {
   const out = [];
   for (const [id, a, b] of d.always) out.push([id, b ? randInt(a, b) : a]);
   for (const [id, a, b, pr] of d.table) if (rollDrop(e.type, id, pr)) out.push([id, randInt(a, b)]);
+  // talismans, like old-school RuneScape: any monster may drop one, the stronger ones the rarer talismans
+  if (!e.def.noDrops && Math.random() < 1 / 40) {
+    const lv = e.def.level || 1, pool = ['air', 'mind', 'water', 'earth'].concat(lv >= 10 ? ['fire', 'body'] : [], lv >= 25 ? ['cosmic', 'chaos'] : [], lv >= 40 ? ['nature', 'law'] : [], lv >= 55 ? ['death'] : []);
+    const tid = pool[Math.floor(Math.random() * pool.length)] + '_talisman';
+    if (ITEMS[tid]) out.push([tid, 1]);
+  }
   for (const [qid, qq] of questDropsFor(e.type)) {          // quest drops go straight into your pack, with a message, so you never have to hunt for them on the floor
     if (canAdd(qid, qq)) { addItem(qid, qq); log(`The ${e.def.name.toLowerCase()} drops something: you pick up the ${ITEMS[qid].name}.`, { color: '#ffd24a' }); } else out.push([qid, qq]);
   }
@@ -1016,6 +1022,12 @@ function castSpell(id) {
   if (!p || p.dead) return;
   if (getLevel('magic') < sp.level) { Audio.error(); log(`You need a Magic level of ${sp.level} to cast ${sp.name}.`, { color: '#ff6060' }); return; }
   if (sp.teleport) return homeTeleport();
+  if (sp.utility) {                                   // alchemy, teleports...: runes are checked here, spent by the spell itself
+    const miss = missingRunes(sp);
+    if (miss) { Audio.error(); log(`You do not have enough ${miss} to cast ${sp.name}.`, { color: '#ff6060' }); return; }
+    sp.utility(sp, () => consumeRunes(sp), () => missingRunes(sp));
+    return;
+  }
   if (weaponDef().style === 'magic') {
     G.combat.autocast = id;
     G.dirty = true;
@@ -1069,7 +1081,7 @@ export function renderSpellbook() {
   const lvl = getLevel('magic');
   const ac = weaponDef().style === 'magic' ? (G.combat.autocast || 'wind_strike') : null;
   const pend = G.player?.pendingSpell;
-  panel.innerHTML = `<div class="prayer-points" style="color:#c0b0ff">Magic level ${lvl}${ac ? ' · Autocast: ' + SPELL_BY_ID[ac].name : ''}</div><div class="spell-grid">${SPELLS.map((s) => {
+  panel.innerHTML = `<div class="prayer-points" style="color:#c0b0ff">Magic level ${lvl}${ac ? ' · Autocast: ' + SPELL_BY_ID[ac].name : ''}</div><div class="spell-grid">${[...SPELLS].sort((a, b) => a.level - b.level).map((s) => {
     const runes = Object.entries(s.runes).map(([id, n]) => `${n}${ITEMS[id].name[0]}`).join(' ');
     return `<button class="spell-btn ${lvl < s.level ? 'locked' : ''} ${ac === s.id || pend === s.id ? 'on' : ''}" data-id="${s.id}" title="${s.name} (level ${s.level})${s.max ? ' — max hit ' + s.max : ''}"><span class="pi">${s.icon}</span><span>${s.name}</span><span class="runes">${s.teleport ? 'Free' : runes}</span></button>`;
   }).join('')}</div><div class="panel-note">Wield a staff to autocast. Elemental staves supply their rune.</div>`;

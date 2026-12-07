@@ -2817,6 +2817,7 @@ function nearDoor(x, z) {
 }
 function decorSpotOK(x, z, blocking) {
   if (!isWalkable(x, z)) return false;
+  if (DUNGEON_ZONES.some((d) => x > d.x0 - 3 && x < d.x1 + 3 && z > d.z0 - 3 && z < d.z1 + 3)) return false;   // no bushes or cacti growing inside the mines and dungeons
   if (occAt(x, z)) return false;
   if (blocking && nearDoor(x, z)) return false;                  // keep trees and big rocks out of the yard in front of doors
   const rd = roadDist(x, z);

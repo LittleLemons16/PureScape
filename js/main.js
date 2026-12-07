@@ -27,6 +27,7 @@ import './content.js';
 import { matches, ACTIONS, getKeys, setKey, resetKeys, keyLabel, canBind } from './keybinds.js';
 import { initCursors, applyCursorSetting } from './cursors.js';
 import { initSkills2 } from './skills2.js';
+import { initGuides } from './guides.js';
 import { initAchievements, updatePet } from './achievements.js';
 import { initQuests2 } from './quests2.js';
 import { initCloud, cloudConfigured, cloudSignedIn, cloudEmail, cloudSignUp, cloudSignIn, cloudSignOut, cloudReset, cloudSync } from './cloud.js';
@@ -988,6 +989,7 @@ function startLayout() {
 }
 
 initSkills2();   // the extra skills, items and the rune essence rock
+initGuides();    // every skill guide lists what each level unlocks
 // "Add to home screen": the icon made from inside the game always opens the game itself (play.html), never the landing page.
 let deferredInstall = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; });

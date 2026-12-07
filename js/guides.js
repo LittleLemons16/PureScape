@@ -1,0 +1,56 @@
+// ============================================================================
+// PureScape — guides.js
+// Old-school style skill guides: click a skill to see everything each level unlocks.
+// Built from the game's own tables, so the guide is always right.
+// ============================================================================
+import { ITEMS, FIRE_LOGS } from './inventory.js';
+import { setGuideSource } from './skills.js';
+import { TREE_DEFS, ROCK_DEFS, COOK_DEFS, BAR_DEFS, SMITH_RECIPES, FISH_METHODS, THIEVE } from './gathering.js';
+import { ALTARS, OBSTACLES, FLETCH, CRAFT } from './skills2.js';
+import { PRAYERS, SPELLS } from './combat.js';
+
+const nm = (id) => (ITEMS[id] ? ITEMS[id].name : id);
+const uniq = (rows) => { const seen = new Set(); return rows.filter(([lv, t]) => { const k = lv + t; if (seen.has(k)) return false; seen.add(k); return true; }); };
+
+function rowsFor(skill) {
+  const R = [];
+  // gear that needs this level to wield or wear
+  for (const [id, d] of Object.entries(ITEMS)) {
+    const lv = d.req && d.req[skill];
+    if (!lv || d.quest) continue;
+    if (d.slot) R.push([lv, `${d.slot === 'weapon' ? 'Wield' : 'Wear'} ${d.name}`]);
+    else if (d.tool) R.push([lv, `Use the ${d.name.toLowerCase()}`]);
+  }
+  switch (skill) {
+    case 'woodcutting': for (const t of Object.values(TREE_DEFS)) if (t.name !== 'Palm tree') R.push([t.level, `Chop ${t.name.toLowerCase()}s (${t.xp} xp)`]); break;
+    case 'mining': for (const r of Object.values(ROCK_DEFS)) R.push([r.level, `Mine ${r.name.toLowerCase()} (${r.xp} xp)`]); break;
+    case 'fishing': for (const m of Object.values(FISH_METHODS)) for (const c of m.catches) R.push([c.level, `Catch ${nm(c.id).replace('Raw ', '').toLowerCase()} with a ${nm(m.tool).toLowerCase()} (${c.xp} xp)`]); break;
+    case 'cooking': for (const c of Object.values(COOK_DEFS)) R.push([c.level, `Cook ${nm(c.out).toLowerCase()} (${c.xp} xp) — stop burning at ${c.stop}`]); break;
+    case 'smithing':
+      for (const b of BAR_DEFS) R.push([b.level, `Smelt a ${nm(b.id).toLowerCase()} (${b.xp} xp)`]);
+      for (const r of SMITH_RECIPES) if (ITEMS[r.id]) R.push([r.level, `Smith ${nm(r.id).toLowerCase()} (${r.bars} bar${r.bars > 1 ? 's' : ''})`]);
+      break;
+    case 'firemaking': for (const [id, [lv, xp]] of Object.entries(FIRE_LOGS)) R.push([lv, `Light ${nm(id).toLowerCase()} (${xp} xp)`]); break;
+    case 'runecrafting':
+      R.push([1, 'Mine rune essence: Wizard Orrin at the Runecrafting Circle teleports you to the Rune Essence Mine']);
+      for (const [rune, altar, lv, xp, step] of ALTARS) {
+        R.push([lv, `Craft ${nm(rune).toLowerCase()}s at the ${altar.toLowerCase()} (${xp} xp each) — needs its talisman or tiara`]);
+        if (step < 99) for (let k = 2; step * (k - 1) <= 99; k++) R.push([step * (k - 1), `${k} ${nm(rune).toLowerCase()}s per essence`]);
+      }
+      break;
+    case 'magic': for (const s of SPELLS) R.push([s.level, `${s.name}${s.max ? ` (max hit ${s.max})` : ''}`]); break;
+    case 'prayer': for (const p of PRAYERS) R.push([p.level, `${p.name}: ${p.desc}`]); break;
+    case 'agility':
+      for (const o of OBSTACLES) R.push([o[1], `${o[0]} on the Agility Course (${o[2]} xp)`]);
+      R.push([1, 'Find Marks of grace on laps; trade them with Coach Fen for the Graceful set (+10% Agility XP)']);
+      R.push([20, 'You no longer slip off the course\'s narrow obstacles']);
+      break;
+    case 'fletching': for (const f of FLETCH) R.push([f.level, `${f.name}${f.xp ? ` (${f.xp} xp)` : ''}`]); break;
+    case 'crafting': for (const c of CRAFT) R.push([c.level, `${c.name}${c.xp ? ` (${c.xp} xp)` : ''}`]); break;
+    case 'thieving': for (const [who, t] of Object.entries(THIEVE)) R.push([t.level, `Pickpocket a ${who.replace(/_/g, ' ')} (${t.xp} xp)`]); break;
+    case 'hitpoints': R.push([10, 'You start with 10 Hitpoints; each level is one more life point. Train by fighting.']); break;
+    default: break;
+  }
+  return uniq(R).sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1]));
+}
+export function initGuides() { setGuideSource(rowsFor); }

@@ -32,7 +32,7 @@ export const ROCK_DEFS = {
   runite: { name: 'Runite rocks', level: 85, xp: 125, ore: 'runite_ore', base: 0.1, respawn: 180, color: '#39d0e0', glow: true, mapColor: '#5ae8ff' },
   adamant: { name: 'Adamantite rocks', level: 70, xp: 95, ore: 'adamant_ore', base: 0.14, respawn: 120, color: '#3c8a52', glow: true, mapColor: '#5ac078' },
 };
-const FISH_METHODS = {
+export const FISH_METHODS = {
   net: { level: 1, tool: 'small_fishing_net', verb: 'cast out your net', catches: [{ id: 'raw_shrimp', level: 1, xp: 10 }], base: 0.45 },
   bait: { level: 20, tool: 'fishing_rod', bait: true, verb: 'cast out your line', catches: [{ id: 'raw_trout', level: 20, xp: 50 }, { id: 'raw_salmon', level: 30, xp: 70 }], base: 0.36 },
   cage: { level: 40, tool: 'lobster_pot', verb: 'attempt to catch a lobster', catches: [{ id: 'raw_lobster', level: 40, xp: 90 }], base: 0.28 },

@@ -10,7 +10,7 @@
 import { G, Bus, log, popText, escapeHtml, formatNum } from './config.js';
 import { Audio } from './audio.js';
 import { SKILLS, SKILL_BY_ID, addXp, getLevel } from './skills.js';
-import { defItem, ITEMS, ITEM_ACTS, BELT, addItem, removeItem, countItem, hasItem, canAdd, openModal, closeModal, getIcon } from './inventory.js';
+import { defItem, ITEMS, ITEM_ACTS, BELT, SHOPS, addItem, removeItem, countItem, hasItem, canAdd, openModal, closeModal, getIcon } from './inventory.js';
 import { ROCK_DEFS } from './gathering.js';
 
 /** Registers the skills, items and the essence rock. Called once from main.js (kept out of module load because of circular imports). */
@@ -31,6 +31,17 @@ export function initSkills2() {
   defItem('bow_string', { name: 'Bow string', value: 10, stack: true, type: 'misc', icon: { shape: 'bait', color: '#d8cfa0' }, examine: 'A string for a bow.' });
   defItem('arrow_shaft', { name: 'Arrow shaft', value: 1, stack: true, type: 'misc', icon: { shape: 'arrow', color: '#c8a46a' }, examine: 'An arrow shaft. It needs heads and feathers.' });
   defItem('leather', { name: 'Leather', value: 1, type: 'misc', icon: { shape: 'hide', color: '#a0683a' }, examine: 'Tanned cowhide.' });
+  // the rest of the runes, a talisman and a tiara for every altar, and the blank tiara
+  for (const [id, name, v, glyph, col] of [['body_rune', 'Body rune', 7, 'B', '#5a7ae8'], ['cosmic_rune', 'Cosmic rune', 100, 'C', '#e8e070'], ['nature_rune', 'Nature rune', 180, 'N', '#3ac05a'], ['law_rune', 'Law rune', 240, 'L', '#4a6ae8']])
+    if (!ITEMS[id]) defItem(id, { name, value: v, stack: true, type: 'rune', icon: { shape: 'rune', color: col, glyph }, examine: name === 'Nature rune' ? 'Used for alchemy spells.' : name === 'Law rune' ? 'Used for teleport spells.' : 'One of the runes of the Runecrafting Circle.' });
+  defItem('tiara', { name: 'Tiara', value: 40, type: 'armour', slot: 'head', bonus: {}, icon: { shape: 'helm', color: '#c8c8d0' }, color3d: '#c8c8d0', examine: 'A plain silver tiara. Bind a talisman into it at the matching altar.' });
+  for (const [rune, altar, , , , col] of ALTARS) {
+    const el = elOf(rune), El = el[0].toUpperCase() + el.slice(1);
+    defItem(el + '_talisman', { name: El + ' talisman', value: 4 + Math.round((ITEMS[rune]?.value || 10) * 2), type: 'misc', icon: { shape: 'amulet', color: col }, examine: `A mysterious power emanates from it. It opens the way to the ${altar.toLowerCase()}.` });
+    ITEM_ACTS[el + '_talisman'] = [{ label: 'Locate', fn: () => locateAltar(el) }];
+    defItem(el + '_tiara', { name: El + ' tiara', value: 50, type: 'armour', slot: 'head', bonus: { mag: 1 }, icon: { shape: 'helm', color: col }, color3d: col, examine: `Worn instead of an ${el} talisman to use the ${altar.toLowerCase()}.` });
+  }
+  SHOPS.runeshop = { name: 'Wizard Orrin\'s Rune Supplies', sellRate: 1.0, buyRate: 0.4, stock: ['tiara', 'air_rune', 'mind_rune', 'water_rune', 'earth_rune', 'fire_rune', 'body_rune', 'chaos_rune'] };
   defItem('mark_of_grace', { name: 'Mark of grace', value: 0, stack: true, untradeable: true, type: 'misc', icon: { shape: 'rune', color: '#3fbf5f', glyph: 'G' }, examine: 'Found on the Agility course. Coach Fen trades them for Graceful clothing.' });
   for (const [id, name, slot, shape] of [['graceful_hood', 'Graceful hood', 'head', 'coif'], ['graceful_top', 'Graceful top', 'body', 'body'], ['graceful_legs', 'Graceful legs', 'legs', 'legs'], ['graceful_boots', 'Graceful boots', 'boots', 'boots']])
     defItem(id, { name, value: 0, untradeable: true, type: 'armour', slot, bonus: { def: 2, pray: 2 }, icon: { shape, color: '#2f8a4f' }, color3d: '#2f8a4f', examine: 'Light as a feather. Wear the full Graceful set for +10% Agility XP.' });
@@ -93,7 +104,7 @@ export function openMake(cfg) {
 }
 
 // ---- Fletching ---------------------------------------------------------------------------------
-const FLETCH = [
+export const FLETCH = [
   { name: 'Felling axe handle', level: 20, xp: 15, needs: { oak_logs: 1 }, out: { id: 'felling_axe_handle' } },
   { name: 'Arrow shafts', level: 1, xp: 5, needs: { logs: 1 }, out: { id: 'arrow_shaft', qty: 15 } },
   { name: 'Shortbow (u)', level: 5, xp: 5, needs: { logs: 1 }, out: { id: 'shortbow_u' } },
@@ -110,7 +121,7 @@ const FLETCH = [
 export const openFletching = () => openMake({ title: 'Fletching', skill: 'fletching', tool: 'knife', toolName: 'knife', recipes: FLETCH });
 
 // ---- Crafting ----------------------------------------------------------------------------------
-const CRAFT = [
+export const CRAFT = [
   { name: 'Leather (tan a cowhide)', level: 1, xp: 0, needs: { cowhide: 1 }, out: { id: 'leather' } },
   { name: 'Leather boots', level: 7, xp: 16.3, needs: { leather: 1, thread: 1 }, out: { id: 'leather_boots' } },
   { name: 'Leather cowl', level: 9, xp: 18.5, needs: { leather: 1, thread: 1 }, out: { id: 'leather_cowl' } },
@@ -139,16 +150,40 @@ function registerActions() {
 
 // ---- Runecrafting ------------------------------------------------------------------------------
 // [id, name, level, xp per essence, level step for an extra rune per essence, colour]
+// [rune, altar, level, xp per essence, multiple-runes step (OSRS: extra rune every N levels), colour]
 export const ALTARS = [
   ['air_rune', 'Air altar', 1, 5, 11, '#e8f4ff'], ['mind_rune', 'Mind altar', 2, 5.5, 14, '#e08a2a'], ['water_rune', 'Water altar', 5, 6, 19, '#3a8ae8'],
-  ['earth_rune', 'Earth altar', 9, 6.5, 26, '#8a6a3a'], ['fire_rune', 'Fire altar', 14, 7, 35, '#f05a1a'], ['chaos_rune', 'Chaos altar', 35, 8.5, 74, '#e8d040'],
-  ['death_rune', 'Death altar', 65, 10, 99, '#9a9aa8'],
+  ['earth_rune', 'Earth altar', 9, 6.5, 26, '#8a6a3a'], ['fire_rune', 'Fire altar', 14, 7, 35, '#f05a1a'], ['body_rune', 'Body altar', 20, 7.5, 46, '#5a7ae8'],
+  ['cosmic_rune', 'Cosmic altar', 27, 8, 59, '#e8e070'], ['chaos_rune', 'Chaos altar', 35, 8.5, 74, '#e8d040'], ['nature_rune', 'Nature altar', 44, 9, 91, '#3ac05a'],
+  ['law_rune', 'Law altar', 54, 9.5, 999, '#4a6ae8'], ['death_rune', 'Death altar', 65, 10, 999, '#9a9aa8'],
 ];
+const elOf = (rune) => rune.replace('_rune', '');
+/** Like old-school RuneScape: an altar's power can only be reached with its talisman in your pack or its tiara on your head. */
+export function canUseAltar(altar) { const el = elOf(altar[0]); return hasItem(el + '_talisman') || (G.equipment.head && G.equipment.head.id === el + '_tiara'); }
+export function bindTiara(altar) {
+  const el = elOf(altar[0]);
+  if (!hasItem('tiara')) { log('You need a blank tiara. Wizard Orrin at the Runecrafting Circle sells them.', { color: '#ff9f6a' }); return; }
+  if (!hasItem(el + '_talisman')) { log(`You need an ${ITEMS[el + '_talisman'].name.toLowerCase()} to bind into the tiara.`, { color: '#ff9f6a' }); return; }
+  removeItem('tiara', 1); removeItem(el + '_talisman', 1); addItem(el + '_tiara', 1);
+  addXp('runecrafting', { air: 25, mind: 27.5, water: 30, earth: 32.5, fire: 35, body: 37.5, cosmic: 40, chaos: 42.5, nature: 45, law: 47.5, death: 50 }[el] || 25);
+  Audio.magic && Audio.magic('air');
+  log(`You bind the power of the talisman into your tiara. Wear the ${ITEMS[el + '_tiara'].name.toLowerCase()} instead of carrying the talisman.`, { color: '#c8b8ff' });
+}
+/** Talisman "Locate": which way to the altars. */
+export function locateAltar(el) {
+  const p = G.player, s = G.sites && G.sites.rc; if (!p || !s) return;
+  const dx = s.x - p.pos.x, dz = s.z - p.pos.z, d = Math.hypot(dx, dz);
+  if (d > 1200) { log('The talisman lies still. Its altar is in another world.', { color: '#c8b8ff' }); return; }
+  if (d < 16) { log('The talisman tugs hard: the altar is right here!', { color: '#c8b8ff' }); return; }
+  const ns = dz < -d * 0.38 ? 'north' : dz > d * 0.38 ? 'south' : '', ew = dx > d * 0.38 ? 'east' : dx < -d * 0.38 ? 'west' : '';
+  log(`The ${el} talisman pulls you towards the ${ns && ew ? ns + '-' + ew : ns || ew} (about ${Math.round(d)} steps): the ${el[0].toUpperCase() + el.slice(1)} altar at the Runecrafting Circle.`, { color: '#c8b8ff' });
+}
 export function craftRunes(altar) {
   const [rune, name, lvl, xpEach, step] = altar;
   const have = countItem('rune_essence');
   if (getLevel('runecrafting') < lvl) { Audio.error(); log(`You need a Runecrafting level of ${lvl} to use the ${name.toLowerCase()}.`, { color: '#ff6060' }); return; }
-  if (have < 1) { Audio.error(); log('You have no rune essence. Mine some from the glowing essence rocks in the circle.', { color: '#ff9f6a' }); return; }
+  if (!canUseAltar(altar)) { Audio.error(); log(`The ${name.toLowerCase()} is sealed to you. Carry an ${ITEMS[elOf(rune) + '_talisman'].name.toLowerCase()} (or wear its tiara). Talismans drop from monsters; Wizard Orrin gives out air talismans.`, { color: '#ff9f6a' }); return; }
+  if (have < 1) { Audio.error(); log('You have no rune essence. Ask Wizard Orrin at the circle to teleport you to the Rune Essence Mine.', { color: '#ff9f6a' }); return; }
   const per = 1 + Math.floor(getLevel('runecrafting') / step);
   removeItem('rune_essence', have);
   addItem(rune, have * per);

@@ -250,3 +250,50 @@ for (const [id, d] of Object.entries({ ...ITEMS })) {
   for (const [k, v] of Object.entries(d.bonus || {})) bonus[k] = v > 0 ? Math.round(v * 1.15) + 1 : v;
   defItem(`${id}_plus`, Object.assign({}, d, { id: `${id}_plus`, name: `Reinforced ${d.name.toLowerCase()}`, value: d.value * 3, bonus, reinforced: true, base: id, examine: `${d.name} reinforced at the anvil. About 15% stronger.` }));
 }
+
+// ---------------------------------------------------------------------------
+// UTILITY SPELLS (like the old-school standard spellbook): alchemy and teleports
+// ---------------------------------------------------------------------------
+import { openModal as _openModal, closeModal as _closeModal, removeItem as _removeItem, countItem as _countItem, getIcon as _getIcon } from './inventory.js';
+import { addXp as _addXp, getLevel as _getLevel } from './skills.js';
+import { isWalkable as _isWalkable } from './world.js';
+import { Audio as _Audio } from './audio.js';
+function alchemy(high) {
+  return (sp, pay, missing) => {
+    const build = (body) => {
+      const seen = new Map();
+      for (const s of G.inventory) if (s && s.id !== 'coins' && ITEMS[s.id] && !ITEMS[s.id].untradeable && (ITEMS[s.id].value || 0) > 0 && !s.id.endsWith('_rune')) seen.set(s.id, (seen.get(s.id) || 0) + s.qty);
+      const rate = high ? 0.6 : 0.4;
+      body.innerHTML = `<p class="small">${high ? 'High' : 'Low'} Level Alchemy turns an item into coins: <b>${Math.round(rate * 100)}%</b> of its value. Each cast uses ${high ? 5 : 3} fire runes and 1 nature rune (a fire staff saves the fire runes).</p>
+        <div class="smith-grid">${[...seen].map(([id, n]) => `<button class="smith-item" data-id="${id}"><img src="${_getIcon(id)}" alt=""><span><span class="si-name">${ITEMS[id].name}${n > 1 ? ' ×' + n : ''}</span><br><span class="si-req">${Math.floor(ITEMS[id].value * rate)} gp</span></span></button>`).join('') || '<p class="muted small">Nothing in your pack is worth alching.</p>'}</div>`;
+      body.querySelectorAll('[data-id]').forEach((el) => el.addEventListener('click', () => {
+        const id = el.dataset.id, m = missing();
+        if (m) { _Audio.error(); log(`You do not have enough ${m}.`, { color: '#ff6060' }); _closeModal(); return; }
+        if (_countItem(id) < 1) return;
+        pay(); _removeItem(id, 1); addItem('coins', Math.floor(ITEMS[id].value * rate)); _addXp('magic', high ? 65 : 31);
+        if (G.fx && G.player) G.fx.burst(G.player.pos.x, G.player.pos.y + 1.4, G.player.pos.z, { count: 18, color: 0xffd24a, speed: 2, up: 2.5, life: 0.8, size: 0.18, gravity: 2 });
+        G.player?.triggerAnim?.('cast'); _Audio.coin?.();
+        log(`You turn the ${ITEMS[id].name.toLowerCase()} into ${Math.floor(ITEMS[id].value * rate)} coins.`, { color: '#ffd24a' });
+        _openModal(sp.name, build, { cls: 'small' });
+      }));
+    };
+    _openModal(sp.name, build, { cls: 'small' });
+  };
+}
+function teleportTo(x, z, place) {
+  return (sp, pay) => {
+    const p = G.player; if (!p || p.dead || p.teleporting) return;
+    if (G.time < (p.inCombatUntil || 0)) { log('You can\'t teleport during combat.', { color: '#ff6060' }); return; }
+    pay(); _addXp('magic', sp.xpCast || 35);
+    _Audio.teleport();
+    if (G.fx) G.fx.burst(p.pos.x, p.pos.y + 1, p.pos.z, { count: 30, color: 0x9ad0ff, speed: 2.5, up: 3, life: 1, size: 0.22, gravity: 0 });
+    log(`You cast ${sp.name}...`, { color: '#9fe0ff' });
+    setTimeout(() => { let tx = x, tz = z; for (let r = 0; r < 8 && !_isWalkable(tx, tz); r++) tx += 0.8; p.teleport(tx, tz); if (G.fx) G.fx.levelUp?.(p.pos); log(`You arrive in ${place}.`, { color: '#9fe0ff' }); }, 1600);
+  };
+}
+registerSpells([
+  { id: 'low_alch', name: 'Low Level Alchemy', level: 21, icon: '🪙', runes: { fire_rune: 3, nature_rune: 1 }, utility: alchemy(false) },
+  { id: 'lumhaven_tele', name: 'Lumhaven Teleport', level: 25, icon: '🏰', runes: { air_rune: 3, fire_rune: 1, law_rune: 1 }, xpCast: 35, utility: teleportTo(0, 36, 'Lumhaven') },
+  { id: 'highmarch_tele', name: 'Highmarch Teleport', level: 37, icon: '🏛️', runes: { air_rune: 3, water_rune: 1, law_rune: 1 }, xpCast: 48, utility: teleportTo(430, 432, 'Highmarch') },
+  { id: 'high_alch', name: 'High Level Alchemy', level: 55, icon: '💰', runes: { fire_rune: 5, nature_rune: 1 }, utility: alchemy(true) },
+]);

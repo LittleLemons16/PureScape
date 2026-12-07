@@ -15,6 +15,7 @@ import { WB, ENEMY_SPAWNS, heightAt, isWalkable, waterLevelAt, regionAt, OASIS_P
 import { saveSoon } from './save.js';
 import { buildDungeons, updateDungeons } from './dungeon.js';
 import { buildDeepMine, updateDeepMine } from './deepmine.js';
+import { buildEssenceMine, updateEssenceMine } from './essmine.js';
 import { buildExtras, updateLazyNpcs } from './extras.js';
 
 const spinners = [];   // { obj, axis: 'x'|'y'|'z', speed, bob }
@@ -221,6 +222,7 @@ export function buildRealms() {
   buildWonders();
   buildDungeons();
   buildDeepMine();
+  buildEssenceMine();
   buildExtras();
   for (const [x, z, , name] of CITY_SITES) waystone(name.toLowerCase(), name, x + 11, z);   // every walled city has a waystone in its square
 }
@@ -680,6 +682,7 @@ export function updateRealms(dt, px, pz, night) {
   const t = G.time;
   updateDungeons(dt, px, pz);
   updateDeepMine(dt, px, pz);
+  updateEssenceMine(dt, px, pz);
   updateLazyNpcs(dt, px, pz);
   for (const s of spinners) {
     if (Math.abs(s.obj.position.x - px) > 300 || Math.abs(s.obj.position.z - pz) > 300) continue;

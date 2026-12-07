@@ -7,8 +7,9 @@
 import * as THREE from 'three';
 import { G, Bus, log } from './config.js';
 import { biomeAt, SEGS, WB, ENEMY_SPAWNS, MAP_LABELS, heightAt, isWalkable, regionAt, roadDist, unregisterEntity, addRoadSegment, nearestRoadPoint, recolorChunks, rerouteRoadsAround, carveRoads, CITY_SITES, inCity } from './world.js';
-import { openShop, openBank, registerNpcLines } from './inventory.js';
-import { ALTARS, OBSTACLES, craftRunes, agilityObstacle, openGraceShop } from './skills2.js';
+import { openShop, openBank, registerNpcLines, hasItem, addItem } from './inventory.js';
+import { ALTARS, OBSTACLES, craftRunes, agilityObstacle, openGraceShop, bindTiara } from './skills2.js';
+import { enterMine } from './essmine.js';
 import { cylGeo } from './player.js';
 import { addSpinner } from './realms.js';
 
@@ -422,10 +423,15 @@ function buildSkillSites() {
       B.box(2.4, 1.2, 2.4, '#6a665c', x, y + 0.6, z); B.box(1.7, 0.2, 1.7, '#8a867c', x, y + 1.3, z); B.cone(0.5, 1.4, 5, col, x, y + 2.1, z, a, 'glow', 0);
       WB.blockCircle(x, z, 1.5);
       WB.registerEntity({ kind: 'object', name: al[1], pos: new THREE.Vector3(x, y, z), radius: 1.3, hitR: 1.7, height: 2.4, range: 2.6,
-        options: () => [{ label: 'Craft-rune', target: al[1], color: '#00ffff', fn: () => craftRunes(al) }, { label: 'Examine', target: al[1], color: '#00ffff', instant: true, fn: () => log(`An altar that turns rune essence into ${al[0].replace('_', ' ')}s. (Runecrafting level ${al[2]})`) }] });
+        options: () => [{ label: 'Craft-rune', target: al[1], color: '#00ffff', fn: () => craftRunes(al) }, ...(hasItem('tiara') ? [{ label: 'Bind-tiara', target: al[1], color: '#00ffff', fn: () => bindTiara(al) }] : []), { label: 'Examine', target: al[1], color: '#00ffff', instant: true, fn: () => log(`An altar that turns rune essence into ${al[0].replace('_', ' ')}s. (Runecrafting level ${al[2]})`) }] });
     });
-    for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + 0.8; WB.addRock('essence', cx + Math.sin(a) * 5.2, cz + Math.cos(a) * 5.2, y); }
-    lazyNpc('scholar', pickOf(FIRST), cx + 2, cz - 2, 2);
+    // like old-school RuneScape there is no essence here: Wizard Orrin teleports you to the Rune Essence Mine, and each altar needs its talisman
+    registerNpcLines({ wizard_orrin: ['Wizard Orrin', 'Rune essence is found in only one place: a hidden mine I can send you to. Say the word and you\'re there.', 'Each altar answers only to its own talisman. Carry one, or bind it into a tiara and wear that instead.', 'Talismans turn up on all kinds of monsters. Air talismans I can spare: just ask.', 'More runes from each essence as your level climbs: two air runes at level 11, three at 22...'] }, { wizard_orrin: 'runeshop' });
+    WB.addNPC('wizard_orrin', 'Wizard Orrin', cx + 2, cz - 2.5, { tunic: '#3a3a9a', legs: '#2a2a6a', hair: '#d8d8d8', beard: '#d8d8d8', gear: { head: 'wizard_hat', body: 'wizard_robe', weapon: 'staff' } }, { wander: 1.5, extra: [
+      { label: 'Teleport', fn: () => enterMine('Wizard Orrin') },
+      { label: 'Trade', fn: () => openShop('runeshop') },
+      { label: 'Get-talisman', fn: () => { if (hasItem('air_talisman')) { log('Orrin: "You already have an air talisman, friend."'); return; } if (addItem('air_talisman', 1)) log('Orrin: "Here: an air talisman. It opens the Air altar for you."', { color: '#c8b8ff' }); } },
+    ] });
   }
   if (ag) {
     const { cx, cz } = ag, y0 = heightAt(cx, cz);

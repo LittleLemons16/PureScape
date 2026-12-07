@@ -30,7 +30,7 @@ const HEAD = {
 
 export function buildHead(T, h, id, c, def) {
   const { M, mat, boxGeo, cylGeo, coneGeo, sphGeo } = T, G = h.helmG;
-  const b = base(id), st = HEAD[b] || (b.endsWith('med_helm') ? { k: 'helm' } : { k: 'helm' });
+  const b = base(id), st = HEAD[b] || (b === 'tiara' || b.endsWith('_tiara') ? { k: 'crown' } : b.endsWith('med_helm') ? { k: 'helm' } : { k: 'helm' });
   const tier = tierOf(b), acc = tier ? TIER[tier].a : (st.acc || lit(T, c, 0.18));
   const add = (m) => { G.add(m); return m; };
   h.hairGroup.visible = false;
@@ -87,7 +87,8 @@ export function buildHead(T, h, id, c, def) {
       break;
     }
     case 'crown': {
-      add(M(cylGeo(0.19, 0.2, 0.1, 10), mat(c), 0, 0.33, 0, false));
+      h.hairGroup.visible = true;                                  // a crown or tiara sits on the hair
+      add(M(cylGeo(0.19, 0.2, 0.1, 10), mat(c), 0, 0.37, 0, false));
       for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; add(M(coneGeo(0.05, 0.2, 4), mat(c), Math.sin(a) * 0.17, 0.48, Math.cos(a) * 0.17, false)); if (st.gems) add(M(sphGeo(0.03, 4, 3), mat(['#e03030', '#30a0e0', '#40d060'][i % 3], { basic: true }), Math.sin(a) * 0.17, 0.6, Math.cos(a) * 0.17, false)); }
       if (st.gems) add(M(sphGeo(0.05, 5, 4), mat('#e03030', { basic: true }), 0, 0.33, 0.2, false));
       break;

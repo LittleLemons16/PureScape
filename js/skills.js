@@ -253,7 +253,7 @@ function skillHint(id) {
   return {
     fletching: 'Use a knife on logs to make arrow shafts and bows, then add a bow string. Shortbow (5), Oak (20), Willow (35), Maple (50), Yew longbow (65).',
     crafting: 'Tan cowhides into leather (Needle + thread), then make boots (7), cowls (9), bodies (14) and chaps (18).',
-    runecrafting: 'Mine rune essence in the Runecrafting Circle, then craft it into runes at an altar. Higher levels make more runes per essence.',
+    runecrafting: 'Wizard Orrin at the Runecrafting Circle teleports you to the Rune Essence Mine. Carry an altar\'s talisman (or wear its tiara) and craft the essence into runes there. Higher levels make more runes per essence.',
     agility: 'Run the obstacle course for XP and a lap bonus. Harder obstacles unlock at 5, 10 and 15.',
     attack: 'Increases melee accuracy. Unlocks Iron (1), Steel (5), Mithril (20), Adamant (30) and Rune (40) weapons.',
     strength: 'Increases your melee max hit.',
