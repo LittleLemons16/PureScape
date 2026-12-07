@@ -7,7 +7,8 @@ import { ITEMS, FIRE_LOGS } from './inventory.js';
 import { setGuideSource } from './skills.js';
 import { TREE_DEFS, ROCK_DEFS, COOK_DEFS, BAR_DEFS, SMITH_RECIPES, FISH_METHODS, THIEVE } from './gathering.js';
 import { ALTARS, OBSTACLES, FLETCH, CRAFT } from './skills2.js';
-import { PRAYERS, SPELLS } from './combat.js';
+import { PRAYERS, SPELLS, ENEMY_DEFS } from './combat.js';
+import { MASTERS } from './slayer.js';
 
 const nm = (id) => (ITEMS[id] ? ITEMS[id].name : id);
 const uniq = (rows) => { const seen = new Set(); return rows.filter(([lv, t]) => { const k = lv + t; if (seen.has(k)) return false; seen.add(k); return true; }); };
@@ -48,6 +49,10 @@ function rowsFor(skill) {
     case 'fletching': for (const f of FLETCH) R.push([f.level, `${f.name}${f.xp ? ` (${f.xp} xp)` : ''}`]); break;
     case 'crafting': for (const c of CRAFT) R.push([c.level, `${c.name}${c.xp ? ` (${c.xp} xp)` : ''}`]); break;
     case 'thieving': for (const [who, t] of Object.entries(THIEVE)) R.push([t.level, `Pickpocket a ${who.replace(/_/g, ' ')} (${t.xp} xp)`]); break;
+    case 'slayer':
+      for (const [mid, m] of Object.entries(MASTERS)) { R.push([m.minCb > 1 ? 1 : 1, `${m.name} (${m.where}) gives tasks from combat level ${m.minCb}`]); for (const [t, lo, hi] of m.tasks) if (ENEMY_DEFS[t]) R.push([Math.max(1, Math.floor((ENEMY_DEFS[t].level || 1) / 2.5)), `Task: ${ENEMY_DEFS[t].name} (${lo}-${hi}) from ${m.name}`]); }
+      R.push([10, 'Wear the Slayer helmet (400 Slayer points)']);
+      break;
     case 'hitpoints': R.push([10, 'You start with 10 Hitpoints; each level is one more life point. Train by fighting.']); break;
     default: break;
   }

@@ -10,6 +10,7 @@ import { biomeAt, SEGS, WB, ENEMY_SPAWNS, MAP_LABELS, heightAt, isWalkable, regi
 import { openShop, openBank, registerNpcLines, hasItem, addItem } from './inventory.js';
 import { ALTARS, OBSTACLES, craftRunes, agilityObstacle, openGraceShop, bindTiara } from './skills2.js';
 import { enterMine } from './essmine.js';
+import { MASTERS, getTask, checkTask, cancelTask, openSlayerRewards, openAdventureLog } from './slayer.js';
 import { cylGeo } from './player.js';
 import { addSpinner } from './realms.js';
 
@@ -1173,6 +1174,15 @@ export function buildExtras() {
     for (const t of WB.W.trees) if (!t.removed && t.pos.x > x0 - 1 && t.pos.x < x1 + 1 && t.pos.z > z0 - 1 && t.pos.z < z1 + 1) dropTree(t);
     WB.fence(x0, z0, x1, z0, '#7a5a32', { gapAt: cx }); WB.fence(x0, z1, x1, z1, '#7a5a32', { gapAt: cx });
     WB.fence(x0, z0, x0, z1); WB.fence(x1, z0, x1, z1); }
+  // Slayer masters (Lumhaven courtyard, Highmarch) and the Adventure log
+  for (const [id, m, sx, sz, look] of [['turael', MASTERS.turael, 6, 22, { tunic: '#7a3a3a', legs: '#3a3a3a', hair: '#c8c8c8', beard: '#c8c8c8', gear: { weapon: 'iron_spear' } }], ['mazchna', MASTERS.mazchna, 436, 430, { tunic: '#4a2a5a', legs: '#2a2a3a', hair: '#1a1a1a', gear: { body: 'steel_platebody', weapon: 'steel_sword' } }]]) {
+    let x = sx, z = sz; for (let r = 1; r < 14 && !isWalkable(x, z); r++) for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283, qx = sx + Math.sin(a) * r, qz = sz + Math.cos(a) * r; if (isWalkable(qx, qz)) { x = qx; z = qz; break; } }
+    registerNpcLines({ [id]: [m.name + ', Slayer master', 'Monsters need hunting, and I know which ones. Ask me for an assignment.', 'Finish tasks to earn Slayer points, with bonuses for streaks of 5 and 10. Spend them in my Rewards.', 'Your Enchanted gem or Slayer ring will tell you how your task is going.'] });
+    WB.addNPC(id, m.name, x, z, look, { wander: 1.5, extra: [
+      { label: 'Assignment', fn: () => getTask(id) }, { label: 'Rewards', fn: () => openSlayerRewards(m.name) }, { label: 'Check-task', fn: () => checkTask() },
+    ] });
+    MAP_LABELS.push({ name: m.name + ' (Slayer master)', x, z: z - 3, t: 'svc', min: 1.2 });
+  }
   WB.blockInteriorProps();   // furniture inside houses is solid (runs after every house is furnished)
   tidySpawns();
   ensureBosses();           // optional world bosses must never be lost to the clean-up passes (runs after every town, market and village exists)

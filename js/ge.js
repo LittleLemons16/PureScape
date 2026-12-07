@@ -13,11 +13,36 @@ const TAX = 0.02;
 
 const hash = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 export const tradeable = (id) => { const d = ITEMS[id]; return !!d && !d.untradeable && !d.quest && d.type !== 'currency' && id !== 'coins' && (d.value || 0) > 0; };
-/** Guide price: a fixed value per item (no daily changes, so there is nothing to check on a timer). */
-export function guide(id) {
-  const base = Math.max(1, ITEMS[id].value || 1);
-  return Math.max(1, Math.round(base * (0.97 + (hash(id) % 7) / 100)));
+/** Market: every item's guide price drifts a little each day (the same for every player), like the real Grand Exchange.
+ *  Prices are a smooth random walk of the item's base value, within about ±12%, so cheap days and dear days come and go. */
+const DAY = 86400000;
+const dayNow = () => Math.floor(Date.now() / DAY);
+const noise = (id, k) => (hash(id + ':' + k) % 2001) / 1000 - 1;                   // -1..1, fixed for an item and a point in time
+function priceOn(id, day) {
+  const base = Math.max(1, ITEMS[id].value || 1) * (0.97 + (hash(id) % 7) / 100);
+  const t = day / 2.2, k = Math.floor(t), f = t - k, sm = f * f * (3 - 2 * f);       // value noise: a new target every ~2 days, blended smoothly
+  const wave = noise(id, k) * (1 - sm) + noise(id, k + 1) * sm;
+  const amp = base < 20 ? 0.05 : 0.12;                                               // cheap things barely move
+  return Math.max(1, Math.round(base * (1 + wave * amp)));
 }
+export function guide(id) { return priceOn(id, dayNow()); }
+export const history = (id, days = 14) => Array.from({ length: days }, (_, i) => priceOn(id, dayNow() - (days - 1 - i)));
+export function trend(id) { const h = history(id, 8), a = h[0], b = h[h.length - 1]; const pc = ((b - a) / Math.max(1, a)) * 100; return { pc, arrow: pc > 1 ? '▲' : pc < -1 ? '▼' : '▬', cls: pc > 1 ? 'ge-up' : pc < -1 ? 'ge-down' : 'ge-flat' }; }
+const sparkline = (id) => {
+  const h = history(id, 14), lo = Math.min(...h), hi = Math.max(...h), r = Math.max(1, hi - lo), W = 180, H = 44;
+  const pts = h.map((v, i) => `${((i / (h.length - 1)) * W).toFixed(1)},${(H - 4 - ((v - lo) / r) * (H - 8)).toFixed(1)}`).join(' ');
+  return `<svg class="ge-spark" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><polyline points="${pts}" fill="none" stroke="#7fe0ff" stroke-width="2"/><circle cx="${W}" cy="${(H - 4 - ((h[h.length - 1] - lo) / r) * (H - 8)).toFixed(1)}" r="3" fill="#ffd24a"/></svg>`;
+};
+/** Buy limit like the old game: cheap goods in big numbers, rare ones a few at a time, refreshed every 4 hours. */
+export const buyLimit = (id) => { const v = ITEMS[id].value || 1; return v < 20 ? 10000 : v < 200 ? 2000 : v < 2000 ? 500 : v < 20000 ? 100 : v < 200000 ? 25 : 8; };
+const limits = () => ((G.ach = G.ach || {}).geLim = G.ach.geLim || {});
+function limitLeft(id) {
+  const L = limits()[id], now = Date.now();
+  if (!L || now - L.t0 > 4 * 3600 * 1000) return buyLimit(id);
+  return Math.max(0, buyLimit(id) - L.n);
+}
+function useLimit(id, n) { const L = limits(), now = Date.now(); if (!L[id] || now - L[id].t0 > 4 * 3600 * 1000) L[id] = { n: 0, t0: now }; L[id].n += n; }
+const limitReset = (id) => { const L = limits()[id]; if (!L) return ''; const m = Math.max(0, Math.ceil((L.t0 + 4 * 3600 * 1000 - Date.now()) / 60000)); return m ? ` (resets in ${Math.floor(m / 60)}h ${m % 60}m)` : ''; };
 const offers = () => (G.geOffers = G.geOffers && G.geOffers.length === GE_SLOTS ? G.geOffers : Array.from({ length: GE_SLOTS }, () => null));
 const isStack = (id) => !!ITEMS[id].stack;
 
@@ -127,7 +152,7 @@ function renderPickBuy(body) {
   const q = ui.search.toLowerCase();
   const ids = Object.keys(ITEMS).filter((id) => tradeable(id) && (!q || ITEMS[id].name.toLowerCase().includes(q))).sort((a, b) => ITEMS[a].name.localeCompare(ITEMS[b].name)).slice(0, 60);
   body.innerHTML = `<div class="ge-top"><button class="btn btn-small" id="ge-back">← Back</button><input class="bank-search" id="ge-search" placeholder="Search an item to buy..." value="${escapeHtml(ui.search)}"></div>
-    <div class="ge-list">${ids.map((id) => `<button class="ge-row" data-id="${id}"><div class="slot filled">${slotHtml(id, 1)}</div><span>${nm(id)}</span><span class="muted">${formatNum(guide(id))} gp</span></button>`).join('') || '<div class="muted" style="padding:10px">No items match.</div>'}</div>`;
+    <div class="ge-list">${ids.map((id) => `<button class="ge-row" data-id="${id}"><div class="slot filled">${slotHtml(id, 1)}</div><span>${nm(id)}</span><span class="muted">${formatNum(guide(id))} gp <b class="${trend(id).cls}">${trend(id).arrow}</b></span></button>`).join('') || '<div class="muted" style="padding:10px">No items match.</div>'}</div>`;
   const s = body.querySelector('#ge-search');
   kbd(s);
   s.addEventListener('input', () => { ui.search = s.value; const pos = s.selectionStart; refreshModal(); const s2 = document.getElementById('ge-search'); if (s2) { s2.focus(); s2.setSelectionRange(pos, pos); } });
@@ -139,13 +164,14 @@ function renderPickSell(body) {
   const seen = new Map();
   for (const s of G.inventory) if (s && tradeable(s.id)) seen.set(s.id, (seen.get(s.id) || 0) + s.qty);
   body.innerHTML = `<div class="ge-top"><button class="btn btn-small" id="ge-back">← Back</button><span>Choose an item from your backpack to sell</span></div>
-    <div class="ge-list">${[...seen].map(([id, n]) => `<button class="ge-row" data-id="${id}"><div class="slot filled">${slotHtml(id, n)}</div><span>${nm(id)}</span><span class="muted">${formatNum(guide(id))} gp</span></button>`).join('') || '<div class="muted" style="padding:10px">You have nothing the Exchange will take.</div>'}</div>`;
+    <div class="ge-list">${[...seen].map(([id, n]) => `<button class="ge-row" data-id="${id}"><div class="slot filled">${slotHtml(id, n)}</div><span>${nm(id)}</span><span class="muted">${formatNum(guide(id))} gp <b class="${trend(id).cls}">${trend(id).arrow}</b></span></button>`).join('') || '<div class="muted" style="padding:10px">You have nothing the Exchange will take.</div>'}</div>`;
   body.querySelector('#ge-back').onclick = () => { ui.view = 'main'; refreshModal(); };
   body.querySelectorAll('.ge-row').forEach((b) => b.addEventListener('click', () => { const id = b.dataset.id; ui = { ...ui, view: 'offer', type: 'sell', id, qty: seen.get(id), price: guide(id) }; refreshModal(); }));
 }
 function renderOffer(body) {
   const id = ui.id, g = guide(id), buy = ui.type === 'buy', have = buy ? countItem('coins') : countItem(id);
   body.innerHTML = `<div class="ge-top"><button class="btn btn-small" id="ge-back">← Back</button><b>${buy ? 'Buy' : 'Sell'} ${nm(id)}</b></div>
+    <div class="ge-market"><div>${sparkline(id)}<div class="muted small">14-day price</div></div><div class="small">Guide price <b>${formatNum(g)} gp</b> <b class="${trend(id).cls}">${trend(id).arrow} ${trend(id).pc >= 0 ? '+' : ''}${trend(id).pc.toFixed(1)}%</b> this week<br>Range: ${formatNum(Math.min(...history(id)))}–${formatNum(Math.max(...history(id)))} gp${buy ? `<br>Buy limit: <b>${formatNum(limitLeft(id))}</b> left${limitReset(id)}` : '<br>Selling tax: 2%'}</div></div>
     <div class="ge-offer"><div class="slot filled">${slotHtml(id, 1)}</div>
     <div class="ge-form">
       <label>Quantity <input type="number" id="ge-qty" min="1" value="${ui.qty}"></label>
@@ -165,7 +191,8 @@ function renderOffer(body) {
   body.querySelector('#ge-ok').onclick = () => {
     upd();
     const total = ui.qty * ui.price;
-    if (buy) { if (countItem('coins') < total) { Audio.error(); log('You do not have enough coins for that offer.', { color: '#ff6060' }); return; } removeItem('coins', total); }
+    if (buy && ui.qty > limitLeft(id)) { Audio.error(); log(`Grand Exchange buy limit: you can buy ${formatNum(limitLeft(id))} more of those for now${limitReset(id)}.`, { color: '#ff6060' }); return; }
+    if (buy) { if (countItem('coins') < total) { Audio.error(); log('You do not have enough coins for that offer.', { color: '#ff6060' }); return; } removeItem('coins', total); useLimit(id, ui.qty); }
     else { if (countItem(id) < ui.qty) { Audio.error(); log("You don't have that many to sell.", { color: '#ff6060' }); return; } removeItem(id, ui.qty); }
     offers()[ui.slot] = { type: ui.type, id, qty: ui.qty, price: ui.price, t0: Date.now(), filled: 0 };
     G.dirty = true; Audio.click();

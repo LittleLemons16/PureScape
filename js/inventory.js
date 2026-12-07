@@ -8,6 +8,7 @@ import { Audio } from './audio.js';
 import { addXp, getLevel, SKILL_BY_ID } from './skills.js';
 import { spawnGroundItem } from './combat.js';
 import { priceLine } from './purelite.js';
+import { noteItem } from './slayer.js';
 
 // ============================================================================
 // ITEM DATABASE
@@ -853,6 +854,7 @@ export function addItem(id, qty = 1, opts = {}) {
     }
   }
   if (added > 0) invChanged(opts.silentSave);
+  if (added > 0) { try { noteItem(id); } catch (e) { /* log only */ } }
   if (added > 0 && d.quest && !opts.quiet) log(`You receive: ${d.name}${added > 1 ? ' x' + added : ''}.`, { color: '#ffd24a' });   // quest items always announce themselves
   return added;
 }
@@ -1616,10 +1618,11 @@ export function renderQuests() {
   }
   html += '</div>';
   const active = (G.trackedQuest && QUEST_BY_ID[G.trackedQuest] && !G.quests[G.trackedQuest]?.done && QUEST_BY_ID[G.trackedQuest]) || nextQuest();
-  html += '<div style="margin:6px 0"><button class="btn btn-small" id="open-ach">🏆 Achievements</button></div>';
+  html += '<div style="margin:6px 0"><button class="btn btn-small" id="open-ach">🏆 Achievements</button> <button class="btn btn-small" id="open-clog">📖 Adventure log</button></div>';
   html += `<div class="quest-tracker-hint muted small">${active ? 'Tracking: ' + escapeHtml(active.name) : 'Visit the Quest Board in the courtyard.'}</div>`;
   panel.innerHTML = html;
   panel.querySelector('#open-ach')?.addEventListener('click', () => { Audio.click(); import('./achievements.js').then((m) => m.openAchievements()); });
+  panel.querySelector('#open-clog')?.addEventListener('click', () => { Audio.click(); import('./slayer.js').then((m) => m.openAdventureLog()); });
   panel.querySelectorAll('[data-track]').forEach((b) => b.addEventListener('click', () => { Audio.click(); trackQuest(b.dataset.track); }));
   panel.querySelectorAll('.quest-item').forEach((b) => b.addEventListener('click', () => { openQuest = openQuest === b.dataset.q ? null : b.dataset.q; Audio.click(); renderQuests(); }));
   updateQuestTracker();
