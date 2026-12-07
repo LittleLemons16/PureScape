@@ -2192,12 +2192,13 @@ function buildRiverside() {
   addFishSpot('cage', riverX(84) + 6, 84);
   addFishSpot('net', riverX(-70) - 6, -70);
   // more spots all the way down the river (each one is only placed where there is open water within easy reach of the bank)
-  { const kinds = ['net', 'bait', 'net', 'bait', 'cage']; let k = 0;
+  { const kinds = ['net', 'bait', 'net', 'bait', 'cage']; let k = 0; const keepRng = rng; rng = mulberry32(4242);   // own random stream: the rest of the world is generated exactly as before
     for (const z of [-290, -250, -215, -180, -145, -110, -45, 105, 135, 165, 195, 225, 255]) {
       let placed = false;
       for (const off of [-4, -3, -5, 4, 3, 5, -2, 2]) { const x = riverX(z) + off, wl = waterLevelAt(x, z); if (wl !== null && heightAt(x, z) < wl - 0.35) { addFishSpot(kinds[k++ % kinds.length], x, z); placed = true; break; } }
       if (!placed) continue;
-    } }
+    }
+    rng = keepRng; }
   const fx = riverX(17) - 14, fz = 17;
   addFireEntity(fx, fz, false);
   addNPC('fisher', 'Old Pike', riverX(22) - 12.5, 24.5, { tunic: '#3a5a7a', legs: '#4a3a28', hair: '#d0d0d0', beard: '#d0d0d0' }, { wander: 1.5 });
