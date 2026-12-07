@@ -1187,6 +1187,8 @@ export function buildExtras() {
   tidySpawns();
   ensureBosses();           // optional world bosses must never be lost to the clean-up passes (runs after every town, market and village exists)
   connectDoors();
+  // a trail that would run through a house goes round it instead (doors keep their own short path)
+  for (const b of WB.W.buildingsMap) if (b.y !== undefined) rerouteRoadsAround(b.x0 - 1.0, b.z0 - 1.0, b.x1 + 1.0, b.z1 + 1.0, 2.0);
   WB.settleScenery();            // every tree and rock back on the final (levelled) ground
   clearTreesFromPaths();
   WB.flushFences();              // fences last: they leave an opening wherever a trail crosses
