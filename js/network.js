@@ -9,7 +9,7 @@ import { G, CONFIG, Bus, $, log, escapeHtml, sanitizeName, clamp, dist2d, angleL
 import { Audio } from './audio.js';
 import { combatLevel, levelsSnapshot, SKILLS, totalLevel } from './skills.js';
 import { ITEMS, promptNumber, getBonuses, openModal, closeModal, refreshModal, modalType, slotHtml, addItem, removeItem, countItem, canAdd, freeSlots, choose, closeDialogue, isStack, itemStats } from './inventory.js';
-import { createHumanoid, setHumanoidGear, animateModel, playOneShot, setOverheadIcon, gearOf } from './player.js';
+import { createHumanoid, setHumanoidGear, setToolOverride, animateModel, playOneShot, setOverheadIcon, gearOf } from './player.js';
 import { makeTextSprite, makeHpBar, registerEntity, unregisterEntity, syncProxy, groundY, regionAt, depleteResource } from './world.js';
 import { attackTarget, damagePlayer, hitsplat, spawnGroundItem, activeOverhead, launchProjectile, applyRemoteMobs, applyRemoteMobDead } from './combat.js';
 
@@ -437,7 +437,7 @@ Bus.on('levelup', () => { profileTimer = CONFIG.NET_PROFILE_INTERVAL - 0.3; });
 function stateMsg() {
   const p = G.player;
   const reg = regionAt(p.pos.x, p.pos.z);
-  return { t: 'st', x: +p.pos.x.toFixed(2), z: +p.pos.z.toFixed(2), r: +p.rotY.toFixed(2), a: p.model.anim, hp: Math.ceil(p.hp), mhp: p.maxHp, oh: activeOverhead(), w: reg.wild ? reg.wildLevel : 0, d: p.dead ? 1 : 0 };
+  return { t: 'st', x: +p.pos.x.toFixed(2), z: +p.pos.z.toFixed(2), r: +p.rotY.toFixed(2), a: p.model.anim, hp: Math.ceil(p.hp), mhp: p.maxHp, oh: activeOverhead(), w: reg.wild ? reg.wildLevel : 0, d: p.dead ? 1 : 0, tl: p.model.toolOverride || 0 };
 }
 
 export function broadcastFx(kind, tp, el) {
@@ -489,7 +489,8 @@ function onHello(msg) {
   if (!rp) rp = createRemote(msg.from, msg);
   rp.lastHello = msg;
   rp.ver = msg.ver;
-  if (isNew && msg.ver !== CONFIG.VERSION) log(`${name} is playing version ${msg.ver || 'older'} (you have ${CONFIG.VERSION}). Refresh the page so monsters and trees stay in sync.`, { channel: 'system', color: '#ff9f6a' });
+  if (isNew && msg.ver !== CONFIG.VERSION) log(`${name} is playing version ${msg.ver || 'older'} (you have ${CONFIG.VERSION}). Different versions see different buildings, monsters and altars, so both of you should reload the game.`, { channel: 'system', color: '#ff9f6a' });
+  if (isNew && msg.ver !== CONFIG.VERSION) Bus.emit('checkUpdate');
   rp.profile = { levels: msg.levels || {}, cb: msg.cb | 0, total: msg.total | 0, defB: msg.defB | 0, cls: msg.cls, gear: msg.gear || {} };
   rp.maxHp = msg.maxHp || 10;
   const isFriend = (G.friends || []).some((f) => f.toLowerCase() === name.toLowerCase());
@@ -574,6 +575,7 @@ function onState(msg) {
   if (rp.hp < prevHp || rp.hp < rp.maxHp) rp.hpShowUntil = G.time + 6;
   rp.wild = msg.w | 0;
   rp.dead = !!msg.d;
+  { const tl = typeof msg.tl === 'string' ? msg.tl : ''; if (tl !== (rp.tool || '')) { rp.tool = tl; try { setToolOverride(rp.model, tl || null, (rp.lastHello && rp.lastHello.gear) || {}, (rp.lastHello && rp.lastHello.colors) || {}); } catch (e) { /* ignore */ } } }   // the axe or pickaxe they are working with
   setOverheadIcon(rp.model, msg.oh === 'ward' ? 'ward' : null);
   rp.model.root.visible = true;
 }

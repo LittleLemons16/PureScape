@@ -11,7 +11,7 @@ import { renderSkillsTab, updateXpTracker, combatLevel, levelForXp, combatLevelF
 import { renderInventory, renderEquipment, renderQuests, updateQuestTracker, openModal, closeModal, isDialogueOpen, closeDialogue, dialogueAnchor, hideContextMenu, getIcon } from './inventory.js';
 import { listCharacters, loadCharacter, applySave, startAutosave, saveGame, exportSave, importSave, loadSettings, saveSettings, deleteCharacter } from './save.js';
 import { groundY, riverX as riverXNow, setTerrainDetail, updateWaterLighting, buildWorld, updateWorld, drawMinimap, regionAt, preloadChunks } from './world.js';
-import { createLocalPlayer, updatePlayer, playerTick } from './player.js';
+import { createLocalPlayer, updatePlayer, playerTick, createHumanoid, setHumanoidGear } from './player.js';
 import { skillTick } from './gathering.js';
 import { spawnEnemies, combatTick, updateCombat, renderCombatTab, renderPrayerTab, renderSpellbook } from './combat.js';
 import { initControls, updateControls, getMoveInput, cam, setJoystick } from './controls.js';
@@ -21,6 +21,7 @@ import { initTiles, updateTiles } from './tiles.js';
 import { initWeather, updateWeather } from './weather.js';
 import { fx as fxOpts, applyFx, initFxLights, updateFxLights, setFxApplyHook, openGraphicsSettings } from './hdfx.js';
 import { updateAttention } from './attention.js';
+import { updatePureLite, pl, plOn, setPL, PL_FEATURES } from './purelite.js';
 import { renderFriendsTab, friendsTabHidden, initFriends, renderMenuFriends } from './friends.js';
 import './content.js';
 import { matches, ACTIONS, getKeys, setKey, resetKeys, keyLabel, canBind } from './keybinds.js';
@@ -565,7 +566,8 @@ window.addEventListener('keydown', (e) => {
 const TUNICS = ['#2f6fbf', '#b02a2a', '#2f8a3f', '#7a3ab0', '#d4a017', '#2a2a2a', '#e8e8e8', '#c06020', '#1f8a8a', '#a04a6a'];
 const CAPES = ['#b02a2a', '#2f6fbf', '#2f8a3f', '#d4a017', '#5a2a7a', '#1a1a1a', '#e8e8e8', '#e06a1a', '#1f8a8a', '#ff6ab0'];
 const HAIRS = ['#3b2414', '#1a1a1a', '#8a4a1a', '#d4a84a', '#c8c8c8', '#a02a1a', '#5a3a8a', '#f0e0b0'];
-const login = { cls: 'warrior', colors: { tunic: TUNICS[0], cape: CAPES[0], hair: HAIRS[0], legs: '#4a3a28', skin: '#e0ac7e' }, existing: null };
+const HATS = ['#b02a2a', '#2f6fbf', '#2f8a3f', '#7a3ab0', '#d4a017', '#2a2a2a', '#e8e8e8', '#c06020', ''];   // '' = no hat
+const login = { cls: 'warrior', colors: { tunic: TUNICS[0], cape: CAPES[0], hair: HAIRS[0], legs: '#4a3a28', skin: '#e0ac7e', hat: HATS[0] }, existing: null };
 
 // ---- World selection (start menu) ----
 function currentWorld() { return CONFIG.WORLDS.find((w) => w.id === G.settings.world) || CONFIG.WORLDS[0]; }
@@ -610,6 +612,7 @@ async function checkForUpdate() {
     b.querySelector('#update-x').onclick = () => b.classList.remove('show');
   } catch (e) { /* offline: ignore */ }
 }
+Bus.on('checkUpdate', () => { checkForUpdate(); });
 setTimeout(checkForUpdate, 4000);
 setInterval(checkForUpdate, 5 * 60 * 1000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkForUpdate(); });
@@ -733,7 +736,7 @@ function showLogin() {
   };
   const swatches = (id, list, key) => {
     const box = $(id);
-    box.innerHTML = list.map((c) => `<button class="swatch ${login.colors[key] === c ? 'sel' : ''}" style="background:${c}" data-c="${c}" aria-label="${c}"></button>`).join('');
+    box.innerHTML = list.map((c) => `<button class="swatch ${(login.colors[key] || '') === c ? 'sel' : ''}" style="background:${c || 'repeating-linear-gradient(45deg,#555,#555 4px,#333 4px,#333 8px)'}" data-c="${c}" aria-label="${c || 'no hat'}" title="${c ? '' : 'No hat'}"></button>`).join('');
     box.querySelectorAll('.swatch').forEach((b) => b.addEventListener('click', () => { login.colors[key] = b.dataset.c; swatches(id, list, key); drawPreview(); }));
   };
   const setCls = (c) => {
@@ -754,14 +757,15 @@ function showLogin() {
       $('login-msg').textContent = n ? 'A new adventurer! Choose a class and colours.' : '';
       $('login-msg').style.color = '#ffd77a';
     }
-    swatches('sw-tunic', TUNICS, 'tunic'); swatches('sw-cape', CAPES, 'cape'); swatches('sw-hair', HAIRS, 'hair');
+    swatches('sw-tunic', TUNICS, 'tunic'); swatches('sw-cape', CAPES, 'cape'); swatches('sw-hair', HAIRS, 'hair'); swatches('sw-hat', HATS, 'hat');
     renderChars();
     drawPreview();
     fitLogin();
   };
   document.querySelectorAll('.cls-btn').forEach((b) => b.addEventListener('click', () => { Audio.unlock(); Audio.click(); setCls(b.dataset.cls); }));
   nameIn.addEventListener('input', onName);
-  nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') enter(worldMode()); });
+  // Enter on an existing character's name plays it; for a brand-new name it only moves on to the look options (it used to create the character before it could be customised)
+  nameIn.addEventListener('keydown', (e) => { if (e.key !== 'Enter') return; e.preventDefault(); if (login.existing) enter(worldMode()); else { nameIn.blur(); $('login-msg').textContent = 'Now pick your class and colours, spin your character round, then press Play.'; $('login-msg').style.color = '#ffd77a'; } });
   nameIn.value = '';
   setCls('warrior');
   onName();
@@ -801,7 +805,45 @@ function showLogin() {
   }
 }
 
+// ---- 3D character preview on the creation screen: drag to turn it, or let it turn by itself ------------------
+const KIT = { warrior: { weapon: 'bronze_sword', shield: 'bronze_kiteshield' }, ranger: { weapon: 'shortbow', ammo: 'bronze_arrow' }, mage: { weapon: 'staff_of_air' } };
+const pv = { r: null, scene: null, cam: null, h: null, yaw: 0.5, drag: null, idle: 0, raf: 0 };
+function preview3D() {
+  const cv = $('login-preview');
+  try {
+    if (!pv.r) {
+      pv.r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+      pv.r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); pv.r.setClearColor(0x000000, 0);
+      pv.scene = new THREE.Scene(); pv.scene.add(new THREE.AmbientLight(0xffffff, 1.1)); const dl = new THREE.DirectionalLight(0xffffff, 1.3); dl.position.set(2, 5, 4); pv.scene.add(dl);
+      pv.cam = new THREE.PerspectiveCamera(30, 160 / 220, 0.1, 50); pv.cam.position.set(0, 1.05, 4.6); pv.cam.lookAt(0, 0.95, 0);
+      cv.style.touchAction = 'none'; cv.style.cursor = 'grab'; cv.title = 'Drag to turn your character';
+      cv.addEventListener('pointerdown', (e) => { pv.drag = { x: e.clientX, y: pv.yaw }; pv.idle = 4; try { cv.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } });
+      cv.addEventListener('pointermove', (e) => { if (pv.drag) { pv.yaw = pv.drag.y + (e.clientX - pv.drag.x) * 0.02; pv.idle = 4; } });
+      const up = () => { pv.drag = null; };
+      cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+      const loop = (t) => {
+        pv.raf = requestAnimationFrame(loop);
+        if (document.getElementById('login-screen').classList.contains('hidden') || G.started) return;
+        const w = cv.clientWidth, hgt = cv.clientHeight; if (!w || !hgt) return;
+        if (cv.width !== Math.round(w * pv.r.getPixelRatio())) { pv.r.setSize(w, hgt, false); pv.cam.aspect = w / hgt; pv.cam.updateProjectionMatrix(); }
+        const dt = Math.min(0.1, (t - (pv.t || t)) / 1000); pv.t = t;
+        if (pv.idle > 0) pv.idle -= dt; else if (!pv.drag) pv.yaw += dt * 0.7;
+        if (pv.h) pv.h.root.rotation.y = pv.yaw;
+        pv.r.render(pv.scene, pv.cam);
+      };
+      pv.raf = requestAnimationFrame(loop);
+    }
+    if (pv.h) pv.scene.remove(pv.h.root);
+    const c = login.colors;
+    pv.h = createHumanoid({ skin: c.skin, hair: c.hair, tunic: c.tunic, legs: c.legs });
+    const gear = Object.assign({ cape: 'adventurer_cape', boots: 'leather_boots' }, KIT[login.cls] || KIT.warrior); if (c.hat) gear.head = 'adventurer_hat';
+    setHumanoidGear(pv.h, gear, c);
+    pv.scene.add(pv.h.root);
+    return true;
+  } catch (e) { console.warn('3D preview unavailable', e); return false; }
+}
 function drawPreview(cv = $('login-preview'), c = login.colors, cls = login.cls) {
+  if (cv === $('login-preview') && preview3D()) return;
   const x = cv.getContext('2d');
   x.clearRect(0, 0, cv.width, cv.height);
   x.save();
@@ -1147,6 +1189,10 @@ function renderSettings() {
         row('More options', '<button class="btn btn-small" id="set-gfx2">🎨 Graphics…</button>'),
         row('Screen setup', '<button class="btn btn-small" id="set-redetect">🔍 Re-detect</button>', escapeHtml(device.info)),
       ])}
+      ${sec('purelite', '🧰', 'PureLite', [
+        row('PureLite mode', tog('pl-on', pl().on, 'PureLite mode'), 'Helpful extras in the spirit of RuneLite. Turn it off any time.'),
+        ...(pl().on ? PL_FEATURES.map(([k, name, hint]) => row(name, tog('pl-' + k, pl()[k] !== false, name), hint)) : []),
+      ])}
       ${sec('interface', '🧩', 'Interface', [
         row('On-screen alerts', tog('set-toasts', G.settings.toasts, 'On-screen alerts'), 'e.g. backpack full'),
         row('XP gain numbers', tog('set-xpdrops', G.settings.xpDrops !== false, 'XP gain numbers')),
@@ -1200,6 +1246,8 @@ function renderSettings() {
   for (const [id, key] of [['set-wx', 'weather'], ['set-rain', 'rain'], ['set-snow', 'snow']]) panel.querySelector('#' + id).onclick = () => { G.settings[key] = G.settings[key] === false; saveSettings(); renderSettings(); };
   panel.querySelector('#set-gfx2').onclick = () => { Audio.click(); openGraphicsSettings(); };
   panel.querySelector('#set-tiles').onclick = () => { const on = G.settings.tiles === true; G.settings.tiles = !on; saveSettings(); renderSettings(); };
+  panel.querySelector('#pl-on').onclick = () => { Audio.click(); setPL('on', !pl().on); if (pl().on) log('PureLite is on: ground labels, resource timers, an info box, idle alerts and item prices.', { color: '#7fe0ff' }); renderSettings(); };
+  for (const [k] of PL_FEATURES) { const b = panel.querySelector('#pl-' + k); if (b) b.onclick = () => { Audio.click(); setPL(k, pl()[k] === false); renderSettings(); }; }
   panel.querySelector('#set-beams').onclick = () => { G.settings.lootBeams = G.settings.lootBeams === false; for (const gi of G.groundItems) if (gi.beam) gi.beam.visible = G.settings.lootBeams !== false; saveSettings(); renderSettings(); };
   panel.querySelector('#set-zoom').oninput = (e) => { cam.maxDist = Math.max(cam.maxDist, 60); cam.dist = Number(e.target.value); };
   panel.querySelector('#set-freerun').onclick = () => { G.settings.freeRun = G.settings.freeRun === false; saveSettings(); renderSettings(); };
@@ -1368,7 +1416,7 @@ function frame() {
     updateWorld(dt, nightF);
     updateCombat(dt);
     updateNetwork(dt);
-    try { updateTiles(dt); updateAttention(); updateFxLights(dt); updateWeather(dt, camera.position.x, camera.position.y, camera.position.z); } catch (e) { /* cosmetic */ }
+    try { updatePureLite(dt); updateTiles(dt); updateAttention(); updateFxLights(dt); updateWeather(dt, camera.position.x, camera.position.y, camera.position.z); } catch (e) { /* cosmetic */ }
     updateDayNight(dt);
     G.fx.update(dt);
     updateHud(dt);

@@ -2020,9 +2020,13 @@ function buildChapel(scene) {
   }
   const ox = gmx, oz = gz0 + 2.6;
   const oy = heightAt(ox, oz);
-  B.box(1.1, 0.6, 2.4, '#4a2e1a', ox, oy + 0.3, oz);
-  B.box(1.2, 0.12, 2.5, '#5e3e22', ox + 0.2, oy + 0.66, oz, 0.05);
-  blockRect(ox - 0.6, oz - 1.2, ox + 0.6, oz + 1.2);
+  // a proper coffin: a stone plinth, a body that narrows from the shoulders to the feet, a lid with a cross, and a candle at each end
+  B.box(1.7, 0.16, 3.0, '#6a6a68', ox, oy + 0.08, oz);
+  B.box(1.1, 0.5, 1.2, '#4a2e1a', ox, oy + 0.41, oz + 0.7); B.box(0.8, 0.5, 1.0, '#4a2e1a', ox, oy + 0.41, oz - 0.35); B.box(0.55, 0.5, 0.7, '#4a2e1a', ox, oy + 0.41, oz - 1.05);
+  B.box(1.2, 0.1, 1.3, '#6b4a2a', ox, oy + 0.7, oz + 0.7); B.box(0.9, 0.1, 1.1, '#6b4a2a', ox, oy + 0.7, oz - 0.35); B.box(0.65, 0.1, 0.8, '#6b4a2a', ox, oy + 0.7, oz - 1.05);
+  B.box(0.09, 0.04, 1.1, '#c8b070', ox, oy + 0.77, oz + 0.05); B.box(0.5, 0.04, 0.09, '#c8b070', ox, oy + 0.77, oz + 0.35);
+  for (const cz of [oz - 1.45, oz + 1.45]) { B.cyl(0.07, 0.07, 0.4, 6, '#e8e0c8', ox, oy + 0.36, cz); B.box(0.1, 0.12, 0.1, '#ffb050', ox, oy + 0.62, cz, 0, 'glow', 0); }
+  blockRect(ox - 0.7, oz - 1.5, ox + 0.7, oz + 1.5);
   registerEntity({
     kind: 'object', name: 'Coffin', pos: new THREE.Vector3(ox, oy, oz), radius: 1.0, hitR: 1.4, height: 1.2, range: 2.4,
     options: () => [
@@ -2105,7 +2109,7 @@ function settleScenery() {
   }
   for (const r of W.rocks) {
     if (!r.group) continue;
-    const y = heightAt(r.pos.x, r.pos.z), dy = y - r.group.position.y;
+    const y = groundY(r.pos.x, r.pos.z), dy = y - r.group.position.y;      // groundY, so rocks on the Deep Mine floor and other decks stay on it
     if (Math.abs(dy) < 0.01) continue;
     r.group.position.y = y; r.pos.y = y; r.group.updateMatrixWorld(true);
   }
@@ -2187,6 +2191,13 @@ function buildRiverside() {
   // East bank harpoon/cage spot too
   addFishSpot('cage', riverX(84) + 6, 84);
   addFishSpot('net', riverX(-70) - 6, -70);
+  // more spots all the way down the river (each one is only placed where there is open water within easy reach of the bank)
+  { const kinds = ['net', 'bait', 'net', 'bait', 'cage']; let k = 0;
+    for (const z of [-290, -250, -215, -180, -145, -110, -45, 105, 135, 165, 195, 225, 255]) {
+      let placed = false;
+      for (const off of [-4, -3, -5, 4, 3, 5, -2, 2]) { const x = riverX(z) + off, wl = waterLevelAt(x, z); if (wl !== null && heightAt(x, z) < wl - 0.35) { addFishSpot(kinds[k++ % kinds.length], x, z); placed = true; break; } }
+      if (!placed) continue;
+    } }
   const fx = riverX(17) - 14, fz = 17;
   addFireEntity(fx, fz, false);
   addNPC('fisher', 'Old Pike', riverX(22) - 12.5, 24.5, { tunic: '#3a5a7a', legs: '#4a3a28', hair: '#d0d0d0', beard: '#d0d0d0' }, { wander: 1.5 });
@@ -2221,7 +2232,7 @@ function addFishSpot(kind, x, z, y = WATER_LEVEL) {
     ice: [['Net', 'net'], ['Bait', 'bait']],
   }[kind];
   const ent = {
-    kind: 'fishspot', spotType: kind, name: kind === 'ice' ? 'Ice hole' : 'Fishing spot', pos: new THREE.Vector3(x, y, z), radius: 0.9, hitR: 1.3, height: 1.2, range: 4.2,
+    kind: 'fishspot', spotType: kind, name: kind === 'ice' ? 'Ice hole' : 'Fishing spot', pos: new THREE.Vector3(x, y, z), radius: 0.9, hitR: 1.8, height: 1.2, range: 5.2,
     group: g, rings, glow, phase: rng() * 5, minimap: '#59c6ff', home: { x, z }, side: Math.sign(x - riverX(z)) || -1, onRiver: Math.abs(x - riverX(z)) < 14 && kind !== 'ice' && kind !== 'deep',
     options: () => [
       ...opts.map(([label, method]) => ({ label, target: 'Fishing spot', color: '#00ffff', fn: () => startFish(ent, method) })),

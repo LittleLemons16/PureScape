@@ -7,6 +7,7 @@ import { G, Bus, $, log, popText, escapeHtml, formatNum, clamp } from './config.
 import { Audio } from './audio.js';
 import { addXp, getLevel, SKILL_BY_ID } from './skills.js';
 import { spawnGroundItem } from './combat.js';
+import { priceLine } from './purelite.js';
 
 // ============================================================================
 // ITEM DATABASE
@@ -159,6 +160,7 @@ def('wizard_hat', { name: 'Wizard hat', value: 15, type: 'armour', slot: 'head',
 def('wizard_robe', { name: 'Wizard robe top', value: 15, type: 'armour', slot: 'body', bonus: { mag: 3, def: 1 }, icon: { shape: 'robe', color: '#2a3a9a' }, color3d: '#2a3a9a', examine: 'I can do magic better in this.' });
 def('wizard_skirt', { name: 'Wizard robe skirt', value: 15, type: 'armour', slot: 'legs', bonus: { mag: 2 }, icon: { shape: 'skirt', color: '#2a3a9a' }, color3d: '#2a3a9a', examine: 'A blue wizard skirt.' });
 def('adventurer_cape', { name: 'Adventurer\'s cape', value: 20, type: 'armour', slot: 'cape', bonus: { def: 1 }, icon: { shape: 'cape', color: '#b02a2a' }, profileColor: true, examine: 'A cape in your chosen colours.' });
+def('adventurer_hat', { name: 'Adventurer\'s cap', value: 15, type: 'armour', slot: 'head', bonus: { def: 1 }, icon: { shape: 'hat', color: '#b02a2a' }, profileColor: true, profileKey: 'hat', examine: 'A peaked cap in the colour you picked when you made your character.' });
 def('quest_cape', { name: 'Quest point cape', value: 99000, type: 'armour', slot: 'cape', bonus: { def: 9, str: 4, atk: 4 }, untradeable: true, icon: { shape: 'cape', color: '#f4f2ea' }, color3d: '#f4f2ea', trim3d: '#d4a017', examine: 'Worn by adventurers who have finished every quest.' });
 def('quest_hood', { name: 'Quest point hood', value: 1, type: 'armour', slot: 'head', bonus: { def: 6 }, untradeable: true, hood: '#f4f2ea', icon: { shape: 'coif', color: '#f4f2ea' }, color3d: '#f4f2ea', examine: 'A hood to match the Quest point cape.' });
 def('cape_of_valor', { name: 'Cape of valor', value: 2500, type: 'armour', slot: 'cape', bonus: { def: 6, str: 2, atk: 2 }, untradeable: true, icon: { shape: 'cape', color: '#d4a017' }, color3d: '#d4a017', examine: 'Awarded to the slayer of Vaz\'goroth.' });
@@ -285,7 +287,7 @@ function line(ctx, x1, y1, x2, y2, color, w) {
 function drawIcon(ctx, d, qty) {
   const ic = d.icon;
   let c = ic.color;
-  if (d.profileColor) c = G.profile.colors.cape;
+  if (d.profileColor) c = G.profile.colors[d.profileKey || 'cape'] || c;
   const hi = shade(c, 0.35), lo = shade(c, -0.35);
   const wood = '#7a5230';
   switch (ic.shape) {
@@ -558,7 +560,7 @@ export function getIcon(id, qty = 1) {
   let bucket = '';
   if (id === 'coins') bucket = qty >= 1000 ? 6 : qty >= 100 ? 5 : qty >= 25 ? 4 : qty >= 5 ? 3 : qty >= 2 ? 2 : 1;
   else if (d.type === 'ammo') bucket = qty > 5 ? 3 : qty > 1 ? 2 : 1;
-  const key = id + ':' + bucket + (d.profileColor ? G.profile.colors.cape : '');
+  const key = id + ':' + bucket + (d.profileColor ? G.profile.colors[d.profileKey || 'cape'] : '');
   if (iconCache.has(key)) return iconCache.get(key);
   const cv = document.createElement('canvas');
   cv.width = cv.height = 64;
@@ -849,6 +851,7 @@ export function addItem(id, qty = 1, opts = {}) {
     }
   }
   if (added > 0) invChanged(opts.silentSave);
+  if (added > 0 && d.quest && !opts.quiet) log(`You receive: ${d.name}${added > 1 ? ' x' + added : ''}.`, { color: '#ffd24a' });   // quest items always announce themselves
   return added;
 }
 export function canAdd(id, qty = 1) {
@@ -1164,6 +1167,7 @@ export function equipFromSlot(i) {
   if (d.stack && G.equipment[slot] && G.equipment[slot].id === item.id) G.equipment[slot].qty += item.qty;
   else G.equipment[slot] = item;
   Audio.equip();
+  log(`You equip the ${d.name.toLowerCase()}.`, { color: '#9fe0ff' });
   if (slot === 'weapon') G.combat.style = Math.min(G.combat.style, 2);
   equipChanged();
   invChanged();
@@ -1185,6 +1189,7 @@ export function unequip(slot) {
   G.equipment[slot] = null;
   addItemRaw(e.id, e.qty);
   Audio.equip();
+  log(`You remove the ${ITEMS[e.id].name.toLowerCase()}.`, { color: '#9fe0ff' });
   equipChanged();
   invChanged();
 }
@@ -1232,6 +1237,7 @@ export function itemStats(id) {
   if (d.type === 'food' && d.heal) parts.push(`Heals ${d.heal}`);
   if (d.type === 'bones' && d.prayerXp) parts.push(`${d.prayerXp} Prayer XP`);
   if (d.req && Object.keys(d.req).length) parts.push('needs ' + Object.entries(d.req).map(([k, v]) => `${k} ${v}`).join(', '));
+  { const pr = priceLine(id); if (pr) parts.push(pr); }
   return parts.join(' · ');
 }
 export function renderEquipment() {
@@ -1955,6 +1961,7 @@ export function giveStarterKit(cls) {
   initEquipment(null);
   const eq = (slot, id, qty = 1) => { G.equipment[slot] = { id, qty }; };
   eq('cape', 'adventurer_cape');
+  if (G.profile.colors && G.profile.colors.hat) eq('head', 'adventurer_hat');      // the cap in the colour picked at character creation ("none" = bare head)
   eq('boots', 'leather_boots');
   if (cls === 'ranger') {
     eq('weapon', 'shortbow'); eq('ammo', 'bronze_arrow', 250);

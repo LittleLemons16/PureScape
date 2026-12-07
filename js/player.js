@@ -258,7 +258,8 @@ export function setHumanoidGear(h, gear, colors) {
   const tunic = colors?.tunic || o.tunic;
   const legsC = colors?.legs || o.legs;
   const capeC = colors?.cape || '#b02a2a';
-  const key = JSON.stringify(gear) + tunic + legsC + capeC + (h.toolOverride || '');
+  const hatC = colors?.hat || '';
+  const key = JSON.stringify(gear) + tunic + legsC + capeC + hatC + (h.toolOverride || '');
   if (h._gearKey === key) return;
   h._gearKey = key;
   const clear = (g) => { while (g.children.length) g.remove(g.children[0]); };
@@ -273,7 +274,7 @@ export function setHumanoidGear(h, gear, colors) {
   clear(h.helmG);
   h.hairGroup.visible = true;
   const head = gear.head ? ITEMS[gear.head] : null;
-  if (head) Gear3D.buildHead(T, h, head.id, itemColor(head.id), head);
+  if (head) Gear3D.buildHead(T, h, head.id, head.profileColor && hatC ? hatC : itemColor(head.id), head);
   // BODY
   clear(h.bodyG); clear(h.padL); clear(h.padR);
   const bd = gear.body ? ITEMS[gear.body] : null;
@@ -370,7 +371,7 @@ export function makeHeldModel(id) {
         g.add(M(boxGeo(0.12, 0.12, 0.12), metal, 0, 0.66, 0));
         if (tier >= 3) for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const sp = M(coneGeo(0.035, 0.1 + tier * 0.012, 4), metal, sx * 0.12, 0.66, sz * 0.12, false); sp.rotation.set(sz * Math.PI / 2, 0, -sx * Math.PI / 2); g.add(sp); }
         if (glint) g.add(M(boxGeo(0.05, 0.05, 0.05), glint, 0, 0.8, 0, false));
-        g.rotation.x = 0.35;
+        g.rotation.x = -0.6;   // blade forward and up, clear of the body
         break;
       }
       const L = (big ? 1.3 : vr === 'dagger' ? 0.4 : vr === 'great' ? 1.5 : 0.8) * (1 + tier * 0.04);
@@ -384,7 +385,7 @@ export function makeHeldModel(id) {
       if (vr === 'great' || tier >= 3) for (const sx of [-1, 1]) g.add(M(boxGeo(0.04, 0.09, 0.07), accent, sx * gw / 2, 0.15, 0, false));   // up-turned quillons
       g.add(M(boxGeo(0.05, vr === 'great' ? 0.34 : 0.2, 0.05), mat('#3a2a1a'), 0, vr === 'great' ? -0.06 : 0.0, 0, false));   // grip
       g.add(M(sphGeo(0.045, 5, 4), accent, 0, vr === 'great' ? -0.24 : -0.11, 0, false));            // pommel
-      g.rotation.x = 0.35;
+      g.rotation.x = -0.6;   // blade forward and up, clear of the body
       break;
     }
     case 'axe': {
@@ -422,7 +423,7 @@ export function makeHeldModel(id) {
       const wand = d.icon.variant === 'wand';
       s.add(M(cylGeo(0.03, 0.035, wand ? 0.7 : 1.45, 5), mat('#7a5a30'), 0, wand ? 0.1 : 0.35, 0));
       s.add(M(sphGeo(wand ? 0.06 : 0.09, 6, 5), mat(c, { basic: true }), 0, wand ? 0.5 : 1.1, 0, false));
-      s.rotation.x = -2.2;
+      s.rotation.x = -1.4;   // upright, leaning a little forward (it used to point backwards)
       g.add(s);
       break;
     }
@@ -1051,6 +1052,7 @@ export function createLocalPlayer(spawn) {
     p.goal = null;
     p.pending = null;
     p.action = null;
+    p.agility = null;
     p.combatTarget = null;
     Bus.emit('teleported');
   };
@@ -1127,7 +1129,7 @@ export function updatePlayer(dt, input) {
   let moving = false;
   const canRun = p.running && p.runEnergy > 0;
 
-  const stunned = G.time < (p.stunUntil || 0);
+  const stunned = G.time < (p.stunUntil || 0) || !!p.agility;
   if (!p.dead && !p.teleporting && !stunned && input && input.mag > 0.12) {
     // Direct (WASD / joystick) movement
     if (p.path.length || p.pending || p.action || p.combatTarget) { p.path = []; p.pending = null; p.action = null; p.combatTarget = null; clearTool(p); }
@@ -1187,9 +1189,16 @@ export function updatePlayer(dt, input) {
       if (np && np.length) { p.path = np; if (np.partial) p.goal = g; }
     }
   }
+  if (p.agility) {                                          // an agility obstacle: glide across it (walk / climb / vault) instead of jumping
+    const a = p.agility; a.t += dt; const k = Math.min(1, a.t / a.dur);
+    p.pos.x = a.fx + (a.tx - a.fx) * k; p.pos.z = a.fz + (a.tz - a.fz) * k;
+    p.targetRot = Math.atan2(a.tx - a.fx, a.tz - a.fz); p.path = []; p.pending = null; moving = true; p.moveSpeed = CONFIG.WALK_SPEED * 0.8;
+    if (k >= 1) { p.agility = null; if (a.done) a.done(); }
+  }
   p.moving = moving;
   if (moving && (Math.abs(prev.x - p.pos.x) + Math.abs(prev.z - p.pos.z) > 0.0001)) p.movedThisTick = true;
   p.pos.y = groundY(p.pos.x, p.pos.z);
+  if (p.agility) { const a = p.agility, k = Math.min(1, a.t / a.dur); p.pos.y += a.h * Math.max(0, Math.min(1, k * 5, (1 - k) * 5)); }
 
   // Facing
   if (p.targetRot !== undefined) p.rotY = angleLerp(p.rotY, p.targetRot, 1 - Math.exp(-14 * dt));

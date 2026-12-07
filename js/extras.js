@@ -397,11 +397,12 @@ function buildSkillSites() {
     const { cx, cz } = rc, y = heightAt(cx, cz);
     G.sites = G.sites || {}; G.sites.rc = { x: cx, z: cz };
     clearArea(cx, cz, 26);
-    B.cyl(13, 13.5, 0.3, 28, '#8a867c', cx, y + 0.1, cz); B.cyl(10.4, 10.4, 0.34, 28, '#a8a49a', cx, y + 0.12, cz); B.cyl(3.6, 3.8, 0.4, 16, '#6e6a60', cx, y + 0.3, cz);
+    WB.addFlatZone(cx, cz, 21, y);                                                                 // level ground under the whole circle, so nothing floats and nobody sinks in
+    B.cyl(13, 13.5, 0.3, 28, '#8a867c', cx, y - 0.135, cz); B.cyl(10.4, 10.4, 0.3, 28, '#a8a49a', cx, y - 0.12, cz); B.cyl(3.6, 3.8, 0.3, 16, '#6e6a60', cx, y - 0.105, cz);   // paving tops at y+0.015 / +0.03 / +0.045: no flicker, feet stay on top
     MAP_LABELS.push({ name: 'Runecrafting Circle', x: cx, z: cz - 14, t: 'svc', min: 0.8 });
     ALTARS.forEach((al, i) => {
       const a = (i / ALTARS.length) * Math.PI * 2 + 0.3, x = cx + Math.sin(a) * 9, z = cz + Math.cos(a) * 9, col = al[5];
-      B.box(2.4, 1.2, 2.4, '#6a665c', x, y + 0.9, z); B.box(1.7, 0.2, 1.7, '#8a867c', x, y + 1.6, z); B.cone(0.5, 1.4, 5, col, x, y + 2.4, z, a, 'glow', 0);
+      B.box(2.4, 1.2, 2.4, '#6a665c', x, y + 0.6, z); B.box(1.7, 0.2, 1.7, '#8a867c', x, y + 1.3, z); B.cone(0.5, 1.4, 5, col, x, y + 2.1, z, a, 'glow', 0);
       WB.blockCircle(x, z, 1.5);
       WB.registerEntity({ kind: 'object', name: al[1], pos: new THREE.Vector3(x, y, z), radius: 1.3, hitR: 1.7, height: 2.4, range: 2.6,
         options: () => [{ label: 'Craft-rune', target: al[1], color: '#00ffff', fn: () => craftRunes(al) }, { label: 'Examine', target: al[1], color: '#00ffff', instant: true, fn: () => log(`An altar that turns rune essence into ${al[0].replace('_', ' ')}s. (Runecrafting level ${al[2]})`) }] });
@@ -1130,6 +1131,10 @@ export function buildExtras() {
   { WB.clipRoadsFromBox(-165, -60, -135, -30);
     const a = nearestRoadPoint(-140, -28), b = nearestRoadPoint(-149, -62);
     if (a && b && a.d < 6 && b.d < 6) { addRoadSegment(a.x, a.z, -127, -34); addRoadSegment(-127, -34, -127, -56); addRoadSegment(-127, -56, b.x, b.z); } }
+  // no mining in the PvP lands (Ashlands, Mount Cinder): the ore rocks that stood there are removed, with their map labels
+  for (let i = WB.W.rocks.length - 1; i >= 0; i--) { const r = WB.W.rocks[i]; if (r.cave || !regionAt(r.pos.x, r.pos.z).wild) continue;
+    r.group.removeFromParent(); r.ao?.removeFromParent(); unregisterEntity(r); WB.unblockRect(r.pos.x - 1, r.pos.z - 1, r.pos.x + 1, r.pos.z + 1); WB.W.rocks.splice(i, 1); }
+  for (let i = MAP_LABELS.length - 1; i >= 0; i--) if (/rocks/i.test(MAP_LABELS[i].name) && /(Ashlands|PvP)/i.test(MAP_LABELS[i].name)) MAP_LABELS.splice(i, 1);
   // any other trail that still runs through a pen or field goes round it
   for (const b of [...WB.W.roadAvoid]) rerouteRoadsAround(b.x0 + 1, b.z0 + 1, b.x1 - 1, b.z1 - 1);
   // the dairy pen and the chicken coop at Giles' Farm: the trail from the mill to the farmhouse goes round them, never through

@@ -157,29 +157,30 @@ export function craftRunes(altar) {
 
 // ---- Agility -----------------------------------------------------------------------------------
 // [name, level, xp, verb]
-export const OBSTACLES = [['Log balance', 1, 7.5, 'Walk-across'], ['Obstacle net', 1, 7.5, 'Climb-over'], ['Tree branch', 1, 5, 'Climb'], ['Balancing rope', 5, 11.3, 'Walk-on'], ['Low wall', 10, 8, 'Vault'], ['Obstacle pipe', 15, 8.5, 'Squeeze-through']];
+// [name, level, xp, verb, height you are lifted (m), seconds to cross]
+export const OBSTACLES = [['Log balance', 1, 7.5, 'Walk-across', 1.1, 2.4], ['Obstacle net', 1, 7.5, 'Climb-over', 2.4, 2.2], ['Tree branch', 1, 5, 'Climb', 3.0, 2.4], ['Balancing rope', 1, 11.3, 'Walk-on', 2.5, 2.6], ['Low wall', 1, 8, 'Vault', 1.5, 1.3], ['Obstacle pipe', 1, 8.5, 'Squeeze-through', 0, 2.0]];
 const LAP_XP = 39;
 let lap = { next: 0, at: 0 };
 export function agilityObstacle(i, ent) {
   const p = G.player;
-  if (!p || p.dead) return;
-  const [name, lvl, xp, verb] = OBSTACLES[i];
+  if (!p || p.dead || p.agility) return;
+  const [name, lvl, xp, verb, h, dur] = OBSTACLES[i];
   if (getLevel('agility') < lvl) { Audio.error(); log(`You need an Agility level of ${lvl} to use the ${name.toLowerCase()}.`, { color: '#ff6060' }); return; }
-  p.stopMoving(); p.action = null;
+  p.stopMoving(); p.action = null; p.pending = null;
   const dir = Math.sign(ent.pos.x - p.pos.x) || 1;
   const tx = ent.pos.x + dir * 3.2, tz = ent.pos.z;
   log(`You ${verb.toLowerCase().replace('-', ' ')} the ${name.toLowerCase()}...`);
   Audio.click();
-  setTimeout(() => {
+  p.agility = { t: 0, dur, h, fx: p.pos.x, fz: p.pos.z, tx, tz, done: () => {
     if (!G.player || G.player.dead) return;
-    G.player.pos.x = tx; G.player.pos.z = tz; G.player.path = [];
     addXp('agility', xp);
     const forward = dir > 0;
     if (forward && i === lap.next && G.time - lap.at < 240 + lap.next * 30) {
       lap.next++; lap.at = G.time;
       if (lap.next >= OBSTACLES.length) { lap.next = 0; addXp('agility', LAP_XP); log('You complete a lap of the course!', { color: '#9fe0ff' }); popText('Lap complete! +' + LAP_XP + ' xp'); }
-    } else if (forward && i === 0) { lap.next = 1; lap.at = G.time; } else if (!forward || i !== lap.next) lap.next = 0;
+      else log(`Obstacle ${lap.next} of ${OBSTACLES.length} done. Next: the ${OBSTACLES[lap.next][0].toLowerCase()}.`, { color: '#9fe0ff' });
+    } else if (forward && i === 0) { lap.next = 1; lap.at = G.time; log(`Lap started. Next: the ${OBSTACLES[1][0].toLowerCase()}.`, { color: '#9fe0ff' }); } else if (!forward || i !== lap.next) lap.next = 0;
     G.player.runEnergy = Math.min(100, (G.player.runEnergy || 0) + 8);
-  }, 1100);
+  } };
 }
 Bus.on('teleported', () => { lap.next = 0; });

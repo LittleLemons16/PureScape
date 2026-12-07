@@ -1256,3 +1256,10 @@ body.mobile #dialogue { max-height: calc(100vh - 16px); }
 .smith-item .si-stats { display: block; margin-top: 2px; font-size: 10px; line-height: 1.25; color: #b8e0a0; font-weight: normal; }
 
 #context-menu .cm-sub { padding: 2px 8px 4px; font-size: 11px; line-height: 1.25; color: #b8e0a0; max-width: 240px; white-space: normal; border-bottom: 1px solid #0006; }
+
+/* PureLite info box (Settings → PureLite) */
+#pl-box { position: absolute; right: calc(12px + var(--safe-r)); top: calc(92px + var(--safe-t)); min-width: 118px; padding: 5px 8px; font-size: 12px; line-height: 1.35; color: #e8e0c8; background: rgba(20,16,10,.62); border: 1px solid rgba(255,200,110,.35); border-radius: 6px; pointer-events: none; z-index: 5; }
+#pl-box .pl-title { color: #7fe0ff; font-weight: bold; letter-spacing: .5px; margin-bottom: 2px; }
+#pl-box .pl-opp { color: #ffb08a; margin-top: 3px; }
+#pl-box.hidden { display: none; }
+body.mobile #pl-box { font-size: 10px; min-width: 96px; top: calc(80px + var(--safe-t)); }

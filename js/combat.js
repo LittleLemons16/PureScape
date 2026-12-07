@@ -692,7 +692,9 @@ function dropLoot(e, x, z) {
   const out = [];
   for (const [id, a, b] of d.always) out.push([id, b ? randInt(a, b) : a]);
   for (const [id, a, b, pr] of d.table) if (rollDrop(e.type, id, pr)) out.push([id, randInt(a, b)]);
-  for (const q of questDropsFor(e.type)) out.push(q);
+  for (const [qid, qq] of questDropsFor(e.type)) {          // quest drops go straight into your pack, with a message, so you never have to hunt for them on the floor
+    if (canAdd(qid, qq)) { addItem(qid, qq); log(`The ${e.def.name.toLowerCase()} drops something: you pick up the ${ITEMS[qid].name}.`, { color: '#ffd24a' }); } else out.push([qid, qq]);
+  }
   const box = scrollBoxFor(e);
   if (box && ITEMS[box]) out.push([box, 1]);
   out.forEach(([id, qty], i) => {
@@ -903,6 +905,7 @@ function pickUp(gi) {
       return;
     }
   }
+  if (added > 0) Bus.emit('lootGp', (ITEMS[gi.itemId].value || 0) * (ITEMS[gi.itemId].stack ? gi.qty : added));
   if (gi.itemId === 'coins') Audio.coin(); else Audio.pick();
   G.player.triggerAnim('pickup');
   removeGroundItem(gi);
