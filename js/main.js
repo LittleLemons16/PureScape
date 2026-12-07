@@ -616,6 +616,13 @@ async function checkForUpdate() {
   } catch (e) { /* offline: ignore */ }
 }
 Bus.on('checkUpdate', () => { checkForUpdate(); });
+Bus.on('peerNewer', (who, ver) => {
+  openModal('🔄 Update needed', (body) => {
+    body.innerHTML = `<p><b>${escapeHtml(who)}</b> is playing <b>version ${escapeHtml(ver)}</b>, but you have ${CONFIG.VERSION}.</p><p class="small muted">Different versions place altars, buildings and monsters differently, so you would not see the same world. Your game is saved first.</p><div class="login-row"><button class="btn btn-primary" id="pn-go">Update now</button><button class="btn" id="pn-later">Later</button></div>`;
+    body.querySelector('#pn-go').onclick = () => { try { if (G.started) saveGame('manual'); } catch (e) { /* ignore */ } hardReload(); };
+    body.querySelector('#pn-later').onclick = () => closeModal();
+  }, { cls: 'small' });
+});
 setTimeout(checkForUpdate, 4000);
 setInterval(checkForUpdate, 5 * 60 * 1000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkForUpdate(); });

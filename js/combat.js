@@ -400,6 +400,23 @@ function enemyTick(e) {
     e.target = p;
     return;
   }
+  // Wandering follows the shared wall clock and the monster's id, so every player in the world sees the same monster
+  // walk to the same spot at the same moment (no network traffic needed). Fights are mirrored separately.
+  const waitingNow = foe && foe !== e && def.aggro && pd < def.aggro + 8;
+  if (!waitingNow && e.sid !== undefined) {
+    const per = 7, slot = Math.floor((Date.now() / 1000 + (e.sid % 97) * 0.731) / per);
+    if (slot !== e.wSlot) {
+      e.wSlot = slot;
+      const h = (k) => { let x = Math.imul(e.sid + 1, 0x9E3779B1) ^ Math.imul(slot + 7, 0x85EBCA77) ^ Math.imul(k + 3, 0xC2B2AE3D); x ^= x >>> 15; x = Math.imul(x, 0x2C1B3C6D); x ^= x >>> 12; return (x >>> 0) / 4294967296; };
+      if (h(0) < 0.75) {   // a quarter of the time it just stands there
+        const a = h(1) * Math.PI * 2, r = Math.sqrt(h(2)) * (def.wander || 4);
+        const tx = e.spawn.x + Math.sin(a) * r, tz = e.spawn.z + Math.cos(a) * r;
+        if (isWalkable(tx, tz) && roadDist(tx, tz) > 4.5) e.moveTarget = { x: tx, z: tz };
+      }
+    }
+    e.nextWander = G.time + 1;
+    return;
+  }
   if (G.time > e.nextWander) {
     const a = Math.random() * Math.PI * 2, r = Math.random() * (def.wander || 4);
     const tx = e.spawn.x + Math.sin(a) * r, tz = e.spawn.z + Math.cos(a) * r;

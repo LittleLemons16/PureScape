@@ -490,7 +490,12 @@ function onHello(msg) {
   rp.lastHello = msg;
   rp.ver = msg.ver;
   if (isNew && msg.ver !== CONFIG.VERSION) log(`${name} is playing version ${msg.ver || 'older'} (you have ${CONFIG.VERSION}). Different versions see different buildings, monsters and altars, so both of you should reload the game.`, { channel: 'system', color: '#ff9f6a' });
-  if (isNew && msg.ver !== CONFIG.VERSION) Bus.emit('checkUpdate');
+  if (isNew && msg.ver && msg.ver !== CONFIG.VERSION) {
+    const cmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
+    if (cmp(msg.ver, CONFIG.VERSION) > 0) Bus.emit('peerNewer', name, msg.ver);       // they have a newer game: offer the update right away
+    else log(`${name} is on an older version (${msg.ver}). Ask them to press Reload on the update banner, or refresh the page.`, { channel: 'system', color: '#ff9f6a' });
+    Bus.emit('checkUpdate');
+  }
   rp.profile = { levels: msg.levels || {}, cb: msg.cb | 0, total: msg.total | 0, defB: msg.defB | 0, cls: msg.cls, gear: msg.gear || {} };
   rp.maxHp = msg.maxHp || 10;
   const isFriend = (G.friends || []).some((f) => f.toLowerCase() === name.toLowerCase());

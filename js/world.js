@@ -217,6 +217,34 @@ export function rerouteRoadsAround(x0, z0, x1, z1, margin = 3.5) {
   SEGS.length = 0; for (const sg of out) if (Math.hypot(sg[2] - sg[0], sg[3] - sg[1]) > 0.05) SEGS.push(sg);
   roadBuckets.clear(); for (const sg of SEGS) bucketSeg(sg);
 }
+/**
+ * Furniture you could walk straight through: every table, bed, barrel, crate, shelf or counter standing on a house floor
+ * becomes solid. Only boxes that stand on the floor, are between knee and head height, sit clear of the walls and are
+ * away from the doorway are touched, so doors, rugs, roofs and wall trim are left alone.
+ */
+export function blockInteriorProps() {
+  const rec = B.rec; B.rec = null; if (!rec) return 0;
+  const grid = new Map(), key = (i, j) => i * 100000 + j;
+  for (const b of W.buildingsMap) {
+    if (b.y === undefined) continue;
+    for (let i = Math.floor(b.x0 / 16); i <= Math.floor(b.x1 / 16); i++) for (let j = Math.floor(b.z0 / 16); j <= Math.floor(b.z1 / 16); j++) { const k = key(i, j); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(b); }
+  }
+  let n = 0;
+  for (const [x, y, z, w, h, d, ry] of rec) {
+    if (h < 0.4 || h > 2.6 || w < 0.25 || d < 0.25) continue;
+    const list = grid.get(key(Math.floor(x / 16), Math.floor(z / 16))); if (!list) continue;
+    const b = list.find((q) => x > q.x0 + 0.8 && x < q.x1 - 0.8 && z > q.z0 + 0.8 && z < q.z1 - 0.8); if (!b) continue;
+    const bottom = y - h / 2 - b.y; if (bottom < -0.2 || bottom > 0.7) continue;          // on the floor, not a shelf board up a wall or a beam
+    if (w * d > 0.3 * (b.x1 - b.x0) * (b.z1 - b.z0)) continue;                            // a floor or platform, not furniture
+    const dx = b.door === 'w' ? b.x0 + 1 : b.door === 'e' ? b.x1 - 1 : b.cx, dz = b.door === 'n' ? b.z0 + 1 : b.door === 's' ? b.z1 - 1 : b.cz;
+    if (Math.hypot(x - dx, z - dz) < 2.4) continue;                                       // keep the doorway clear
+    const turned = Math.abs(Math.sin(ry * 2)) > 0.2;
+    if (turned) blockCircle(x, z, Math.min(w, d) / 2);
+    else { const sw = Math.abs(Math.cos(ry)) > 0.7 ? w : d, sd = Math.abs(Math.cos(ry)) > 0.7 ? d : w; blockRect(x - sw / 2, z - sd / 2, x + sw / 2, z + sd / 2); }
+    n++;
+  }
+  return n;
+}
 /** Closest point on any road to (x, z), with its distance. */
 export function nearestRoadPoint(x, z) {
   let best = null, bd = 1e9;
@@ -1108,9 +1136,9 @@ class Batcher {
     if (!this.parts.has(key)) this.parts.set(key, { group, list: [] });
     this.parts.get(key).list.push({ g, r: _col.r, gg: _col.g, b: _col.b, tag: this.tag });
   }
-  box(w, h, d, color, x, y, z, ry = 0, group, jitter) { this.add(boxGeo(1, 1, 1), color, x, y, z, 0, ry, 0, w, h, d, group, jitter); }
+  box(w, h, d, color, x, y, z, ry = 0, group, jitter) { if (this.rec) this.rec.push([x, y, z, w, h, d, ry]); this.add(boxGeo(1, 1, 1), color, x, y, z, 0, ry, 0, w, h, d, group, jitter); }
   boxR(w, h, d, color, x, y, z, rx, ry, rz, group, jitter, order) { this.add(boxGeo(1, 1, 1), color, x, y, z, rx, ry, rz, w, h, d, group, jitter, order); }
-  cyl(rt, rb, h, seg, color, x, y, z, group, jitter) { this.add(cylGeo(rt, rb, h, seg), color, x, y, z, 0, 0, 0, 1, 1, 1, group, jitter); }
+  cyl(rt, rb, h, seg, color, x, y, z, group, jitter) { if (this.rec) this.rec.push([x, y, z, Math.max(rt, rb) * 2, h, Math.max(rt, rb) * 2, 0]); this.add(cylGeo(rt, rb, h, seg), color, x, y, z, 0, 0, 0, 1, 1, 1, group, jitter); }
   cone(r, h, seg, color, x, y, z, ry = 0, group, jitter) { this.add(coneGeo(r, h, seg), color, x, y, z, 0, ry, 0, 1, 1, 1, group, jitter); }
   blob(r, color, x, y, z, sx = 1, sy = 1, sz = 1, group, jitter) { this.add(dodecaGeo, color, x, y, z, rng() * 3, rng() * 3, 0, r * sx, r * sy, r * sz, group, jitter); }
   build(scene, materials, isStatic = true) {
@@ -1266,6 +1294,7 @@ export function makeHpBar(width = 1.0) {
 // WORLD BUILD
 // ---------------------------------------------------------------------------
 const B = new Batcher();
+B.rec = [];   // every box / cylinder placed while the world is built, so furniture inside houses can be made solid afterwards
 const W = {
   roadAvoid: [],      // boxes later footpaths walk around besides buildings (animal pens...)
   waterMats: [], trees: [], rocks: [], spots: [], fires: [], roofs: [], buildingsMap: [], wallsMap: [],
@@ -1755,7 +1784,7 @@ function building(cx, cz, w, d, h, wall, roof, door, opts = {}) {
   }
   scene_.add(roofG);
   W.roofs.push({ mesh: roofG, x0, x1, z0, z1 });
-  W.buildingsMap.push({ x0, z0, x1, z1, color: '#6e5440' });
+  W.buildingsMap.push({ x0, z0, x1, z1, color: '#6e5440', y, door, cx, cz });
   occMark(cx, cz, Math.max(w, d) / 2 + 3);
   aoDecal(cx, cz, w / 2 + 1.6, d / 2 + 1.6, y);
   if (opts.chimney) {
@@ -3667,7 +3696,7 @@ export const MAP_LABELS = [
 export const WB = {
   get B() { return B; },
   get scene() { return scene_; },
-  W, decks, setDeckInside, clipRoadsFromBox, wheatField, flushFences, settleScenery, building, addFlatZone, addNPC, addTree, addRock, addFishSpot, addFireEntity, lantern, fence,
+  W, decks, setDeckInside, clipRoadsFromBox, blockInteriorProps, wheatField, flushFences, settleScenery, building, addFlatZone, addNPC, addTree, addRock, addFishSpot, addFireEntity, lantern, fence,
   registerEntity, blockCircle, blockRect, unblockRect, blockSeg, setRect, occMark, makeWaterMaterial,
   rr: (a, b) => rr(a, b), rng: () => rng(), Batcher,
 };

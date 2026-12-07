@@ -126,6 +126,8 @@ function clearSpot(cx, cz, w, d, ignoreTrees = false) {
   if (!ignoreTrees && WB.W.trees.some((t) => !t.removed && t.pos.x > cx - w / 2 - 2 && t.pos.x < cx + w / 2 + 2 && t.pos.z > cz - d / 2 - 2 && t.pos.z < cz + d / 2 + 2)) return false;
   return !WB.W.buildingsMap.some((b) => cx + w / 2 + gapNow > b.x0 && cx - w / 2 - gapNow < b.x1 && cz + d / 2 + gapNow > b.z0 && cz - d / 2 - gapNow < b.z1);
 }
+/** A step away from the door, deeper into the room (so furniture never stands in a doorway). */
+const awayFromDoor = (door, k = 1) => [door === 'w' ? k : door === 'e' ? -k : 0, door === 'n' ? k : door === 's' ? -k : 0];
 function table(x, z, y) { const B = WB.B; B.box(1.4, 0.12, 0.9, '#6e4a28', x, y + 0.85, z); for (const [dx, dz] of [[-0.6, -0.35], [0.6, -0.35], [-0.6, 0.35], [0.6, 0.35]]) B.box(0.1, 0.8, 0.1, '#4e321c', x + dx, y + 0.4, z + dz); B.box(0.5, 0.45, 0.5, '#5e3e22', x, y + 0.25, z - 1.0); B.box(0.5, 0.45, 0.5, '#5e3e22', x, y + 0.25, z + 1.0); WB.blockRect(x - 0.7, z - 0.45, x + 0.7, z + 0.45); }
 function bookshelf(x, z, y, alongX, len) {
   const B = WB.B;
@@ -213,7 +215,7 @@ function buildTown() {
     if (!c) continue;
     const { b, cx, cz } = c;
     B.box(1.0, 0.5, 2.0, '#8a6a42', cx + 3, b.y + 0.3, cz + 2.4); B.box(1.0, 0.25, 0.9, '#c8c0e0', cx + 3, b.y + 0.62, cz + 1.9);   // bed
-    table(cx - 1.5, cz - 0.5, b.y);
+    { const [ax, az] = awayFromDoor(door, 1.2); table(cx + ax, cz - 0.5 + az, b.y); }
     B.box(1.4, 0.9, 0.7, '#5e3e22', cx - 3.2, b.y + 0.5, cz + 3.0); WB.blockRect(cx - 3.9, cz + 2.65, cx - 2.5, cz + 3.35);
     WB.addNPC('villager', 'Villager', cx + 0.5, cz + 1.5, { tunic: ['#6a8a3a', '#8a5a3a', '#3a6a8a'][Math.floor(rnd() * 3)], legs: '#4a3a28', hair: '#6a4a2a' }, { wander: 2 });
   }
@@ -460,7 +462,8 @@ function buildSkillSites() {
       B.box(2.4, 0.5, 0.8, '#8a867c', cx, H(cx, cz + 5.8) + 0.25, cz + 5.8);
       // Coach Fen by the start sign: lap tips, and Graceful clothing for Marks of grace
       registerNpcLines({ coach_fen: ['Coach Fen', 'Start at the log balance and go east, one obstacle after another. Every lap counts!', 'Find Marks of grace on your laps and bring them to me for a Graceful outfit: +10% Agility XP with the full set.', 'Slipping is part of learning. You will stop falling off by level 20.'] });
-      WB.addNPC('coach_fen', 'Coach Fen', sx - 2.5, cz + 2.5, { tunic: '#2f8a4f', legs: '#2f5a3a', hair: '#c8a050' }, { wander: 1.2, extra: [{ label: 'Trade', fn: () => openGraceShop() }] }); }
+      let fx = sx - 2.5, fz = cz + 2.5; for (let r = 1; r < 12 && !isWalkable(fx, fz); r++) for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283, qx = sx - 2.5 + Math.sin(a) * r * 0.7, qz = cz + 2.5 + Math.cos(a) * r * 0.7; if (isWalkable(qx, qz) && roadDist(qx, qz) > 2) { fx = qx; fz = qz; break; } }
+      WB.addNPC('coach_fen', 'Coach Fen', fx, fz, { tunic: '#2f8a4f', legs: '#2f5a3a', hair: '#c8a050' }, { wander: 1.2, extra: [{ label: 'Trade', fn: () => openGraceShop() }] }); }
     void y0;
   }
 }
@@ -921,7 +924,7 @@ function highmarchStreets() {
       if (!(apronFree(hx, hz, bw, bd, door) && clearSpot(hx, hz, bw, bd) && flat(hx, hz, bw, bd) && roadFree(hx, hz, bw, bd, 2))) continue;
       const res = placeBuilding(hx, hz, bw, bd, R(4.4, 5.6), pickOf(st.wall), pickOf(st.roof), door, { chimney: rnd() < 0.6, floor: '#7a5a3a' }, 0);
       if (!res) continue;
-      if (rnd() < 0.8) table(res.cx - 1, res.cz - 0.4, res.b.y);
+      if (rnd() < 0.8) { const [ax, az] = awayFromDoor(door, 1); table(res.cx + ax, res.cz + az, res.b.y); }
       const ox = door === 'e' ? bw / 2 + 2 : door === 'w' ? -bw / 2 - 2 : 0, oz = door === 's' ? bd / 2 + 2 : door === 'n' ? -bd / 2 - 2 : 0;
       lazyNpc(pickOf(['baker', 'smith', 'scholar', 'guard', 'merchant', 'farmer', 'child']), pickOf(FIRST), res.cx + ox, res.cz + oz, 2.5);
     }
@@ -1024,7 +1027,7 @@ function buildVillages() {
         }
       }
       if (rnd() < 0.75) WB.B.box(0.7, 0.35, 0.7, '#a85a3a', (alongX ? res.cx + 2 : edge - l.side * 0.6), gy + 0.18, (alongX ? edge - l.side * 0.6 : res.cz + 2));
-      if (rnd() < 0.8) table(res.cx - 1, res.cz - 0.4, res.b.y);
+      if (rnd() < 0.8) { const [ax, az] = awayFromDoor(l.door, 1); table(res.cx + ax, res.cz + az, res.b.y); }
     }
     if (!road) {
       // the street itself, joined to the nearest trail
@@ -1164,6 +1167,7 @@ export function buildExtras() {
     for (const t of WB.W.trees) if (!t.removed && t.pos.x > x0 - 1 && t.pos.x < x1 + 1 && t.pos.z > z0 - 1 && t.pos.z < z1 + 1) dropTree(t);
     WB.fence(x0, z0, x1, z0, '#7a5a32', { gapAt: cx }); WB.fence(x0, z1, x1, z1, '#7a5a32', { gapAt: cx });
     WB.fence(x0, z0, x0, z1); WB.fence(x1, z0, x1, z1); }
+  WB.blockInteriorProps();   // furniture inside houses is solid (runs after every house is furnished)
   tidySpawns();
   ensureBosses();           // optional world bosses must never be lost to the clean-up passes (runs after every town, market and village exists)
   connectDoors();
