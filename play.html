@@ -100,10 +100,14 @@
           <div class="sw-row"><span class="login-label">Tunic</span><div class="swatches" id="sw-tunic"></div></div>
           <div class="sw-row"><span class="login-label">Cape</span><div class="swatches" id="sw-cape"></div></div>
           <div class="sw-row"><span class="login-label">Hair</span><div class="swatches" id="sw-hair"></div></div>
+          <div class="sw-row"><span class="login-label">Skin</span><div class="swatches" id="sw-skin"></div></div>
+          <div class="sw-row"><span class="login-label">Legs</span><div class="swatches" id="sw-legs"></div></div>
           <div class="sw-row"><span class="login-label">Hat</span><div class="swatches" id="sw-hat"></div></div>
+          <div class="sw-row"><span class="login-label">Style</span><div class="hat-styles" id="hat-style"><button class="btn btn-small" data-hs="cap">🧢 Cap</button><button class="btn btn-small" data-hs="hood">🧥 Hood</button><button class="btn btn-small" data-hs="wizard">🧙 Wizard</button></div></div>
         </div>
         <div class="lp-side">
-          <canvas id="login-preview" width="160" height="220"></canvas>
+          <div class="lp-preview-wrap"><canvas id="login-preview" width="160" height="220"></canvas>
+            <div class="pv-ctl"><button class="btn btn-small" id="pv-left" title="Turn left">⟲</button><button class="btn btn-small" id="pv-rand" title="Random look">🎲</button><button class="btn btn-small" id="pv-right" title="Turn right">⟳</button></div></div>
           <div class="lp-actions">
             <button id="btn-enter-play" class="btn btn-primary btn-big">▶ Enter World</button>
             <button id="btn-world" class="btn btn-big">🌐 World 1 ▸ Switch</button>

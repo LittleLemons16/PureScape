@@ -24,7 +24,7 @@ const HEAD = {
   leather_cowl: { k: 'cowl' }, studded_cowl: { k: 'cowl', studs: true }, drakescale_coif: { k: 'cowl', scales: '#e05a30' },
   frostfang_crown: { k: 'icecrown' }, pharaoh_crown: { k: 'pharaoh' }, treasure_crown: { k: 'crown', gems: true },
   quest_hood: { k: 'hood', trim: '#d4a017' }, voidwalker_hood: { k: 'hood', eyes: '#c060ff' }, gnarl_hood: { k: 'hood', leaves: true },
-  lumberjack_hat: { k: 'lumber' }, adventurer_hat: { k: 'lumber' }, prospector_helmet: { k: 'miner' }, delver_helm: { k: 'miner', metal: true },
+  lumberjack_hat: { k: 'lumber' }, adventurer_hat: { k: 'lumber' }, adventurer_hood: { k: 'hood' }, adventurer_wizard: { k: 'wizard', acc: '#e0c050' }, graceful_hood: { k: 'hood', trim: '#d8f0d8' }, prospector_helmet: { k: 'miner' }, delver_helm: { k: 'miner', metal: true },
   angler_hat: { k: 'angler' }, chef_hat: { k: 'chef' }, farmer_hat: { k: 'straw' }, jester_cap: { k: 'jester' },
 };
 

@@ -803,6 +803,30 @@ export function animateModel(m, dt, anim, speed = 0) {
     torsoY = (cast ? -0.1 : 0) + Math.sin(t * 0.9) * 0.04;
     headX = cast * 0.2 - haul * 0.1; hipsY = 0.9 - cast * 0.02;
     hipL = [-0.2, 0, 0.1]; hipR = [0.15, 0, -0.1]; knL = [0.2, 0, 0]; knR = [0.1, 0, 0];
+  } else if (anim === 'balance') {
+    // careful small steps along a log or rope, arms held out to the sides and wobbling
+    const ph = t * 4.2, s = Math.sin(ph), wob = Math.sin(t * 2.3) * 0.18;
+    hipL = [-s * 0.32, 0, 0.02]; hipR = [s * 0.32, 0, -0.02]; knL = [0.15 + Math.max(0, Math.cos(ph)) * 0.4, 0, 0]; knR = [0.15 + Math.max(0, -Math.cos(ph)) * 0.4, 0, 0];
+    shL = [0, 0, 1.35 + wob]; shR = [0, 0, -1.35 + wob]; elL = [-0.1, 0, 0]; elR = [-0.1, 0, 0];
+    m.hips.rotation.z = damp(m.hips.rotation.z, wob * 0.35, 10, dt); headX = 0.25; hipsY = 0.9;
+  } else if (anim === 'climb') {
+    // hand over hand: one arm reaches up while the other pulls, knees come up in turn
+    const ph = t * 5, s = Math.sin(ph);
+    shL = [-2.6 - s * 0.45, 0, 0.25]; shR = [-2.6 + s * 0.45, 0, -0.25]; elL = [-0.3 - Math.max(0, s) * 0.8, 0, 0]; elR = [-0.3 - Math.max(0, -s) * 0.8, 0, 0];
+    hipL = [-0.6 - Math.max(0, s) * 0.6, 0, 0.05]; hipR = [-0.6 - Math.max(0, -s) * 0.6, 0, -0.05]; knL = [0.9 + Math.max(0, s) * 0.5, 0, 0]; knR = [0.9 + Math.max(0, -s) * 0.5, 0, 0];
+    headX = -0.35; hipsX = -0.05;
+  } else if (anim === 'vault') {
+    // a crouch, both hands on the wall, legs swung over together
+    const p = (t % 1.3) / 1.3, up = Math.sin(Math.min(1, p) * Math.PI);
+    shL = [-1.4 + up * 0.4, 0, 0.3]; shR = [-1.4 + up * 0.4, 0, -0.3]; elL = [-0.2, 0, 0]; elR = [-0.2, 0, 0];
+    hipL = [-1.2 * up, 0, 0.25]; hipR = [-1.2 * up, 0, -0.25]; knL = [1.3 * up, 0, 0]; knR = [1.3 * up, 0, 0];
+    hipsX = 0.35 * up; headX = 0.2;
+  } else if (anim === 'crawl') {
+    // on hands and knees through the pipe
+    const ph = t * 6, s = Math.sin(ph);
+    bodyRotX = 1.15; hipsY = 0.5;
+    shL = [-1.5 + s * 0.4, 0, 0.1]; shR = [-1.5 - s * 0.4, 0, -0.1]; elL = [0, 0, 0]; elR = [0, 0, 0];
+    hipL = [-1.3 - s * 0.3, 0, 0.05]; hipR = [-1.3 + s * 0.3, 0, -0.05]; knL = [1.6, 0, 0]; knR = [1.6, 0, 0]; headX = -0.9;
   } else if (anim === 'cook') {
     // lean over the fire, turn the food with one hand, flip it now and then
     const per = 1.5, p = (t % per) / per;
@@ -1209,6 +1233,7 @@ export function updatePlayer(dt, input) {
   // Choose animation
   let anim = 'idle';
   if (p.dead) anim = 'death';
+  else if (p.agility && p.agility.anim) anim = p.agility.anim;
   else if (moving) anim = canRun && p.moveSpeed > CONFIG.WALK_SPEED + 0.5 ? 'run' : 'walk';
   else if (p.action && p.action.anim) anim = p.action.anim;
   m.anim = anim;

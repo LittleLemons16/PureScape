@@ -8,8 +8,9 @@ import * as THREE from 'three';
 import { G, Bus, log } from './config.js';
 import { biomeAt, SEGS, WB, ENEMY_SPAWNS, MAP_LABELS, heightAt, isWalkable, regionAt, roadDist, unregisterEntity, addRoadSegment, nearestRoadPoint, recolorChunks, rerouteRoadsAround, carveRoads, CITY_SITES, inCity } from './world.js';
 import { openShop, openBank, registerNpcLines } from './inventory.js';
-import { ALTARS, OBSTACLES, craftRunes, agilityObstacle } from './skills2.js';
+import { ALTARS, OBSTACLES, craftRunes, agilityObstacle, openGraceShop } from './skills2.js';
 import { cylGeo } from './player.js';
+import { addSpinner } from './realms.js';
 
 let seed = 90210;
 const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -53,7 +54,7 @@ function placePen(wx, wz, w, d, type, n) {
       if (Math.hypot(x, z) < 45 || onWalkway(x, z, ww / 2 + 4) || inSafeZone(x, z, ww, dd)) continue;
       let lo = 1e9, hi = -1e9, sum = 0, cnt = 0;
       for (const fx of [-0.5, 0, 0.5]) for (const fz of [-0.5, 0, 0.5]) { const h = heightAt(x + fx * ww, z + fz * dd); lo = Math.min(lo, h); hi = Math.max(hi, h); sum += h; cnt++; }
-      if (hi - lo < 2.4 && clearSpot(x, z, ww, dd, true) && roadFree(x, z, ww, dd, 3) && !WB.W.buildingsMap.some((b) => b.x1 > x - ww * 0.8 - 6 && b.x0 < x + ww * 0.8 + 6 && b.z1 > z - dd * 0.8 - 6 && b.z0 < z + dd * 0.8 + 6)) {
+      if (hi - lo < 2.4 && !inPen(x, z, ww / 2, dd / 2, 8) && clearSpot(x, z, ww, dd, true) && roadFree(x, z, ww, dd, 3) && !WB.W.buildingsMap.some((b) => b.x1 > x - ww * 0.8 - 6 && b.x0 < x + ww * 0.8 + 6 && b.z1 > z - dd * 0.8 - 6 && b.z0 < z + dd * 0.8 + 6)) {
         WB.addFlatZone(x, z, Math.hypot(ww / 2, dd / 2) / 0.65 + 2, Math.max(0.35, sum / cnt));
         for (const t of WB.W.trees) if (!t.removed && Math.abs(t.pos.x - x) < ww / 2 + 2 && Math.abs(t.pos.z - z) < dd / 2 + 2) dropTree(t);   // level the paddock, so no fence post or animal sinks into a slope
         PENS.push([x, z, ww, dd]); WB.W.roadAvoid.push({ x0: x - ww / 2, z0: z - dd / 2, x1: x + ww / 2, z1: z + dd / 2 }); pen(x, z, ww, dd, type, Math.max(6, Math.round(n * k0))); return true; }
@@ -397,9 +398,23 @@ function buildSkillSites() {
     const { cx, cz } = rc, y = heightAt(cx, cz);
     G.sites = G.sites || {}; G.sites.rc = { x: cx, z: cz };
     clearArea(cx, cz, 26);
+    PENS.push([cx, cz, 44, 44]);                                                                   // keep farm pens and wheat fields (and their levelled ground) well away
     WB.addFlatZone(cx, cz, 21, y);                                                                 // level ground under the whole circle, so nothing floats and nobody sinks in
     B.cyl(13, 13.5, 0.3, 28, '#8a867c', cx, y - 0.135, cz); B.cyl(10.4, 10.4, 0.3, 28, '#a8a49a', cx, y - 0.12, cz); B.cyl(3.6, 3.8, 0.3, 16, '#6e6a60', cx, y - 0.105, cz);   // paving tops at y+0.015 / +0.03 / +0.045: no flicker, feet stay on top
     MAP_LABELS.push({ name: 'Runecrafting Circle', x: cx, z: cz - 14, t: 'svc', min: 0.8 });
+    // a glowing rune ring set in the paving, a ring of standing stones with a carved glyph each, and a floating crystal at the heart
+    B.add(new THREE.RingGeometry(10.55, 10.85, 56), '#b8a0ff', cx, y + 0.05, cz, -Math.PI / 2, 0, 0, 1, 1, 1, 'glow', 0);
+    B.add(new THREE.RingGeometry(3.9, 4.1, 32), '#b8a0ff', cx, y + 0.06, cz, -Math.PI / 2, 0, 0, 1, 1, 1, 'glow', 0);
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2, sx = cx + Math.sin(a) * 12.4, sz = cz + Math.cos(a) * 12.4;
+      if (roadDist(sx, sz) < 3.2) continue;                                   // leave the way in open
+      const hgt = 2.2 + (i % 3) * 0.35;
+      B.box(0.9, hgt, 0.55, '#7a766c', sx, y + hgt / 2, sz, a); B.box(1.05, 0.25, 0.7, '#8a867c', sx, y + hgt + 0.1, sz, a);
+      B.box(0.32, 0.32, 0.04, ALTARS[i % ALTARS.length][5], sx - Math.sin(a) * 0.29, y + hgt * 0.62, sz - Math.cos(a) * 0.29, a, 'glow', 0);
+      WB.blockCircle(sx, sz, 0.55);
+    }
+    { const cr = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), new THREE.MeshBasicMaterial({ color: 0xc8b8ff, transparent: true, opacity: 0.85 }));
+      cr.position.set(cx, y + 1.6, cz); WB.scene.add(cr); addSpinner(cr, 'y', 0.8, 0.15); }
     ALTARS.forEach((al, i) => {
       const a = (i / ALTARS.length) * Math.PI * 2 + 0.3, x = cx + Math.sin(a) * 9, z = cz + Math.cos(a) * 9, col = al[5];
       B.box(2.4, 1.2, 2.4, '#6a665c', x, y + 0.6, z); B.box(1.7, 0.2, 1.7, '#8a867c', x, y + 1.3, z); B.cone(0.5, 1.4, 5, col, x, y + 2.1, z, a, 'glow', 0);
@@ -414,6 +429,7 @@ function buildSkillSites() {
     const { cx, cz } = ag, y0 = heightAt(cx, cz);
     clearArea(cx, cz, 30);
     MAP_LABELS.push({ name: 'Agility Course', x: cx, z: cz - 6, t: 'svc', min: 0.8 });
+    PENS.push([cx, cz, OBSTACLES.length * 7 + 20, 26]);
     const x0 = cx - OBSTACLES.length * 3.5;
     OBSTACLES.forEach((ob, i) => {
       const x = x0 + i * 7 + 3.5, z = cz, y = heightAt(x, z);
@@ -441,7 +457,10 @@ function buildSkillSites() {
       }
       const sx = cx - hw - 1.5, sy = H(sx, cz);
       B.box(0.25, 2.2, 0.25, '#6a4a2a', sx, sy + 1.1, cz); B.box(0.18, 1.0, 3.2, '#8a6a3a', sx, sy + 2.3, cz); B.box(0.2, 0.5, 2.4, '#e8d8a8', sx + 0.02, sy + 2.3, cz);
-      B.box(2.4, 0.5, 0.8, '#8a867c', cx, H(cx, cz + 5.8) + 0.25, cz + 5.8); }
+      B.box(2.4, 0.5, 0.8, '#8a867c', cx, H(cx, cz + 5.8) + 0.25, cz + 5.8);
+      // Coach Fen by the start sign: lap tips, and Graceful clothing for Marks of grace
+      registerNpcLines({ coach_fen: ['Coach Fen', 'Start at the log balance and go east, one obstacle after another. Every lap counts!', 'Find Marks of grace on your laps and bring them to me for a Graceful outfit: +10% Agility XP with the full set.', 'Slipping is part of learning. You will stop falling off by level 20.'] });
+      WB.addNPC('coach_fen', 'Coach Fen', sx - 2.5, cz + 2.5, { tunic: '#2f8a4f', legs: '#2f5a3a', hair: '#c8a050' }, { wander: 1.2, extra: [{ label: 'Trade', fn: () => openGraceShop() }] }); }
     void y0;
   }
 }

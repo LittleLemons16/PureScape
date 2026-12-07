@@ -9,6 +9,8 @@ import { G, Bus, log, formatNum } from './config.js';
 import { ITEMS } from './inventory.js';
 import { makeTextSprite, WB } from './world.js';
 import { saveSettings } from './save.js';
+import { xpForLevel, levelForXp } from './skills.js';
+import { agilityStats } from './skills2.js';
 
 export const PL_FEATURES = [
   ['labels', 'Ground item labels', 'Name and stack size above items on the floor, coloured by value'],
@@ -16,14 +18,16 @@ export const PL_FEATURES = [
   ['hud', 'Info box', 'XP per hour, kills and loot value this session, and your opponent'],
   ['idle', 'Idle notifier', 'A message when you have stood still for a minute'],
   ['prices', 'Item prices', 'Shows what an item is worth when you look at it'],
+  ['lowhp', 'Low health warning', 'A red flash and a message when your health drops below a quarter'],
+  ['goals', 'Level progress', 'XP left to the next level for the skill you are training'],
 ];
-export function pl() { const s = G.settings; if (!s.pl) s.pl = { on: false, labels: true, timers: true, hud: true, idle: true, prices: true }; return s.pl; }
+export function pl() { const s = G.settings; if (!s.pl) s.pl = { on: false, labels: true, timers: true, hud: true, idle: true, prices: true, lowhp: true, goals: true }; return s.pl; }
 export const plOn = (f) => { const p = G.settings && G.settings.pl; return !!(p && p.on && (!f || p[f] !== false)); };
 export function setPL(key, v) { pl()[key] = v; saveSettings(); if (!plOn()) clearAll(); else if (key === 'hud') refreshHud(true); }
 
 // ---- session numbers ---------------------------------------------------------------------------
 const S = { t0: 0, xp: {}, kills: 0, lootGp: 0, last: null };
-Bus.on('xp', (id, gained) => { if (!gained) return; if (!S.t0) S.t0 = G.time || 1; S.xp[id] = (S.xp[id] || 0) + gained; });
+Bus.on('xp', (id, gained) => { if (!gained) return; if (!S.t0) S.t0 = G.time || 1; S.xp[id] = (S.xp[id] || 0) + gained; S.last = id; });
 Bus.on('kill', () => { S.kills++; });
 Bus.on('lootGp', (gp) => { S.lootGp += gp || 0; });
 
@@ -49,16 +53,31 @@ function refreshHud(force) {
   if (!plOn('hud')) { if (hud) hud.classList.add('hidden'); return; }
   if (!hud) { hud = document.createElement('div'); hud.id = 'pl-box'; document.getElementById('hud').appendChild(hud); }
   hud.classList.remove('hidden');
-  const hrs = Math.max(1 / 60, (G.time - S.t0) / 3600);
-  const top = Object.entries(S.xp).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id, x]) => `<div>${id[0].toUpperCase() + id.slice(1)}: <b>${formatNum(Math.round(x / hrs))}</b> xp/h</div>`).join('') || '<div class="muted">No XP yet</div>';
+  const hrs = Math.max(1 / 60, (G.time - (S.t0 || G.time)) / 3600);
+  const name = (id) => id[0].toUpperCase() + id.slice(1);
+  const top = Object.entries(S.xp).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id, x]) => `<div>${name(id)}: <b>${formatNum(Math.round(x / hrs))}</b> xp/h</div>`).join('') || '<div class="pl-muted">Train a skill to see XP/hour</div>';
+  let goal = '';
+  if (plOn('goals') && S.last && G.skills[S.last]) {
+    const xp = G.skills[S.last].xp || 0, lv = levelForXp(xp);
+    if (lv < 99) { const a = xpForLevel(lv), b = xpForLevel(lv + 1), f = Math.max(0, Math.min(1, (xp - a) / (b - a)));
+      goal = `<div class="pl-goal">${name(S.last)} ${lv} → ${lv + 1}: <b>${formatNum(Math.ceil(b - xp))}</b> xp<div class="pl-bar"><i style="width:${(f * 100).toFixed(1)}%"></i></div></div>`; }
+  }
   const t = G.player && G.player.combatTarget;
-  const opp = t && !t.dead && t.def ? `<div class="pl-opp">⚔ ${t.def.name} (lvl ${t.def.level}) — ${Math.ceil(t.hp)}/${t.maxHp}</div>` : '';
-  const html = `<div class="pl-title">PureLite</div>${top}<div>Kills: <b>${S.kills}</b></div>${opp}`;
+  const opp = t && !t.dead && t.def ? `<div class="pl-opp">⚔ ${t.def.name} (lvl ${t.def.level}) ${Math.ceil(t.hp)}/${t.maxHp}<div class="pl-bar hp"><i style="width:${(100 * Math.max(0, t.hp) / t.maxHp).toFixed(0)}%"></i></div></div>` : '';
+  const packGp = G.inventory.reduce((a, it) => a + (it && ITEMS[it.id] ? (ITEMS[it.id].value || 0) * it.qty : 0), 0) + (G.coins || 0);
+  const mins = Math.floor((G.time - (S.t0 || G.time)) / 60);
+  let ag = ''; try { const a = agilityStats(); if (a.next) ag = `<div>🏃 Lap: obstacle ${a.next + 1}/6 · ${Math.floor(a.lapTime)}s</div>`; else if (a.laps) ag = `<div>🏃 Laps <b>${a.laps}</b> · best ${Math.floor(a.best / 60)}:${String(Math.floor(a.best % 60)).padStart(2, '0')}</div>`; } catch (e) { /* ignore */ }
+  const html = `<div class="pl-title">PureLite <span class="pl-muted">${mins}m</span></div>${top}${goal}<div>Kills <b>${S.kills}</b> · Loot <b>${formatNum(S.lootGp)}</b> gp</div><div>Pack worth <b>${formatNum(packGp)}</b> gp</div>${ag}${opp}`;
   if (force || hud._html !== html) { hud.innerHTML = html; hud._html = html; }
 }
 
 // ---- idle notifier -------------------------------------------------------------------------------
-let idleFor = 0, idleTold = false, lastPos = null;
+let idleFor = 0, idleTold = false, lastPos = null, lowTold = false;
+function flash() {
+  let f = document.getElementById('pl-flash');
+  if (!f) { f = document.createElement('div'); f.id = 'pl-flash'; document.body.appendChild(f); }
+  f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+}
 
 export function updatePureLite(dt) {
   if (!G.started || !G.player) return;
@@ -87,6 +106,12 @@ export function updatePureLite(dt) {
     hideLabels(keep);
     refreshHud();
   } else for (const e of lab.keys()) keep.add(e);
+  // low health warning
+  if (plOn('lowhp')) {
+    const low = p.hp > 0 && p.hp / p.maxHp < 0.25;
+    if (low && !lowTold) { lowTold = true; log('[PureLite] Your health is low!', { color: '#ff6060' }); flash(); }
+    if (!low) lowTold = false;
+  }
   // idle notifier
   if (plOn('idle')) {
     const moved = lastPos && Math.hypot(lastPos.x - p.pos.x, lastPos.z - p.pos.z) > 0.2;

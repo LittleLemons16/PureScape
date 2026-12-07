@@ -31,6 +31,9 @@ export function initSkills2() {
   defItem('bow_string', { name: 'Bow string', value: 10, stack: true, type: 'misc', icon: { shape: 'bait', color: '#d8cfa0' }, examine: 'A string for a bow.' });
   defItem('arrow_shaft', { name: 'Arrow shaft', value: 1, stack: true, type: 'misc', icon: { shape: 'arrow', color: '#c8a46a' }, examine: 'An arrow shaft. It needs heads and feathers.' });
   defItem('leather', { name: 'Leather', value: 1, type: 'misc', icon: { shape: 'hide', color: '#a0683a' }, examine: 'Tanned cowhide.' });
+  defItem('mark_of_grace', { name: 'Mark of grace', value: 0, stack: true, untradeable: true, type: 'misc', icon: { shape: 'rune', color: '#3fbf5f', glyph: 'G' }, examine: 'Found on the Agility course. Coach Fen trades them for Graceful clothing.' });
+  for (const [id, name, slot, shape] of [['graceful_hood', 'Graceful hood', 'head', 'coif'], ['graceful_top', 'Graceful top', 'body', 'body'], ['graceful_legs', 'Graceful legs', 'legs', 'legs'], ['graceful_boots', 'Graceful boots', 'boots', 'boots']])
+    defItem(id, { name, value: 0, untradeable: true, type: 'armour', slot, bonus: { def: 2, pray: 2 }, icon: { shape, color: '#2f8a4f' }, color3d: '#2f8a4f', examine: 'Light as a feather. Wear the full Graceful set for +10% Agility XP.' });
   defItem('rune_essence', { name: 'Rune essence', value: 4, type: 'misc', icon: { shape: 'rune', color: '#d8d0f0', glyph: 'E' }, examine: 'Takes it to an altar to be turned into runes.' });
   const UNSTRUNG = { shortbow: ['Shortbow (u)', 1, '#a8783e'], oak_shortbow: ['Oak shortbow (u)', 20, '#b88a4e'], willow_shortbow: ['Willow shortbow (u)', 35, '#9a9a5a'], maple_shortbow: ['Maple shortbow (u)', 50, '#c0702a'], yew_longbow: ['Yew longbow (u)', 65, '#6b3a1a'] };
   for (const [id, [name, , color]] of Object.entries(UNSTRUNG)) defItem(id + '_u', { name, value: Math.max(1, Math.round((ITEMS[id]?.value || 50) * 0.7)), type: 'misc', icon: { shape: id.includes('long') ? 'longbow' : 'bow', color: '#8a7a6a' }, examine: 'It needs a bow string.' });
@@ -156,31 +159,78 @@ export function craftRunes(altar) {
 }
 
 // ---- Agility -----------------------------------------------------------------------------------
-// [name, level, xp, verb]
-// [name, level, xp, verb, height you are lifted (m), seconds to cross]
-export const OBSTACLES = [['Log balance', 1, 7.5, 'Walk-across', 1.1, 2.4], ['Obstacle net', 1, 7.5, 'Climb-over', 2.4, 2.2], ['Tree branch', 1, 5, 'Climb', 3.0, 2.4], ['Balancing rope', 1, 11.3, 'Walk-on', 2.5, 2.6], ['Low wall', 1, 8, 'Vault', 1.5, 1.3], ['Obstacle pipe', 1, 8.5, 'Squeeze-through', 0, 2.0]];
+// [name, level, xp, verb, height you are lifted (m), seconds to cross, animation, chance to slip at level 1]
+export const OBSTACLES = [
+  ['Log balance', 1, 7.5, 'Walk-across', 1.1, 2.4, 'balance', 0.12], ['Obstacle net', 1, 7.5, 'Climb-over', 2.4, 2.2, 'climb', 0],
+  ['Tree branch', 1, 5, 'Climb', 3.0, 2.4, 'climb', 0.1], ['Balancing rope', 1, 11.3, 'Walk-on', 2.5, 2.6, 'balance', 0.18],
+  ['Low wall', 1, 8, 'Vault', 1.5, 1.3, 'vault', 0], ['Obstacle pipe', 1, 8.5, 'Squeeze-through', 0, 2.0, 'crawl', 0],
+];
 const LAP_XP = 39;
-let lap = { next: 0, at: 0 };
+let lap = { next: 0, at: 0, start: 0 };
+const agi = () => { G.ach = G.ach || {}; return (G.ach.agility = G.ach.agility || { laps: 0, best: 0, marks: 0 }); };
+const GRACEFUL = ['graceful_hood', 'graceful_top', 'graceful_legs', 'graceful_boots'];
+const wearingGraceful = () => GRACEFUL.every((id) => Object.values(G.equipment).some((e) => e && e.id === id));
+const fmtT = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+export function agilityStats() { const a = agi(); return { ...a, next: lap.next, lapTime: lap.next ? G.time - lap.start : 0 }; }
 export function agilityObstacle(i, ent) {
   const p = G.player;
   if (!p || p.dead || p.agility) return;
-  const [name, lvl, xp, verb, h, dur] = OBSTACLES[i];
+  const [name, lvl, xp, verb, h, dur, anim, slip] = OBSTACLES[i];
   if (getLevel('agility') < lvl) { Audio.error(); log(`You need an Agility level of ${lvl} to use the ${name.toLowerCase()}.`, { color: '#ff6060' }); return; }
   p.stopMoving(); p.action = null; p.pending = null;
   const dir = Math.sign(ent.pos.x - p.pos.x) || 1;
   const tx = ent.pos.x + dir * 3.2, tz = ent.pos.z;
+  // low levels can lose their footing on the narrow obstacles (never above level 20)
+  const fail = Math.random() < Math.max(0, slip * (1 - (getLevel('agility') - 1) / 19));
   log(`You ${verb.toLowerCase().replace('-', ' ')} the ${name.toLowerCase()}...`);
   Audio.click();
-  p.agility = { t: 0, dur, h, fx: p.pos.x, fz: p.pos.z, tx, tz, done: () => {
+  if (fail) {   // get half way, then fall off and land back at the start
+    p.agility = { t: 0, dur: dur * 0.5, h, fx: p.pos.x, fz: p.pos.z, tx: (p.pos.x + tx) / 2, tz, anim, done: () => {
+      const q = G.player; if (!q || q.dead) return;
+      q.pos.x = ent.pos.x - dir * 2.6; q.pos.z = tz; q.stunUntil = G.time + 1.2;
+      const dmg = 1 + Math.floor(Math.random() * 2); q.hp = Math.max(1, q.hp - dmg); Bus.emit('hp');
+      log(`You lose your footing and fall off the ${name.toLowerCase()}! (-${dmg} HP)`, { color: '#ff9f6a' }); popText('Slipped!');
+      addXp('agility', Math.max(1, Math.round(xp * 0.25)));
+    } };
+    return;
+  }
+  p.agility = { t: 0, dur, h, fx: p.pos.x, fz: p.pos.z, tx, tz, anim, done: () => {
     if (!G.player || G.player.dead) return;
-    addXp('agility', xp);
+    const bonus = wearingGraceful() ? 1.1 : 1;
+    addXp('agility', xp * bonus);
     const forward = dir > 0;
     if (forward && i === lap.next && G.time - lap.at < 240 + lap.next * 30) {
       lap.next++; lap.at = G.time;
-      if (lap.next >= OBSTACLES.length) { lap.next = 0; addXp('agility', LAP_XP); log('You complete a lap of the course!', { color: '#9fe0ff' }); popText('Lap complete! +' + LAP_XP + ' xp'); }
-      else log(`Obstacle ${lap.next} of ${OBSTACLES.length} done. Next: the ${OBSTACLES[lap.next][0].toLowerCase()}.`, { color: '#9fe0ff' });
-    } else if (forward && i === 0) { lap.next = 1; lap.at = G.time; log(`Lap started. Next: the ${OBSTACLES[1][0].toLowerCase()}.`, { color: '#9fe0ff' }); } else if (!forward || i !== lap.next) lap.next = 0;
+      if (lap.next >= OBSTACLES.length) {
+        lap.next = 0; const a = agi(), took = G.time - lap.start; a.laps++;
+        const best = !a.best || took < a.best; if (best) a.best = took;
+        addXp('agility', LAP_XP * bonus);
+        log(`Lap ${a.laps} complete in ${fmtT(took)}${best ? ' — a new best time!' : ` (best ${fmtT(a.best)})`}`, { color: '#9fe0ff' });
+        popText('Lap complete! +' + Math.round(LAP_XP * bonus) + ' xp');
+        // a Mark of grace on most laps: trade them with Coach Fen for the light Graceful outfit
+        if (Math.random() < 0.6) { if (canAdd('mark_of_grace')) { addItem('mark_of_grace', 1, { quiet: true }); a.marks++; log('You find a Mark of grace on the course!', { color: '#ffd24a' }); } }
+        Bus.emit('agilityLap', a.laps);
+      } else log(`Obstacle ${lap.next} of ${OBSTACLES.length} done (${fmtT(G.time - lap.start)}). Next: the ${OBSTACLES[lap.next][0].toLowerCase()}.`, { color: '#9fe0ff' });
+    } else if (forward && i === 0) { lap.next = 1; lap.at = G.time; lap.start = G.time - dur; log(`Lap started. Next: the ${OBSTACLES[1][0].toLowerCase()}.`, { color: '#9fe0ff' }); }
+    else if (!forward || i !== lap.next) lap.next = 0;
     G.player.runEnergy = Math.min(100, (G.player.runEnergy || 0) + 8);
   } };
 }
 Bus.on('teleported', () => { lap.next = 0; });
+/** Coach Fen's counter: Graceful clothing for Marks of grace. */
+const GRACE_SHOP = [['graceful_hood', 8], ['graceful_top', 14], ['graceful_legs', 12], ['graceful_boots', 6]];
+export function openGraceShop() {
+  openModal('Coach Fen — Marks of grace', (body) => {
+    const have = countItem('mark_of_grace'), a = agi();
+    body.innerHTML = `<p class="small">Run laps of the course to find <b>Marks of grace</b>. Wear all four Graceful pieces for <b>+10% Agility XP</b>.</p>
+      <p class="small muted">Laps: <b>${a.laps}</b> · Best lap: <b>${a.best ? fmtT(a.best) : '—'}</b> · Marks: <b>${have}</b></p>
+      <div class="smith-grid">${GRACE_SHOP.map(([id, cost]) => `<button class="smith-item ${have < cost ? 'locked' : ''}" data-id="${id}" data-cost="${cost}"><img src="${getIcon(id)}" alt=""><span><span class="si-name">${escapeHtml(ITEMS[id].name)}</span><br><span class="si-req">${cost} marks of grace</span></span></button>`).join('')}</div>`;
+    body.querySelectorAll('[data-id]').forEach((el) => el.addEventListener('click', () => {
+      const id = el.dataset.id, cost = Number(el.dataset.cost);
+      if (countItem('mark_of_grace') < cost) { Audio.error(); log(`You need ${cost} Marks of grace for that.`, { color: '#ff6060' }); return; }
+      if (!canAdd(id)) { log('Your pack is full.', { color: '#ff6060' }); return; }
+      removeItem('mark_of_grace', cost); addItem(id, 1); Audio.click(); log(`Coach Fen hands you the ${ITEMS[id].name.toLowerCase()}.`, { color: '#9fe0ff' });
+      openGraceShop();
+    }));
+  }, { cls: 'small' });
+}

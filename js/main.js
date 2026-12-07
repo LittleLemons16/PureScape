@@ -11,7 +11,7 @@ import { renderSkillsTab, updateXpTracker, combatLevel, levelForXp, combatLevelF
 import { renderInventory, renderEquipment, renderQuests, updateQuestTracker, openModal, closeModal, isDialogueOpen, closeDialogue, dialogueAnchor, hideContextMenu, getIcon } from './inventory.js';
 import { listCharacters, loadCharacter, applySave, startAutosave, saveGame, exportSave, importSave, loadSettings, saveSettings, deleteCharacter } from './save.js';
 import { groundY, riverX as riverXNow, setTerrainDetail, updateWaterLighting, buildWorld, updateWorld, drawMinimap, regionAt, preloadChunks } from './world.js';
-import { createLocalPlayer, updatePlayer, playerTick, createHumanoid, setHumanoidGear } from './player.js';
+import { createLocalPlayer, updatePlayer, playerTick, createHumanoid, setHumanoidGear, animateModel } from './player.js';
 import { skillTick } from './gathering.js';
 import { spawnEnemies, combatTick, updateCombat, renderCombatTab, renderPrayerTab, renderSpellbook } from './combat.js';
 import { initControls, updateControls, getMoveInput, cam, setJoystick } from './controls.js';
@@ -566,8 +566,11 @@ window.addEventListener('keydown', (e) => {
 const TUNICS = ['#2f6fbf', '#b02a2a', '#2f8a3f', '#7a3ab0', '#d4a017', '#2a2a2a', '#e8e8e8', '#c06020', '#1f8a8a', '#a04a6a'];
 const CAPES = ['#b02a2a', '#2f6fbf', '#2f8a3f', '#d4a017', '#5a2a7a', '#1a1a1a', '#e8e8e8', '#e06a1a', '#1f8a8a', '#ff6ab0'];
 const HAIRS = ['#3b2414', '#1a1a1a', '#8a4a1a', '#d4a84a', '#c8c8c8', '#a02a1a', '#5a3a8a', '#f0e0b0'];
+const SKINS_C = ['#f2c9a0', '#e0ac7e', '#c68a5a', '#a06840', '#7a4a2a', '#5a3420'];
+const LEGS_C = ['#4a3a28', '#2a2a3a', '#3a4a2a', '#5a4a3a', '#2a3a5a', '#1a1a1a', '#6a2a2a', '#8a7a5a'];
+const HAT_ITEM = { cap: 'adventurer_hat', hood: 'adventurer_hood', wizard: 'adventurer_wizard' };
 const HATS = ['#b02a2a', '#2f6fbf', '#2f8a3f', '#7a3ab0', '#d4a017', '#2a2a2a', '#e8e8e8', '#c06020', ''];   // '' = no hat
-const login = { cls: 'warrior', colors: { tunic: TUNICS[0], cape: CAPES[0], hair: HAIRS[0], legs: '#4a3a28', skin: '#e0ac7e', hat: HATS[0] }, existing: null };
+const login = { cls: 'warrior', colors: { tunic: TUNICS[0], cape: CAPES[0], hair: HAIRS[0], legs: '#4a3a28', skin: '#e0ac7e', hat: HATS[0], hatStyle: 'cap' }, existing: null };
 
 // ---- World selection (start menu) ----
 function currentWorld() { return CONFIG.WORLDS.find((w) => w.id === G.settings.world) || CONFIG.WORLDS[0]; }
@@ -739,6 +742,11 @@ function showLogin() {
     box.innerHTML = list.map((c) => `<button class="swatch ${(login.colors[key] || '') === c ? 'sel' : ''}" style="background:${c || 'repeating-linear-gradient(45deg,#555,#555 4px,#333 4px,#333 8px)'}" data-c="${c}" aria-label="${c || 'no hat'}" title="${c ? '' : 'No hat'}"></button>`).join('');
     box.querySelectorAll('.swatch').forEach((b) => b.addEventListener('click', () => { login.colors[key] = b.dataset.c; swatches(id, list, key); drawPreview(); }));
   };
+  const hatStyles = () => { document.querySelectorAll('#hat-style [data-hs]').forEach((b) => b.classList.toggle('sel', (login.colors.hatStyle || 'cap') === b.dataset.hs)); };
+  document.querySelectorAll('#hat-style [data-hs]').forEach((b) => b.addEventListener('click', () => { Audio.click(); login.colors.hatStyle = b.dataset.hs; if (!login.colors.hat) login.colors.hat = HATS[0]; onName(); }));
+  $('pv-left').onclick = () => { pv.yaw -= 0.8; pv.idle = 3; };
+  $('pv-right').onclick = () => { pv.yaw += 0.8; pv.idle = 3; };
+  $('pv-rand').onclick = () => { Audio.click(); const pick = (a) => a[Math.floor(Math.random() * a.length)]; Object.assign(login.colors, { tunic: pick(TUNICS), cape: pick(CAPES), hair: pick(HAIRS), skin: pick(SKINS_C), legs: pick(LEGS_C), hat: pick(HATS), hatStyle: pick(['cap', 'hood', 'wizard']) }); onName(); };
   const setCls = (c) => {
     login.cls = c;
     document.querySelectorAll('.cls-btn').forEach((b) => b.classList.toggle('sel', b.dataset.cls === c));
@@ -757,7 +765,7 @@ function showLogin() {
       $('login-msg').textContent = n ? 'A new adventurer! Choose a class and colours.' : '';
       $('login-msg').style.color = '#ffd77a';
     }
-    swatches('sw-tunic', TUNICS, 'tunic'); swatches('sw-cape', CAPES, 'cape'); swatches('sw-hair', HAIRS, 'hair'); swatches('sw-hat', HATS, 'hat');
+    swatches('sw-tunic', TUNICS, 'tunic'); swatches('sw-cape', CAPES, 'cape'); swatches('sw-hair', HAIRS, 'hair'); swatches('sw-hat', HATS, 'hat'); swatches('sw-skin', SKINS_C, 'skin'); swatches('sw-legs', LEGS_C, 'legs'); hatStyles();
     renderChars();
     drawPreview();
     fitLogin();
@@ -815,6 +823,8 @@ function preview3D() {
       pv.r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
       pv.r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); pv.r.setClearColor(0x000000, 0);
       pv.scene = new THREE.Scene(); pv.scene.add(new THREE.AmbientLight(0xffffff, 1.1)); const dl = new THREE.DirectionalLight(0xffffff, 1.3); dl.position.set(2, 5, 4); pv.scene.add(dl);
+      { const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.7, 0.12, 28), new THREE.MeshLambertMaterial({ color: 0x5a4d38 })); ped.position.y = -0.06; pv.scene.add(ped);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.025, 6, 40), new THREE.MeshBasicMaterial({ color: 0xffb34a })); rim.rotation.x = Math.PI / 2; pv.scene.add(rim); }
       pv.cam = new THREE.PerspectiveCamera(30, 160 / 220, 0.1, 50); pv.cam.position.set(0, 1.05, 4.6); pv.cam.lookAt(0, 0.95, 0);
       cv.style.touchAction = 'none'; cv.style.cursor = 'grab'; cv.title = 'Drag to turn your character';
       cv.addEventListener('pointerdown', (e) => { pv.drag = { x: e.clientX, y: pv.yaw }; pv.idle = 4; try { cv.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } });
@@ -828,7 +838,7 @@ function preview3D() {
         if (cv.width !== Math.round(w * pv.r.getPixelRatio())) { pv.r.setSize(w, hgt, false); pv.cam.aspect = w / hgt; pv.cam.updateProjectionMatrix(); }
         const dt = Math.min(0.1, (t - (pv.t || t)) / 1000); pv.t = t;
         if (pv.idle > 0) pv.idle -= dt; else if (!pv.drag) pv.yaw += dt * 0.7;
-        if (pv.h) pv.h.root.rotation.y = pv.yaw;
+        if (pv.h) { pv.h.root.rotation.y = pv.yaw; try { animateModel(pv.h, dt, 'idle', 0); } catch (e) { /* cosmetic */ } }
         pv.r.render(pv.scene, pv.cam);
       };
       pv.raf = requestAnimationFrame(loop);
@@ -836,7 +846,7 @@ function preview3D() {
     if (pv.h) pv.scene.remove(pv.h.root);
     const c = login.colors;
     pv.h = createHumanoid({ skin: c.skin, hair: c.hair, tunic: c.tunic, legs: c.legs });
-    const gear = Object.assign({ cape: 'adventurer_cape', boots: 'leather_boots' }, KIT[login.cls] || KIT.warrior); if (c.hat) gear.head = 'adventurer_hat';
+    const gear = Object.assign({ cape: 'adventurer_cape', boots: 'leather_boots' }, KIT[login.cls] || KIT.warrior); if (c.hat) gear.head = HAT_ITEM[c.hatStyle] || 'adventurer_hat';
     setHumanoidGear(pv.h, gear, c);
     pv.scene.add(pv.h.root);
     return true;
@@ -1369,14 +1379,22 @@ function gameTick() {
 }
 
 // Frame-rate limit (Settings). Rendering faster than needed only heats the PC / drains the battery.
-let nextFrameAt = 0, zoomSaveT = 0, zoneT = 0;
+let nextFrameAt = 0, zoomSaveT = 0, zoneT = 0, lastRaf = 0, rafMs = 16.7;
 function frame() {
   requestAnimationFrame(frame);
   const cap = Number(G.settings.fpsCap ?? 60);
-  if (cap > 0) {
-    const now = performance.now(), step = 1000 / cap;
-    if (now < nextFrameAt - 1) return;
-    nextFrameAt = Math.max(nextFrameAt + step, now - step);
+  {
+    // measure the screen's own refresh rate (60, 120, 144, 165 Hz...)
+    const now = performance.now();
+    if (lastRaf) { const d = now - lastRaf; if (d > 2 && d < 50) rafMs = rafMs * 0.95 + d * 0.05; }
+    lastRaf = now;
+    // A limit at or above the screen's refresh rate is no limit at all. Skipping frames there used to halve the
+    // frame rate on 144 Hz monitors (a 120 limit gave ~72 fps), so only throttle when the limit is clearly lower.
+    if (cap > 0 && cap < 0.92 * (1000 / rafMs)) {
+      const step = 1000 / cap;
+      if (now < nextFrameAt - rafMs * 0.5) return;            // half a refresh of slack: no aliasing between the two rates
+      nextFrameAt = Math.max(nextFrameAt + step, now - step);
+    }
   }
   const rawDt = clock.getDelta();
   const dt = Math.min(rawDt, 0.1);

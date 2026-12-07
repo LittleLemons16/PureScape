@@ -35,7 +35,7 @@ const spawn = (type, list) => { for (const [x, z] of list) ENEMY_SPAWNS.push({ t
 function trees(type, list) { for (const [x, z] of list) { const [sx, sz] = spot(x, z); WB.addTree(type, sx, sz); } }
 function rocks(type, list) { for (const [x, z] of list) { const [sx, sz] = spot(x, z); WB.addRock(type, sx, sz); } }
 function npc(id, name, x, z, look, opts = {}) { const [sx, sz] = spot(x, z, 6); return WB.addNPC(id, name, sx, sz, look, opts); }
-function addSpinner(obj, axis, speed, bob = 0) { spinners.push({ obj, axis, speed, bob, y0: obj.position.y, ph: Math.random() * 6 }); }
+export function addSpinner(obj, axis, speed, bob = 0) { spinners.push({ obj, axis, speed, bob, y0: obj.position.y, ph: Math.random() * 6 }); }
 
 // ---------------------------------------------------------------------------
 // Reusable structures
