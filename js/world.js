@@ -1362,8 +1362,22 @@ export async function buildWorld(scene, progress = () => {}) {
   terrainMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, map: detail });
   // Snow covers the ground by lighting it up; footpaths are masked out of that glow so they stay visible on white ground
   terrainMat.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aRoad;\nvarying float vRoad;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = aRoad;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vRoad;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= (1.0 - 0.9 * vRoad);\ndiffuseColor.rgb *= (1.0 - 0.18 * vRoad);');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aRoad;\nvarying float vRoad;\nvarying vec3 vTW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = aRoad;\nvTW = (modelMatrix * vec4(position, 1.0)).xyz;');
+    // large soft patches of lighter and darker ground, plus a fine speckle up close: no field is one flat colour any more
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying float vRoad;
+varying vec3 vTW;
+float tHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float tNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(tHash(i), tHash(i + vec2(1.0, 0.0)), f.x), mix(tHash(i + vec2(0.0, 1.0)), tHash(i + vec2(1.0, 1.0)), f.x), f.y); }`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+totalEmissiveRadiance *= (1.0 - 0.9 * vRoad);
+diffuseColor.rgb *= (1.0 - 0.18 * vRoad);
+{ float macro = tNoise(vTW.xz * 0.021) * 0.6 + tNoise(vTW.xz * 0.067 + 17.0) * 0.4;
+  float fine = tNoise(vTW.xz * 1.9);
+  float camD = length(cameraPosition.xz - vTW.xz);
+  diffuseColor.rgb *= 0.9 + macro * 0.2;
+  diffuseColor.rgb *= 1.0 + (fine - 0.5) * 0.1 * (1.0 - smoothstep(18.0, 45.0, camD)) * (1.0 - vRoad);
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.06, 1.02, 0.86), smoothstep(0.62, 0.85, macro) * 0.5 * (1.0 - vRoad)); }`);
   };
   terrainMat.color.setScalar(1.1); // the detail map averages below 1; this keeps the overall brightness
   progress(0.1, 'Filling the rivers and seas...');
@@ -1476,22 +1490,39 @@ function makeWaterMaterial(deep = '#1d5d8c', shallow = '#5fb3d4', kind = 'water'
           vec2 p = vW.xz;
           float e = 0.06;
           float h0 = ripple(p);
-          vec3 nrm = normalize(vec3(-(ripple(p + vec2(e, 0.0)) - h0) / e * 0.18, 1.0, -(ripple(p + vec2(0.0, e)) - h0) / e * 0.18));
+          // two scales of ripples: big slow swells plus fine wind chop
+          vec2 p2 = p * 2.7 + vec2(uTime * 0.35, -uTime * 0.27);
+          float h1 = ripple(p2);
+          vec3 nrm = normalize(vec3(-(ripple(p + vec2(e, 0.0)) - h0) / e * 0.18 - (ripple(p2 + vec2(e, 0.0)) - h1) / e * 0.05, 1.0,
+                                    -(ripple(p + vec2(0.0, e)) - h0) / e * 0.18 - (ripple(p2 + vec2(0.0, e)) - h1) / e * 0.05));
           vec3 V = normalize(cameraPosition - vW);
           float fres = pow(1.0 - clamp(dot(nrm, V), 0.0, 1.0), 3.0);
-          fres = clamp(0.08 + 0.92 * fres, 0.0, 1.0);
-          vec3 refl = uSkyCol * 1.05;
-          col = mix(body, refl, fres * 0.6);
-          // sun glints: tight specular lobe on the rippled surface
+          fres = clamp(0.06 + 0.94 * fres, 0.0, 1.0);
+          // reflection of a sky that is paler at the horizon than overhead
+          vec3 Rf = reflect(-V, nrm);
+          vec3 refl = mix(mix(uSkyCol, vec3(1.0), 0.38), uSkyCol * 0.92, pow(clamp(Rf.y, 0.0, 1.0), 0.45));
+          // clearer, greener water in the shallows; dark blue in the deep; light dancing on the bottom near the shore
+          float dep = uShoreOn > 0.5 ? d : 1.0;
+          float c1 = abs(sin(p.x * 1.7 + sin(p.y * 1.3 + uTime * 1.1) * 1.5 + uTime * 0.8));
+          float c2 = abs(sin(p.y * 1.9 + sin(p.x * 1.1 - uTime * 0.9) * 1.5 - uTime * 0.7));
+          float caus = pow(1.0 - min(c1, c2), 7.0);
+          body *= mix(1.0, 0.78, smoothstep(0.35, 1.0, dep));
+          body += vec3(0.5, 0.78, 0.72) * caus * (1.0 - smoothstep(0.04, 0.45, dep)) * 0.32;
+          col = mix(body, refl, fres * 0.62);
+          // light through the thin tops of the waves
+          float back = max(0.0, dot(-normalize(vec3(uSunDir.x, 0.0, uSunDir.z)), normalize(vec3(V.x, 0.0, V.z))));
+          col += vec3(0.04, 0.2, 0.16) * smoothstep(0.02, 0.12, vWave) * (0.4 + 0.6 * back);
+          // sun glints: a tight sparkle and a broad sheen
           vec3 Hh = normalize(normalize(uSunDir) + V);
-          float spec = pow(max(dot(nrm, Hh), 0.0), 180.0) * 1.8 + pow(max(dot(nrm, Hh), 0.0), 24.0) * 0.12;
+          float nh = max(dot(nrm, Hh), 0.0);
+          float spec = pow(nh, 260.0) * 2.4 + pow(nh, 40.0) * 0.18;
           col += uSunCol * spec;
           // white caps on the tallest crests + a soft sparkle
           float crest = smoothstep(0.78, 1.05, h0 * 0.5 + vWave * 5.0 + 0.3);
           col = mix(col, vec3(0.92, 0.97, 1.0), crest * 0.22);
           float sp = pow(max(0.0, sin(vW.x * 3.1 + uTime * 3.0) * sin(vW.z * 2.7 - uTime * 2.4)), 24.0);
-          col += vec3(sp) * 0.25;
-          alpha = mix(0.78, 0.95, fres);
+          col += vec3(sp) * 0.22;
+          alpha = mix(0.72, 0.96, max(fres, smoothstep(0.2, 1.0, dep) * 0.6));
         } else {
           float spark = pow(max(0.0, sin(vW.x * 2.3 + uTime * 3.0) * sin(vW.z * 2.1 - uTime * 2.4)), 14.0);
           col += vec3(spark) * 0.55;
@@ -1499,6 +1530,9 @@ function makeWaterMaterial(deep = '#1d5d8c', shallow = '#5fb3d4', kind = 'water'
         if (uShoreOn > 0.5 && uLava < 0.5) {
           float foam = smoothstep(0.015, 0.06, d) * (1.0 - smoothstep(0.06, 0.24, d));
           foam *= 0.55 + 0.45 * sin(vW.x * 1.7 + vW.z * 1.3 + uTime * 1.8 + sin(vW.x * 0.6 - vW.z * 0.5) * 2.0);
+          // little lines of surf rolling in towards the shore
+          float surf = smoothstep(0.86, 1.0, sin(d * 34.0 - uTime * 1.7 + sin(vW.x * 0.3 + vW.z * 0.25) * 1.5)) * (1.0 - smoothstep(0.06, 0.34, d)) * step(0.03, d);
+          foam = max(foam, surf * 0.55 * uHD);
           col = mix(col, vec3(0.95, 0.98, 1.0), foam * 0.6);
           alpha *= smoothstep(0.0, 0.2, d);
           alpha = max(alpha, foam * 0.5);
