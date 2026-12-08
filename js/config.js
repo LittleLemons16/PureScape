@@ -5,7 +5,7 @@
 
 import { TURN_SERVERS } from './turn-config.js';
 export const CONFIG = {
-  VERSION: '3.98.1',
+  VERSION: '3.99.0',
   GAME_NAME: 'PureScape',
 
   // OSRS-style game tick (seconds)
@@ -19,7 +19,7 @@ export const CONFIG = {
   // Selectable worlds (each live world is its own multiplayer room). id 0 = offline.
   WORLDS: [
     { id: 1, name: 'World 1', room: 'purescape-world-1', type: 'Free', activity: 'General · PvP in the Ashlands', live: true },
-    { id: 2, name: 'World 2', room: 'purescape-world-2', type: 'Free', activity: 'General · PvP in the Ashlands', live: true },
+    { id: 2, name: 'World 2', room: 'purescape-world-2', type: 'Classic', activity: 'Classic deaths (gravestones) · PvP in the Ashlands', live: true, deaths: 'classic' },
     { id: 3, name: 'World 3', room: 'purescape-world-3', type: 'Free', activity: 'Friends & skilling', live: true },
     { id: 0, name: 'Solo / Offline', room: '', type: 'Offline', activity: 'No multiplayer · plays anywhere', live: false },
   ],

@@ -30,6 +30,7 @@ import { initCursors, applyCursorSetting } from './cursors.js';
 import { initSkills2 } from './skills2.js';
 import { initGuides } from './guides.js';
 import { initSlayer } from './slayer.js';
+import { initDeathRules } from './deathrules.js';
 import { initAchievements, updatePet } from './achievements.js';
 import { initQuests2 } from './quests2.js';
 import { initCloud, cloudConfigured, cloudSignedIn, cloudEmail, cloudSignUp, cloudSignIn, cloudSignOut, cloudReset, cloudSync } from './cloud.js';
@@ -992,6 +993,7 @@ function startLayout() {
 }
 
 initSkills2();   // the extra skills, items and the rune essence rock
+initDeathRules(); // gentle or classic deaths (gravestones)
 initSlayer();    // the Slayer skill, masters and rewards
 initGuides();    // every skill guide lists what each level unlocks
 // "Add to home screen": the icon made from inside the game always opens the game itself (play.html), never the landing page.
@@ -1217,6 +1219,9 @@ function renderSettings() {
         row('PureLite mode', tog('pl-on', pl().on, 'PureLite mode'), 'Helpful extras in the spirit of RuneLite. Turn it off any time.'),
         ...(pl().on ? PL_FEATURES.map(([k, name, hint]) => row(name, tog('pl-' + k, pl()[k] !== false, name), hint)) : []),
       ])}
+      ${sec('rules', '⚰️', 'Game rules', [
+        row('Deaths', ['gentle', 'classic'].map((k) => `<button class="btn btn-small ${on((G.settings.deathRule || 'gentle') === k)}" data-death="${k}">${k === 'gentle' ? 'Gentle' : 'Classic'}</button>`).join(''), 'Gentle: keep everything. Classic: keep 3 items, the rest wait in a gravestone for 15 minutes. (World 2 always uses Classic.)', true),
+      ])}
       ${sec('interface', '🧩', 'Interface', [
         row('On-screen alerts', tog('set-toasts', G.settings.toasts, 'On-screen alerts'), 'e.g. backpack full'),
         row('XP gain numbers', tog('set-xpdrops', G.settings.xpDrops !== false, 'XP gain numbers')),
@@ -1270,6 +1275,7 @@ function renderSettings() {
   for (const [id, key] of [['set-wx', 'weather'], ['set-rain', 'rain'], ['set-snow', 'snow']]) panel.querySelector('#' + id).onclick = () => { G.settings[key] = G.settings[key] === false; saveSettings(); renderSettings(); };
   panel.querySelector('#set-gfx2').onclick = () => { Audio.click(); openGraphicsSettings(); };
   panel.querySelector('#set-tiles').onclick = () => { const on = G.settings.tiles === true; G.settings.tiles = !on; saveSettings(); renderSettings(); };
+  panel.querySelectorAll('[data-death]').forEach((b) => b.addEventListener('click', () => { G.settings.deathRule = b.dataset.death; saveSettings(); Audio.click(); renderSettings(); }));
   panel.querySelector('#pl-on').onclick = () => { Audio.click(); setPL('on', !pl().on); if (pl().on) log('PureLite is on: ground labels, resource timers, an info box, idle alerts and item prices.', { color: '#7fe0ff' }); renderSettings(); };
   for (const [k] of PL_FEATURES) { const b = panel.querySelector('#pl-' + k); if (b) b.onclick = () => { Audio.click(); setPL(k, pl()[k] === false); renderSettings(); }; }
   panel.querySelector('#set-beams').onclick = () => { G.settings.lootBeams = G.settings.lootBeams === false; for (const gi of G.groundItems) if (gi.beam) gi.beam.visible = G.settings.lootBeams !== false; saveSettings(); renderSettings(); };

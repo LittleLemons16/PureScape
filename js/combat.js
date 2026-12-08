@@ -12,6 +12,7 @@ import { ITEMS, addItem, removeItem, countItem, hasItem, canAdd, backpackFull, g
 import { createHumanoid, createCreature, setHumanoidGear, animateModel, playOneShot, meleeAnimFor, setOverheadIcon, mat, sphGeo } from './player.js';
 import { ENEMY_SPAWNS, roadDist, registerEntity, unregisterEntity, syncProxy, makeTextSprite, makeHpBar, groundY, isWalkable, regionAt, findPath } from './world.js';
 import { setProjectileLights } from './hdfx.js';
+import { onPveDeath } from './deathrules.js';
 import { sendPvpHit, canAttackPlayer, notifyDeath, broadcastFx, sendMobs, sendMobDead } from './network.js';
 
 // ============================================================================
@@ -761,6 +762,7 @@ function playerDeath(src, opts) {
   log('Oh dear, you are dead!', { color: '#ff4040' });
   for (const e of G.enemies) if (e.target === p) { e.target = null; e.returning = true; e.moveTarget = { x: e.spawn.x, z: e.spawn.z }; }
   notifyDeath(src, opts);
+  if (!src || src.kind !== 'player') onPveDeath(p.pos.x, p.pos.z);
   setTimeout(() => {
     p.dead = false;
     p.hp = p.maxHp;
