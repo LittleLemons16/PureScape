@@ -243,7 +243,7 @@ function levelColor(lvl) {
   return '#ff0000';
 }
 
-function createEnemy(type, x, z) {
+export function createEnemy(type, x, z) {
   const def = ENEMY_DEFS[type];
   let model;
   if (def.model) model = createCreature(def.model, { color: def.color, scale: def.scale, spider: def.spider });
@@ -489,7 +489,10 @@ export function activeAttackStyle() {
   return weaponDef().style;
 }
 
-export function playerMaxHit(styleName) {
+/** Lantern Warden set (from the Lantern Siege): +10% damage with all four pieces. */
+const wardenSet = () => ['warden_helm', 'warden_top', 'warden_legs', 'warden_boots'].every((id) => Object.values(G.equipment || {}).some((e) => e && e.id === id));
+export function playerMaxHit(styleName) { const m = baseMaxHit(styleName); return wardenSet() ? Math.floor(m * 1.1) : m; }
+function baseMaxHit(styleName) {
   const b = getBonuses();
   const st = stance();
   if (styleName === 'melee') {

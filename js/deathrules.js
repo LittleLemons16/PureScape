@@ -9,7 +9,8 @@
 import * as THREE from 'three';
 import { G, CONFIG, Bus, log } from './config.js';
 import { ITEMS, addItem, canAdd } from './inventory.js';
-import { WB, groundY, registerEntity, unregisterEntity } from './world.js';
+import { WB, groundY, registerEntity, unregisterEntity, regionAt } from './world.js';
+const regionAtSafe = (x, z) => ['siege', 'raid'].includes(regionAt(x, z).dungeonId);
 
 const GRAVE_MS = 15 * 60 * 1000;
 export function deathRule() {
@@ -42,6 +43,7 @@ function lootGrave() {
 }
 /** Called when you die to a monster: what happens to your things. */
 export function onPveDeath(x, z) {
+  if (G.ach && regionAtSafe(x, z)) { log('(Minigame deaths are safe: you keep all your items.)', { color: '#9fe0ff' }); return; }
   if (deathRule() !== 'classic') { log('(Gentle deaths: you keep all your items.)', { color: '#9fe0ff' }); return; }
   const all = G.inventory.map((s, i) => (s ? { i, id: s.id, qty: s.qty, v: (ITEMS[s.id].value || 0) * s.qty } : null)).filter(Boolean);
   for (const [sl, e] of Object.entries(G.equipment)) if (e) all.push({ sl, id: e.id, qty: e.qty, v: (ITEMS[e.id].value || 0) * e.qty });

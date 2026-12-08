@@ -14,6 +14,7 @@ import { enterMine } from './essmine.js';
 import { addFarmSite, gardenerActions } from './farming.js';
 import { buildPorts } from './sailing.js';
 import { buildHouseArea } from './construction.js';
+import { buildSiegeArena, buildSiegeLobby } from './siege.js';
 import { MASTERS, getTask, checkTask, cancelTask, openSlayerRewards, openAdventureLog } from './slayer.js';
 import { cylGeo, coneGeo } from './player.js';
 import { addSpinner } from './realms.js';
@@ -1440,6 +1441,13 @@ export function buildExtras() {
       if (best) { sp.pos.x = best[0]; sp.pos.z = best[1]; sp.home = { x: best[0], z: best[1] }; sp.group.position.x = best[0]; sp.group.position.z = best[1]; }
     } }
   WB.withRng(5150, () => buildPorts({ joinRoad, clearTreesIn, MAP_LABELS, registerNpcLines }));
+  WB.withRng(5152, () => {      // the Lantern Siege: the arena far out at sea and the Siege Sergeant east of Lumhaven
+    buildSiegeArena();
+    const at = landmarkSpot(48, -40, 14, 12, 70); if (!at) return;
+    clearTreesIn(at[0], at[1], 8, 7);
+    buildSiegeLobby(at, { registerNpcLines, joinRoad, heightAt });
+    MAP_LABELS.push({ name: '🏮 Lantern Siege', x: at[0], z: at[1] - 5, t: 'lm', min: 0.6 });
+  });
   WB.withRng(5151, () => {      // the house portal, the Estate Agent and the Sawmill, a short walk west of Lumhaven
     const at = landmarkSpot(-36, -24, 20, 14, 70); if (!at) return;
     clearTreesIn(at[0], at[1] + 3, 11, 8); WB.addFlatZone(at[0], at[1] + 2, 10, heightAt(at[0], at[1]));

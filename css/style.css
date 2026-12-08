@@ -1355,3 +1355,10 @@ body.mobile #pl-box { font-size: 10px; min-width: 96px; top: calc(80px + var(--s
 .saw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; }
 .saw-btn { display: flex; align-items: center; gap: 8px; text-align: left; }
 .saw-btn img { width: 32px; height: 32px; }
+
+/* ---- Lantern Siege ---- */
+#siege-hud { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); z-index: 40; min-width: 260px; padding: 8px 12px; border-radius: 10px; background: rgba(30, 22, 44, 0.88); border: 1px solid rgba(255, 216, 106, 0.45); color: #fff2d0; font-size: 13px; text-align: center; }
+#siege-hud.hidden { display: none; }
+#siege-hud .sg-bar { height: 9px; margin: 6px 0 4px; border-radius: 5px; background: rgba(0,0,0,0.5); overflow: hidden; }
+#siege-hud .sg-bar i { display: block; height: 100%; background: linear-gradient(90deg, #e0802a, #ffd86a); }
+#siege-hud .sg-sub { opacity: 0.8; font-size: 12px; }
