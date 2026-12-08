@@ -1085,6 +1085,11 @@ function farmPlots() {
     PENS.push([x, z, 22, 20]); WB.W.roadAvoid.push({ x0: x - 10, z0: z - 9, x1: x + 10, z1: z + 9 });
     registerNpcLines({ ['gardener_' + i]: [who, 'Rake the weeds, spread some compost, then plant your seeds. Crops here never catch disease!', 'Your crops keep growing while you are away. Ask me about your patches and I will tell you how they are doing.', 'Fill the compost bin with weeds and you get compost straight away.'] });
     WB.addNPC('gardener_' + i, who, g.gx, g.gz, looks[i], { wander: 1, extra: gardenerActions() });
+    WB.withRng(7300 + i, () => {          // an apothecary beside every plot: vials and Herblore ingredients (own random stream, so the world after is unchanged)
+      const an = ['Apothecary Wren', 'Apothecary Osgood', 'Apothecary Laleh'][i];
+      registerNpcLines({ ['apothecary_' + i]: [an, 'Herb and a vial of water make an unfinished potion. Add the right ingredient and you have a potion!', 'I sell vials and every ingredient you need. Pour your half-empty potions together with Decant.'] }, { ['apothecary_' + i]: 'apothecary' });
+      WB.addNPC('apothecary_' + i, an, g.gx + 3.4, g.gz - 3.6, { tunic: '#3a6a5a', legs: '#2a2a3a', hair: ['#8a5a2a', '#c8c8c8', '#1a1a1a'][i] }, { wander: 0.8, extra: [{ label: 'Trade', fn: () => openShop('apothecary') }] });
+    });
     joinRoad(x, z + 9.5, 90);
     MAP_LABELS.push({ name: `${site} farming plot`, x, z: z - 11, t: 'lm', min: 0.6 });
   });

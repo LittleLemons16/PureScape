@@ -68,6 +68,9 @@ export function applyClassStart(cls) {
 }
 
 export const getLevel = (id) => G.skills[id]?.level || 1;
+/** Temporary boosts from potions (they wear off a level a minute). */
+export const boostOf = (id) => (G.boosts && G.boosts[id]) || 0;
+export const boostedLevel = (id) => (G.skills[id]?.level || 1) + boostOf(id);
 export const getXp = (id) => G.skills[id]?.xp || 0;
 
 export function combatLevelFrom(lv) {
@@ -213,12 +216,13 @@ export function renderSkillsTab() {
     let cur = lvl;
     if (s.id === 'hitpoints' && p) cur = Math.ceil(p.hp);
     if (s.id === 'prayer' && p) cur = Math.ceil(p.prayer);
+    else if (s.id !== 'hitpoints' && boostOf(s.id)) cur = lvl + boostOf(s.id);
     const lo = xpForLevel(lvl);
     const hi = lvl >= 99 ? lo : xpForLevel(lvl + 1);
     const pct = lvl >= 99 ? 100 : ((sk.xp - lo) / (hi - lo)) * 100;
     html += `<button class="skill-cell${selectedSkill === s.id ? ' sel' : ''}" data-skill="${s.id}" title="${s.name}">
       <span class="sk-icon">${s.icon}</span>
-      <span class="sk-lv"><span class="sk-cur">${cur}</span><span class="sk-slash">/</span><span class="sk-max">${lvl}</span></span>
+      <span class="sk-lv"><span class="sk-cur"${cur > lvl ? ' style="color:#6fe08a"' : ''}>${cur}</span><span class="sk-slash">/</span><span class="sk-max">${lvl}</span></span>
       <span class="sk-bar"><span style="width:${pct.toFixed(1)}%;background:${s.color}"></span></span>
     </button>`;
   }
@@ -255,6 +259,7 @@ function skillHint(id) {
     crafting: 'Tan cowhides into leather (Needle + thread), then make boots (7), cowls (9), bodies (14) and chaps (18).',
     runecrafting: 'Wizard Orrin at the Runecrafting Circle teleports you to the Rune Essence Mine. Carry an altar\'s talisman (or wear its tiara) and craft the essence into runes there. Higher levels make more runes per essence.',
     slayer: 'Visit a Slayer master (Turael in Lumhaven, Mazchna in Highmarch) for a monster-hunting task. Every kill gives Slayer XP; finishing a task gives Slayer points to spend on rewards.',
+    herblore: 'Mix herbs with vials of water and a second ingredient to make potions that boost your stats, restore prayer or heal. Apothecaries sell the ingredients.',
     sailing: 'Sail your own ship between the ports of the Sapphire Sea. Trim the sails, patch leaks and salvage wreckage on the way.',
     farming: 'Grow crops and herbs in the farming plots (Lumhaven, Highmarch, Qadir). They grow in real time, even offline, and never die.',
     agility: 'Run the obstacle course for XP and a lap bonus. Harder obstacles unlock at 5, 10 and 15.',

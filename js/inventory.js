@@ -539,6 +539,15 @@ function drawIconBase(ctx, d, qty) {
       ell(ctx, 32, 34, 15, 20, 0, c);
       ell(ctx, 27, 26, 4, 6, 0, '#fff', null);
       break;
+    case 'potion': {   // a round glass flask with a cork; the liquid shows how many doses are left
+      const fillF = ic.empty ? 0 : (ic.doses ? ic.doses / 3 : 1);
+      ell(ctx, 32, 40, 16, 16, 0, 'rgba(210,230,240,0.35)', '#3a4a52', 2);
+      if (fillF > 0) { ctx.save(); ctx.beginPath(); ctx.arc(32, 40, 14.5, 0, Math.PI * 2); ctx.clip(); ctx.fillStyle = c; ctx.fillRect(14, 56 - 30 * fillF, 36, 32); ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(14, 56 - 30 * fillF, 36, 3); ctx.restore(); }
+      poly(ctx, [27, 12, 37, 12, 37, 25, 27, 25], 'rgba(210,230,240,0.5)', '#3a4a52', 2);
+      poly(ctx, [26, 6, 38, 6, 37, 13, 27, 13], '#a07a48');
+      ell(ctx, 25, 34, 3, 6, 0.4, 'rgba(255,255,255,0.6)', null);
+      break;
+    }
     case 'seeds':      // a little cloth pouch with seeds spilling out
       poly(ctx, [20, 22, 44, 22, 50, 52, 14, 52], '#c8b48a'); line(ctx, 22, 22, 42, 22, '#7a5a3a', 3);
       for (let i = 0; i < 6; i++) ell(ctx, 18 + i * 6, 54 + (i % 2) * 3, 3, 2, i, c);

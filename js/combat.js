@@ -7,13 +7,14 @@
 import * as THREE from 'three';
 import { G, CONFIG, Bus, $, log, clamp, randInt, rand, dist2d, escapeHtml, angleLerp } from './config.js';
 import { Audio } from './audio.js';
-import { addXp, getLevel, combatLevel, renderSkillsTab } from './skills.js';
+import { addXp, getLevel, boostedLevel, combatLevel, renderSkillsTab } from './skills.js';
 import { ITEMS, addItem, removeItem, countItem, hasItem, canAdd, backpackFull, getBonuses, weaponDef, consumeAmmo, getIcon, questDropsFor, renderEquipment } from './inventory.js';
 import { createHumanoid, createCreature, setHumanoidGear, animateModel, playOneShot, meleeAnimFor, setOverheadIcon, mat, sphGeo } from './player.js';
 import { ENEMY_SPAWNS, roadDist, registerEntity, unregisterEntity, syncProxy, makeTextSprite, makeHpBar, groundY, isWalkable, regionAt, findPath } from './world.js';
 import { setProjectileLights } from './hdfx.js';
 import { onPveDeath } from './deathrules.js';
 import { seedDropFor } from './farming.js';
+import { herbDropFor } from './herblore.js';
 import { sendPvpHit, canAttackPlayer, notifyDeath, broadcastFx, sendMobs, sendMobDead } from './network.js';
 
 // ============================================================================
@@ -440,7 +441,7 @@ function enemyAttack(e) {
   const atkRoll = (def.att + 9) * (def.atkB + 64);
   const b = getBonuses();
   const stance = currentStanceDef();
-  const defRoll = (Math.floor(getLevel('defence') * prayerMult('def')) + stance + 8) * (b.def + 64);
+  const defRoll = (Math.floor(boostedLevel('defence') * prayerMult('def')) + stance + 8) * (b.def + 64);
   const hitChance = accuracy(atkRoll, special ? defRoll * 0.6 : defRoll);
   const base = Math.max(1, Math.round(def.maxHit * MOB_HIT));        // old-school sized hits against old-school sized hitpoints
   const maxHit = special ? Math.max(1, Math.round(base * 0.9)) : base;
@@ -492,11 +493,11 @@ export function playerMaxHit(styleName) {
   const b = getBonuses();
   const st = stance();
   if (styleName === 'melee') {
-    const eff = Math.floor(getLevel('strength') * prayerMult('str')) + (st.str || 0) + 8;
+    const eff = Math.floor(boostedLevel('strength') * prayerMult('str')) + (st.str || 0) + 8;
     return Math.floor(1.5 + eff * (b.str + 64) / 160);
   }
   if (styleName === 'ranged') {
-    const eff = Math.floor(getLevel('ranged') * prayerMult('rng')) + (st.rng || 0) + 8;
+    const eff = Math.floor(boostedLevel('ranged') * prayerMult('rng')) + (st.rng || 0) + 8;
     const ammo = G.equipment.ammo ? ITEMS[G.equipment.ammo.id].bonus.rngStr || 0 : 0;
     return Math.floor(1.5 + eff * (ammo + 64) / 160);
   }
@@ -506,9 +507,9 @@ export function playerMaxHit(styleName) {
 function playerAttackRoll(styleName) {
   const b = getBonuses();
   const st = stance();
-  if (styleName === 'melee') return (Math.floor(getLevel('attack') * prayerMult('atk')) + (st.atk || 0) + 8) * (b.atk + 64);
-  if (styleName === 'ranged') return (Math.floor(getLevel('ranged') * prayerMult('rng')) + (st.rng || 0) + 8) * (b.rng + 64);
-  return (Math.floor(getLevel('magic') * prayerMult('mag')) + 8) * (b.mag + 64);
+  if (styleName === 'melee') return (Math.floor(boostedLevel('attack') * prayerMult('atk')) + (st.atk || 0) + 8) * (b.atk + 64);
+  if (styleName === 'ranged') return (Math.floor(boostedLevel('ranged') * prayerMult('rng')) + (st.rng || 0) + 8) * (b.rng + 64);
+  return (Math.floor(boostedLevel('magic') * prayerMult('mag')) + 8) * (b.mag + 64);
 }
 
 // ============================================================================
@@ -721,6 +722,8 @@ function dropLoot(e, x, z) {
   for (const [qid, qq] of questDropsFor(e.type)) {          // quest drops go straight into your pack, with a message, so you never have to hunt for them on the floor
     if (canAdd(qid, qq)) { addItem(qid, qq); log(`The ${e.def.name.toLowerCase()} drops something: you pick up the ${ITEMS[qid].name}.`, { color: '#ffd24a' }); } else out.push([qid, qq]);
   }
+  const herb = herbDropFor(e);
+  if (herb && ITEMS[herb[0]]) out.push(herb);
   const seed = seedDropFor(e);
   if (seed && ITEMS[seed[0]]) out.push(seed);
   const box = scrollBoxFor(e);
