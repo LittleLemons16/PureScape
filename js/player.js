@@ -288,6 +288,8 @@ export function setHumanoidGear(h, gear, colors) {
     h.armL.upper.material = mat(bodyColor);
     h.armR.upper.material = mat(bodyColor);
   }
+  if (bd && bd.id.endsWith('_plus')) { h.bodyG.add(M(boxGeo(0.12, 0.12, 0.04), mat('#e0b030', { basic: true }), 0, 0.36, 0.17, false)); h.bodyG.add(M(boxGeo(0.06, 0.06, 0.045), mat('#fff0a0', { basic: true }), 0, 0.36, 0.18, false)); }   // reinforced: a gold crest on the chest
+  if (head && head.id.endsWith('_plus')) h.helmG.add(M(boxGeo(0.33, 0.04, 0.33), mat('#e0b030', { basic: true }), 0, 0.22, 0, false));
   // LEGS
   clear(h.skirtG);
   const lg = gear.legs ? ITEMS[gear.legs] : null;
@@ -397,6 +399,13 @@ export function makeHeldModel(id) {
         g.add(M(boxGeo(0.08, 0.05, 0.1), mat(['#8a5a2a', '#55555e', '#9ab0c8', '#3a4a9a', '#2f7a44', '#2fb0c8'][tier] || '#5a4a2a'), 0, 0.62, 0, false));   // collar
         break;
       }
+      if (d.tool && d.tool.felling) {   // felling axe: a much longer, bound handle and a broad bearded blade
+        g.add(M(cylGeo(0.028, 0.032, 1.15, 5), mat('#5a3a1a'), 0, 0.42, 0));
+        for (const by of [0.05, 0.16]) g.add(M(cylGeo(0.04, 0.04, 0.05, 6), mat('#c8a050'), 0, by, 0, false));
+        g.add(M(boxGeo(0.04, 0.24 * sc, 0.26 * sc), metal, 0, 0.9, 0.12 * sc));
+        g.add(M(boxGeo(0.042, 0.08, 0.1), metal, 0, 0.78, 0.2 * sc, false));
+        break;
+      }
       g.add(M(cylGeo(0.025, 0.025, 0.75, 5), wood, 0, 0.25, 0));
       g.add(M(boxGeo(0.04, 0.17 * sc, 0.22 * sc), metal, 0, 0.55, 0.1 * sc));
       g.add(M(boxGeo(0.045, 0.05, 0.05), metal, 0, 0.55, -0.02, false));                              // the poll behind the blade
@@ -477,6 +486,7 @@ export function makeHeldModel(id) {
     default:
       return null;
   }
+  if (id.endsWith('_plus')) { const band = M(cylGeo(0.05, 0.05, 0.05, 8), mat('#e0b030', { basic: true }), 0, 0.05, 0, false); (g.children[0] && g.children[0].isGroup ? g.children[0] : g).add(band); }   // reinforced: a gold band at the grip
   g.userData.baseX = g.rotation.x;
   return g;
 }

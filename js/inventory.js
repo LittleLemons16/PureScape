@@ -288,11 +288,65 @@ function line(ctx, x1, y1, x2, y2, color, w) {
 }
 
 function drawIcon(ctx, d, qty) {
+  drawIconBase(ctx, d, qty);
+  if (d.id && d.id.endsWith('_plus')) {                    // reinforced gear: a gold "+" badge in the corner
+    circ(ctx, 11, 11, 8, '#d4a017', '#3a2a00', 2);
+    line(ctx, 7, 11, 15, 11, '#fff6c0', 3); line(ctx, 11, 7, 11, 15, '#fff6c0', 3);
+  }
+}
+/** Variants of the common shapes, so no two items share a picture (daggers, maces, greatswords, battleaxes, felling axes, bolts, crossbows, unstrung bows, caps). */
+function drawVariant(ctx, d, c, hi, lo, wood) {
+  const v = d.icon.variant, sh = d.icon.shape, id = d.id || '';
+  if (sh === 'sword' && v === 'dagger') {
+    poly(ctx, [44, 14, 50, 16, 30, 38, 26, 34], hi); poly(ctx, [20, 32, 32, 44, 30, 46, 18, 34], '#5a4a2a');
+    line(ctx, 24, 40, 16, 48, '#4a2e1a', 5); circ(ctx, 15, 49, 3, '#d0b040'); return true;
+  }
+  if (sh === 'sword' && v === 'mace') {
+    line(ctx, 14, 56, 38, 24, wood, 5);
+    circ(ctx, 42, 20, 11, c); circ(ctx, 39, 17, 4, hi, null);
+    for (const [x, y] of [[42, 6], [56, 20], [42, 34], [28, 20], [52, 10], [52, 30]]) poly(ctx, [x - 3, y, x, y - 4, x + 3, y, x, y + 4], lo, '#111', 1);
+    return true;
+  }
+  if (sh === 'sword' && v === 'great') {
+    poly(ctx, [50, 4, 60, 8, 26, 46, 18, 40], hi); line(ctx, 54, 7, 22, 43, lo, 2);
+    poly(ctx, [12, 34, 32, 54, 28, 58, 8, 38], '#5a4a2a');
+    line(ctx, 20, 48, 6, 60, '#4a2e1a', 6); return true;
+  }
+  if (sh === 'axe' && v === 'battleaxe') {
+    line(ctx, 14, 58, 46, 10, wood, 5);
+    poly(ctx, [30, 8, 42, 16, 30, 32, 22, 22], c); poly(ctx, [44, 14, 58, 6, 58, 30, 46, 26], c);
+    poly(ctx, [52, 8, 58, 6, 58, 30], hi, null); return true;
+  }
+  if (sh === 'axe' && d.tool && d.tool.felling) {
+    line(ctx, 10, 60, 46, 8, '#5a3a1a', 6); line(ctx, 18, 50, 22, 44, '#c8a050', 6);       // a long, bound handle
+    poly(ctx, [36, 4, 58, 12, 54, 36, 40, 26], c); poly(ctx, [54, 12, 58, 12, 54, 36], hi, null); return true;
+  }
+  if (sh === 'arrow' && id.endsWith('_bolt')) {
+    for (let i = 0; i < 2; i++) { const o = i * 9; line(ctx, 14 + o, 50, 44 + o, 20, '#6a5a3a', 4); poly(ctx, [42 + o, 16, 50 + o, 18, 48 + o, 24, 40 + o, 22], c, '#111', 1); poly(ctx, [12 + o, 48, 18 + o, 52, 14 + o, 56, 10 + o, 52], '#8a8a8a', '#333', 1); }
+    return true;
+  }
+  if ((sh === 'bow' || sh === 'longbow') && v === 'crossbow') {
+    poly(ctx, [10, 40, 50, 18, 54, 24, 14, 46], '#6a4a2a');                                     // the stock
+    ctx.beginPath(); ctx.moveTo(30, 10); ctx.quadraticCurveTo(46, 24, 56, 42); ctx.strokeStyle = '#111'; ctx.lineWidth = 7; ctx.stroke(); ctx.strokeStyle = c; ctx.lineWidth = 4; ctx.stroke();
+    line(ctx, 30, 10, 56, 42, '#eee', 1); return true;
+  }
+  if ((sh === 'bow' || sh === 'longbow') && v === 'unstrung') {
+    ctx.beginPath(); ctx.moveTo(14, 54); ctx.quadraticCurveTo(sh === 'longbow' ? 6 : 14, 14, 54, 8);
+    ctx.strokeStyle = '#111'; ctx.lineWidth = 7; ctx.stroke(); ctx.strokeStyle = c; ctx.lineWidth = 4; ctx.stroke();
+    ctx.setLineDash([3, 4]); line(ctx, 14, 54, 54, 8, '#bbb', 1); ctx.setLineDash([]); return true;        // no string yet
+  }
+  if (sh === 'hat' && id === 'adventurer_hat') {
+    ell(ctx, 32, 32, 18, 14, 0, c); poly(ctx, [30, 36, 58, 38, 56, 44, 30, 42], lo); circ(ctx, 32, 18, 3, '#e8e0d0'); return true;   // a peaked cap
+  }
+  return false;
+}
+function drawIconBase(ctx, d, qty) {
   const ic = d.icon;
   let c = ic.color;
   if (d.profileColor) c = G.profile.colors[d.profileKey || 'cape'] || c;
   const hi = shade(c, 0.35), lo = shade(c, -0.35);
   const wood = '#7a5230';
+  if (drawVariant(ctx, d, c, hi, lo, wood)) return;
   switch (ic.shape) {
     case 'sword':
       if (ic.glow) { ctx.shadowColor = c; ctx.shadowBlur = 10; }
