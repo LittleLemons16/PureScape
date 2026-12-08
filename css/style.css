@@ -1372,3 +1372,7 @@ body.mobile #pl-box { font-size: 10px; min-width: 96px; top: calc(80px + var(--s
 .dy-ok { color: #6fe08a; font-weight: bold; }
 .dy-task { font-size: 13px; padding: 1px 0; color: #c8c0b0; }
 .dy-task.ok { color: #6fe08a; }
+#sail-hud #sh-fire { background: #a0602a; animation: shpulse 0.5s infinite alternate; }
+#sail-hud #sh-steer { background: #2a7a5a; animation: shpulse 0.4s infinite alternate; }
+#sail-hud .sh-danger { margin-top: 5px; color: #ffb07a; font-weight: bold; }
+#sail-hud .sh-danger.hidden, #sail-hud .btn.hidden { display: none; }

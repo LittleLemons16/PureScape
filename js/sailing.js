@@ -11,6 +11,7 @@ import { G, Bus, log, popText, escapeHtml, formatNum } from './config.js';
 import { Audio } from './audio.js';
 import { SKILLS, SKILL_BY_ID, addXp, getLevel } from './skills.js';
 import { defItem, ITEMS, addItem, canAdd, openModal, closeModal } from './inventory.js';
+import { damagePlayer } from './combat.js';
 import { WB, heightAt, isWalkable, WATER_LEVEL, HALF, registerEntity, unregisterEntity } from './world.js';
 import { CROPS } from './farming.js';
 import { diaryDone } from './diaries.js';
@@ -187,9 +188,70 @@ function startVoyage(from, to) {
 function buildHud() {
   let h = $('sail-hud'); if (!h) { h = document.createElement('div'); h.id = 'sail-hud'; document.getElementById('app')?.appendChild(h); }
   h.innerHTML = `<div class="sh-top">⛵ <b>${escapeHtml(voy.to.name)}</b> <span id="sh-pct">0%</span></div><div class="sh-bar"><i id="sh-fill"></i></div>
-    <div class="sh-btns"><button class="btn btn-small" id="sh-trim">🌬️ Trim sails</button><button class="btn btn-small hidden" id="sh-leak">🔨 Patch the leak!</button></div>`;
+    <div class="sh-btns"><button class="btn btn-small" id="sh-trim">🌬️ Trim sails</button><button class="btn btn-small hidden" id="sh-leak">🔨 Patch the leak!</button><button class="btn btn-small hidden" id="sh-fire">💥 Fire cannons!</button><button class="btn btn-small hidden" id="sh-steer">↪ Steer away!</button></div><div class="sh-danger hidden" id="sh-danger"></div>`;
   h.classList.remove('hidden');
-  $('sh-trim').onclick = trim; $('sh-leak').onclick = patchLeak;
+  $('sh-trim').onclick = trim; $('sh-leak').onclick = patchLeak; $('sh-fire').onclick = fireCannons; $('sh-steer').onclick = steerAway;
+}
+// ---- dangers at sea: pirate ships and sea serpents --------------------------------------------------------
+// After the first stretch of a voyage there is a chance of trouble. Pirates sail alongside: fire the cannons
+// four times before they board (or they shoot holes in your sails and you lose time). A sea serpent rises
+// ahead: steer away in time or it rams the hull. Beating them gives Sailing XP and loot. Never item loss.
+function dangerTick(v, dt) {
+  if (v.danger) {
+    const d = v.danger; d.t += dt;
+    const side = d.side, fx = Math.cos(v.rot) * side, fz = -Math.sin(v.rot) * side;       // to the ship's side
+    if (d.kind === 'pirates') {
+      d.mesh.position.set(v.x + fx * 13 - Math.sin(v.rot) * (6 - Math.min(6, d.t * 2)), WATER_LEVEL - 0.1 + Math.sin(v.t * 1.5) * 0.12, v.z + fz * 13 - Math.cos(v.rot) * (6 - Math.min(6, d.t * 2)));
+      d.mesh.rotation.set(0, v.rot, Math.sin(v.t * 1.2) * 0.05, 'YXZ');
+      if (d.hp <= 0) { endDanger(v); addXp('sailing', 60 + getLevel('sailing') * 2); const c = 120 + Math.floor(Math.random() * 300); G.coins = (G.coins || 0) + c; Bus.emit('inventory'); popText('Pirates sunk!'); log(`💥 The pirate ship sinks! You pick ${c} coins out of the wreckage.`, { color: '#6fe08a' }); if (Math.random() < 0.3) { const [id, n] = salvageLoot(); if (id === 'coins' || canAdd(id, n)) { addItem(id, n); log(`...and some salvage: ${ITEMS[id]?.name || id}.`, { color: '#ffd24a' }); } } return; }
+      if (d.t > 18) { endDanger(v); v.slow = 0.55; setTimeout(() => { if (voy === v && !v.leak) v.slow = 1; }, 9000); damagePlayer(Math.max(1, Math.round((G.player?.maxHp || 10) * 0.15)), null, 'ranged'); log('The pirates rake your sails with grapeshot and sail off laughing. Your ship slows down for a while.', { color: '#ff9f6a' }); return; }
+      dangerText(`🏴‍☠️ Pirates! Fire the cannons: ${d.hp} more hit${d.hp > 1 ? 's' : ''} (${Math.ceil(18 - d.t)}s)`);
+    } else {
+      const ahead = 16 - d.t * 3;
+      d.mesh.position.set(v.x + Math.sin(v.rot) * ahead + fx * 2.5, WATER_LEVEL - 0.6 + Math.min(1, d.t) * 0.6, v.z + Math.cos(v.rot) * ahead + fz * 2.5);
+      d.mesh.rotation.y = v.rot + Math.PI / 2; d.mesh.children.forEach((c, i) => { c.position.y = Math.sin(v.t * 3 + i * 0.9) * 0.5 + 0.3; });
+      if (d.dodged) { if (d.t > d.dodged + 1.5) { endDanger(v); addXp('sailing', 35 + getLevel('sailing')); popText('Dodged!'); log('You steer clear and the sea serpent sinks back into the deep.', { color: '#6fe08a' }); } return; }
+      if (d.t > 4.5) { endDanger(v); if (!v.leak) { v.leak = { t: 6 }; v.slow = 0.6; $('sh-leak')?.classList.remove('hidden'); } damagePlayer(Math.max(1, Math.round((G.player?.maxHp || 10) * 0.2)), null, 'melee'); Audio.error?.(); log('🐍 The sea serpent rams the hull! Patch the leak!', { color: '#ff6060' }); return; }
+      dangerText(`🐍 A sea serpent ahead! Steer away! (${Math.max(0, 4.5 - d.t).toFixed(1)}s)`);
+    }
+    return;
+  }
+  v.nextDanger = (v.nextDanger ?? 22 + Math.random() * 20) - dt;
+  if (v.nextDanger > 0 || v.travelled > v.total - 120 || v.travelled < 60) return;
+  v.nextDanger = 35 + Math.random() * 35;
+  if (Math.random() < 0.35) return;          // a quiet stretch of sea
+  const kind = Math.random() < 0.55 ? 'pirates' : 'serpent', side = Math.random() < 0.5 ? -1 : 1;
+  let mesh;
+  if (kind === 'pirates') {
+    mesh = shipModel(); mesh.userData.sail.material = new THREE.MeshLambertMaterial({ color: 0x1a1a1a, side: THREE.DoubleSide }); mesh.userData.flag.material = new THREE.MeshBasicMaterial({ color: 0x111111, side: THREE.DoubleSide });
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6), new THREE.MeshBasicMaterial({ color: 0xf0f0f0 })); skull.position.set(0, 5.3, 1.05); mesh.add(skull);
+  } else {
+    mesh = new THREE.Group(); const M = new THREE.MeshLambertMaterial({ color: 0x2a7a5a });
+    for (let i = 0; i < 6; i++) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.75 - i * 0.07, 8, 6), M); s.position.x = i * 1.2 - 3; mesh.add(s); }
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.4, 6), M); head.rotation.z = Math.PI / 2; head.position.set(-4, 0.6, 0); mesh.add(head);
+  }
+  WB.scene.add(mesh);
+  v.danger = { kind, side, t: 0, mesh, hp: 4, cd: 0 };
+  $(kind === 'pirates' ? 'sh-fire' : 'sh-steer')?.classList.remove('hidden');
+  Audio.error?.();
+  log(kind === 'pirates' ? '🏴‍☠️ A pirate ship comes alongside! Fire the cannons!' : '🐍 A sea serpent rises out of the water ahead! Steer away!', { color: '#ff9f6a' });
+}
+function dangerText(t) { const el = $('sh-danger'); if (el) { el.textContent = t; el.classList.remove('hidden'); } }
+function endDanger(v, quiet) {
+  const d = v && v.danger; if (!d) return; v.danger = null;
+  if (d.kind === 'pirates' && !quiet) { const m = d.mesh; let k = 0; const sink = setInterval(() => { m.position.y -= 0.12; m.rotation.z += 0.02; if (++k > 40) { clearInterval(sink); WB.scene.remove(m); } }, 50); } else WB.scene.remove(d.mesh);
+  for (const id of ['sh-fire', 'sh-steer', 'sh-danger']) $(id)?.classList.add('hidden');
+}
+function fireCannons() {
+  const v = voy, d = v && v.danger; if (!d || d.kind !== 'pirates' || performance.now() < d.cd) return;
+  d.cd = performance.now() + 1400; d.hp--;
+  Audio.magicImpact?.(); addXp('sailing', 6);
+  const m = d.mesh.position; G.fx?.burst?.(m.x, WATER_LEVEL + 1.5, m.z, { count: 22, color: 0xff9a3a, speed: 3.5, up: 2.5, life: 0.6, size: 0.3, gravity: 3 });
+  G.fx?.burst?.(G.player.pos.x, G.player.pos.y + 1, G.player.pos.z, { count: 10, color: 0xdddddd, speed: 2, up: 1.5, life: 0.8, size: 0.35, gravity: -0.3 });
+}
+function steerAway() {
+  const v = voy, d = v && v.danger; if (!d || d.kind !== 'serpent' || d.dodged) return;
+  d.dodged = d.t; Audio.click?.(); v.rot += 0.25 * (d.side > 0 ? -1 : 1);
 }
 function trim() {
   if (!voy || voy.trimCd > 0) return;
@@ -204,7 +266,7 @@ function patchLeak() {
 }
 function endVoyage(arrived, msg, stay) {
   const v = voy; if (!v) return; voy = null;
-  WB.scene.remove(v.ship);
+  WB.scene.remove(v.ship); endDanger(v, true);
   for (const s of v.salvage) { WB.scene.remove(s.mesh); unregisterEntity(s.ent); }
   $('sail-hud')?.classList.add('hidden');
   const p = G.player; G.sailSafe = null;
@@ -264,6 +326,7 @@ export function updateSailing(dt) {
   const v = voy, p = G.player; if (!v || !p) return;
   if (p.dead) return endVoyage(false, null, true);
   v.t += dt; v.boost = Math.max(0, v.boost - dt); v.trimCd = Math.max(0, v.trimCd - dt);
+  dangerTick(v, dt);
   // leaks: patch them or the ship slows down
   v.nextLeak -= dt;
   if (!v.leak && v.nextLeak <= 0) { v.leak = { t: 0 }; v.nextLeak = 20 + Math.random() * 15; $('sh-leak')?.classList.remove('hidden'); log('🕳️ The hull springs a leak! Patch it quickly.', { color: '#ff9f6a' }); Audio.error?.(); }
@@ -301,3 +364,4 @@ export function updateSailing(dt) {
 export const isSailing = () => !!voy;
 export const _route = (a, b) => route(a, b);       // (for tests)
 export const _start = (a, b) => startVoyage(a, b);
+export const _voy = () => voy;   // (for tests)
