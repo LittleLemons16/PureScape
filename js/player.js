@@ -420,10 +420,21 @@ export function makeHeldModel(id) {
     }
     case 'staff': {
       const s = new THREE.Group();
-      const wand = d.icon.variant === 'wand';
-      s.add(M(cylGeo(0.03, 0.035, wand ? 0.7 : 1.45, 5), mat('#7a5a30'), 0, wand ? 0.1 : 0.35, 0));
-      s.add(M(sphGeo(wand ? 0.06 : 0.09, 6, 5), mat(c, { basic: true }), 0, wand ? 0.5 : 1.1, 0, false));
-      s.rotation.x = -1.4;   // upright, leaning a little forward (it used to point backwards)
+      const wand = d.icon.variant === 'wand', len = wand ? 0.7 : 1.5, top = wand ? 0.5 : 1.04;
+      const shaft = mat('#6a4a28'), dark = mat('#3e2a16');
+      s.add(M(cylGeo(wand ? 0.026 : 0.03, wand ? 0.034 : 0.04, len, 6), shaft, 0, wand ? 0.1 : 0.42, 0));             // the shaft, a little thicker at the foot
+      if (!wand) {
+        for (const wy of [0.12, 0.2, 0.28]) s.add(M(cylGeo(0.047, 0.047, 0.035, 6), dark, 0, wy, 0, false));             // leather grip wraps where the hand holds it
+        s.add(M(cylGeo(0.05, 0.03, 0.14, 6), dark, 0, -0.38, 0, false));                                                 // a ferrule at the foot
+        for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + 0.4; const claw = M(coneGeo(0.028, 0.3, 4), shaft, Math.sin(a) * 0.1, top + 0.02, Math.cos(a) * 0.1, false); claw.rotation.set(Math.cos(a) * 0.35, 0, -Math.sin(a) * 0.35); s.add(claw); }   // four claws cradling the orb
+        s.add(M(cylGeo(0.07, 0.045, 0.1, 6), dark, 0, top - 0.12, 0, false));                                            // collar under the orb
+      }
+      const orb = M(sphGeo(wand ? 0.06 : 0.1, 8, 6), mat(c, { basic: true }), 0, top + (wand ? 0 : 0.1), 0, false);
+      const halo = new THREE.Mesh(new THREE.SphereGeometry(wand ? 0.1 : 0.17, 10, 8), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.28, depthWrite: false }));
+      halo.position.copy(orb.position);
+      s.add(orb); s.add(halo);
+      g.userData.orb = orb; g.userData.halo = halo; g.userData.kind = 'staff';
+      s.rotation.x = -1.42;   // upright beside the body, leaning a little forward
       g.add(s);
       break;
     }
@@ -853,6 +864,14 @@ export function animateModel(m, dt, anim, speed = 0) {
     torsoY = Math.sin(t * 0.37 + 1) * 0.05;
     hipL = [Math.max(0, Math.sin(t * 0.55)) * 0.05, 0, 0.02]; hipR = [Math.max(0, -Math.sin(t * 0.55)) * 0.05, 0, -0.02];
     headY += Math.sin(t * 0.9) > 0.97 ? 0.35 : 0;                                    // an occasional glance
+  }
+
+  // A staff is carried like a staff: planted beside you in a bent right arm, the left arm free to swing
+  const hs = m.held && m.held.R && m.held.R.userData && m.held.R.userData.kind === 'staff' ? m.held.R : null;
+  if (hs) {
+    const wal = anim === 'walk' || anim === 'run', br = Math.sin(t * 1.8);
+    if (wal || anim === 'idle') { shR = [-0.3 + (wal ? Math.sin(m.phase) * 0.08 : br * 0.02), 0, -0.34]; elR = [-0.55, 0, 0]; }
+    if (hs.userData.orb) { const pulse = 1 + Math.sin(t * 3.2) * 0.12; hs.userData.orb.scale.setScalar(pulse); hs.userData.halo.scale.setScalar(1 + Math.sin(t * 3.2 + 1) * 0.2); }
   }
 
   // One-shot overrides

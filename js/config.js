@@ -5,7 +5,7 @@
 
 import { TURN_SERVERS } from './turn-config.js';
 export const CONFIG = {
-  VERSION: '3.89.1',
+  VERSION: '3.90.0',
   GAME_NAME: 'PureScape',
 
   // OSRS-style game tick (seconds)

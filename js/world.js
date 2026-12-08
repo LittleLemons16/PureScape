@@ -2734,7 +2734,7 @@ function buildWest() {
   for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; B.cyl(0.4, 0.5, 4, 6, '#3a3440', -178 + Math.sin(a) * 6.5, dy + 2, 8 + Math.cos(a) * 6.5); B.box(0.3, 0.4, 0.3, '#b060ff', -178 + Math.sin(a) * 6.5, dy + 4.2, 8 + Math.cos(a) * 6.5, 0, 'lava', 0); blockCircle(-178 + Math.sin(a) * 6.5, 8 + Math.cos(a) * 6.5, 0.5); }
   ENEMY_SPAWNS.push(...[[-138, 4], [-145, 22], [-152, 0], [-140, 36], [-158, 28], [-148, 46]].map(([x, z]) => ({ type: 'skeleton', x, z })));
   ENEMY_SPAWNS.push(...[[-168, 38], [-174, 46], [-164, 50]].map(([x, z]) => ({ type: 'lesser_demon', x, z })));
-  ENEMY_SPAWNS.push({ type: 'gravewarden', x: -178, z: 8 });
+  ENEMY_SPAWNS.push({ type: 'gravewarden', x: -178, z: 8, keep: true });
 
   // Ashen Circle
   const ccx = -150, ccz = -45, cy = heightAt(ccx, ccz);
