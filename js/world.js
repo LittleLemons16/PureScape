@@ -1661,7 +1661,36 @@ const bhash = (x, z, k = 0) => { let h = Math.imul(Math.round(x * 7.3) ^ 0x9e377
 const SHUTTERS = ['#3a5a7a', '#6a2a2a', '#2f5a3a', '#7a5a2a', '#5a3a6a'];
 const FLOWER_COLS = ['#e84a5a', '#f0d040', '#f4f4f4', '#d070e0', '#f08a30'];
 /** Axis-aligned building with a door gap. door: 'n'|'s'|'e'|'w' */
+/**
+ * Old-school town looks: every settlement is built in the style of its RuneScape counterpart.
+ * [x, z, radius, look]: style = stone | plank | timber, roof = slate | thatch, optional wall / roof palettes and a steeper roof.
+ */
+export const TOWN_LOOKS = [
+  [0, 0, 75, { name: 'Lumbridge', style: 'stone', walls: ['#a8a296', '#9c968a', '#b0aa9e'], roofs: ['#5a4636', '#4e4a4c', '#644a36'], trim: '#5a5248' }],
+  [420, 420, 100, { name: 'Varrock', style: 'stone', walls: ['#9a948a', '#8e887e', '#a49e92'], roofs: ['#7a3a2a', '#6a3424', '#84402c', '#5e3426'], trim: '#5e5850' }],
+  [440, -360, 80, { name: 'Falador', style: 'stone', walls: ['#ecebe4', '#e2e0d8', '#f2f0ea'], roofs: ['#36589a', '#2c4c88', '#3e62a6'], trim: '#b8b6ae' }],
+  [320, -120, 70, { name: 'Draynor', style: 'timber', walls: ['#e6dcc0', '#dcd0b0', '#efe6cc'], roofs: ['#b89a52', '#a88a48', '#c4a65e'], roofStyle: 'thatch', trim: '#4a3220' }],
+  [-500, 360, 80, { name: 'Canifis', style: 'plank', walls: ['#5e4c3c', '#54442f', '#665240'], roofs: ['#2e2c36', '#34303c', '#28262e'], trim: '#2a2018' }],
+  [612, 44, 70, { name: 'Port Sarim', style: 'plank', walls: ['#a08664', '#947a58', '#ac9270'], roofs: ['#5a5e66', '#4e525a', '#666a72'], trim: '#4a3a28' }],
+  [40, -578, 80, { name: 'Rellekka', style: 'plank', walls: ['#7a5a3a', '#6e5030', '#86663e'], roofs: null, trim: '#3a2a1a', steep: 1.5 }],
+  [-470, 20, 70, { name: 'Lumbridge Swamp', style: 'plank', walls: ['#6a5a3a', '#5e5030', '#76663e'], roofs: ['#8a7a46', '#7a6a3a', '#96864e'], roofStyle: 'thatch', trim: '#3a2e1a' }],
+];
+export function townLookAt(x, z) { for (const [tx, tz, r, look] of TOWN_LOOKS) if (Math.hypot(x - tx, z - tz) < r) return look; return null; }
 function building(cx, cz, w, d, h, wall, roof, door, opts = {}) {
+  { // town look: the stone of Varrock, the white walls and blue roofs of Falador, Draynor's thatch...
+    const look = opts.flatRoof || opts.noLook ? null : townLookAt(cx, cz);
+    if (look) {
+      const pk = (arr, k) => arr[Math.floor(bhash(cx, cz, k) * arr.length)];
+      opts = Object.assign({ style: look.style, roofStyle: look.roofStyle, trim: look.trim }, opts);
+      if (look.walls && !opts.keepColors) wall = pk(look.walls, 3);
+      if (look.roofs && !opts.keepColors && !opts.roofLocked) roof = pk(look.roofs, 5);
+      if (look.steep && !opts.roofH) opts.roofH = Math.max(3, Math.min(w, d) * 0.45 * look.steep);
+    } else if (!opts.flatRoof && !opts.noLook && /^(home|vale)$/.test(biomeAt(cx, cz)) && bhash(cx, cz, 11) < 0.45) {
+      opts = Object.assign({ roofStyle: 'thatch' }, opts); roof = ['#b89a52', '#a88a48', '#c4a65e'][Math.floor(bhash(cx, cz, 12) * 3)];   // country cottages: thatch, like Draynor and Rimmington
+    }
+  }
+  const style = opts.style || 'timber';
+  if (opts.roofStyle === 'thatch' && !/^#[a-f0-9]{6}$/i.test(roof)) roof = '#b89a52';
   const y = opts.floorY ?? heightAt(cx, cz);
   const x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2;
   (W.doors = W.doors || []).push({ side: door, x: door === 'w' ? x0 - 1.4 : door === 'e' ? x1 + 1.4 : cx, z: door === 'n' ? z0 - 1.4 : door === 's' ? z1 + 1.4 : cz, bx0: x0, bx1: x1, bz0: z0, bz1: z1 });
@@ -1681,6 +1710,20 @@ function building(cx, cz, w, d, h, wall, roof, door, opts = {}) {
       // ---- surface detail: stone plinth, darker lower plaster, timber plates / rail / studs
       const trimC = opts.trim || '#4e3420', stoneC = shadeHex(wall, 0.62), lowC = shadeHex(wall, 0.86);
       const nst = Math.max(0, Math.floor(L / 2.4));
+      if (style === 'stone') {          // dressed stone: mortar courses, a plinth and a cornice, no timber
+        const mor = shadeHex(wall, 0.74);
+        if (horiz) { B.box(L + 0.05, 0.55, t + 0.3, stoneC, m2, y + 0.275, az, 0, 'solid', 0.06); B.box(L + 0.05, 0.3, t + 0.26, shadeHex(wall, 0.8), m2, y + h - 0.12, az); }
+        else { B.box(t + 0.3, 0.55, L + 0.05, stoneC, ax, y + 0.275, m2, 0, 'solid', 0.06); B.box(t + 0.26, 0.3, L + 0.05, shadeHex(wall, 0.8), ax, y + h - 0.12, m2); }
+        for (let cy = 1.15; cy < h - 0.4; cy += 0.85) { if (horiz) B.box(L, 0.06, t + 0.04, mor, m2, y + cy, az, 0, 'solid', 0); else B.box(t + 0.04, 0.06, L, mor, ax, y + cy, m2, 0, 'solid', 0); }
+        continue;
+      }
+      if (style === 'plank') {          // weatherboard: vertical planks with dark joints on a stone footing
+        const jn = shadeHex(wall, 0.7), np = Math.max(1, Math.floor(L / 0.7));
+        if (horiz) { B.box(L + 0.05, 0.45, t + 0.28, '#6e6a62', m2, y + 0.22, az, 0, 'solid', 0.06); B.box(L + 0.05, 0.22, t + 0.24, trimC, m2, y + h - 0.1, az); }
+        else { B.box(t + 0.28, 0.45, L + 0.05, '#6e6a62', ax, y + 0.22, m2, 0, 'solid', 0.06); B.box(t + 0.24, 0.22, L + 0.05, trimC, ax, y + h - 0.1, m2); }
+        for (let i = 1; i < np; i++) { const u = a + (L * i) / np; if (horiz) B.box(0.06, h - 0.6, t + 0.05, jn, u, y + 0.45 + (h - 0.6) / 2, az, 0, 'solid', 0); else B.box(t + 0.05, h - 0.6, 0.06, jn, ax, y + 0.45 + (h - 0.6) / 2, u, 0, 'solid', 0); }
+        continue;
+      }
       if (horiz) {
         B.box(L + 0.05, 0.55, t + 0.3, stoneC, m2, y + 0.275, az, 0, 'solid', 0.06);
         B.box(L, 0.9, t + 0.06, lowC, m2, y + 1.0, az, 0, 'solid', 0.03);
@@ -1740,7 +1783,10 @@ function building(cx, cz, w, d, h, wall, roof, door, opts = {}) {
   seg(x0, z0, x0, z1, 'w');
   seg(x1, z0, x1, z1, 'e');
   // timber frame corners
-  for (const [px, pz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) B.box(0.5, h + 0.2, 0.5, opts.trim || '#4e3420', px, y + h / 2, pz);
+  for (const [px, pz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) {
+    if (style === 'stone') { for (let k = 0, qy = 0.55; qy < h; k++, qy += 0.6) B.box(k % 2 ? 0.62 : 0.5, 0.56, k % 2 ? 0.5 : 0.62, shadeHex(wall, k % 2 ? 0.86 : 0.93), px, y + qy, pz); }   // quoin stones
+    else B.box(0.5, h + 0.2, 0.5, opts.trim || '#4e3420', px, y + h / 2, pz);
+  }
   // floor
   B.box(w - 0.3, 0.1, d - 0.3, opts.floor || '#8a6a48', cx, y + 0.06, cz, 0, 'solid', 0.04);
   { const fy = y + 0.11, fx0 = cx - (w - 0.3) / 2, fx1 = cx + (w - 0.3) / 2, fz0 = cz - (d - 0.3) / 2, fz1 = cz + (d - 0.3) / 2;   // stand on top of the slab
@@ -1799,8 +1845,16 @@ function building(cx, cz, w, d, h, wall, roof, door, opts = {}) {
     // shingle courses, an eave lip and a finial (children, so they hide with the roof)
     const dark = shadeHex(roof, 0.78), light = shadeHex(roof, 1.12);
     const band = (f, col, hgt) => { const m = new THREE.Mesh(hipRoofGeo(), mat(col)); m.scale.set((1 - f) * 1.035, hgt, (1 - f) * 1.035); m.position.y = -0.5 + f + hgt / 2; roofM.add(m); };
-    band(0, dark, 0.1); band(0.3, light, 0.05); band(0.52, dark, 0.045); band(0.74, light, 0.04);
-    const fin = new THREE.Mesh(sphGeo(1, 6, 4), mat('#c8a030')); fin.scale.set(0.035, 0.05, 0.035); fin.position.y = 0.5; roofM.add(fin);
+    if (opts.roofStyle === 'thatch') {   // thick straw: a deep overhanging fringe and soft layered bundles, a ridge of darker straw on top
+      const sx = (w + 1.3) / Math.SQRT2, sz = (d + 1.3) / Math.SQRT2;
+      const fr = new THREE.Mesh(hipRoofGeo(), mat(dark)); fr.scale.set(1.07, 0.16, 1.07); fr.position.y = -0.5 + 0.06; roofM.add(fr);
+      for (const [f, hg, c] of [[0.18, 0.08, light], [0.4, 0.07, roof], [0.62, 0.06, light]]) band(f, c, hg);
+      const cap = new THREE.Mesh(hipRoofGeo(), mat(shadeHex(roof, 0.6))); cap.scale.set(0.2, 0.14, 0.2); cap.position.y = 0.43; roofM.add(cap);
+      void sx; void sz;
+    } else {
+      band(0, dark, 0.1); band(0.3, light, 0.05); band(0.52, dark, 0.045); band(0.74, light, 0.04);
+      const fin = new THREE.Mesh(sphGeo(1, 6, 4), mat('#c8a030')); fin.scale.set(0.035, 0.05, 0.035); fin.position.y = 0.5; roofM.add(fin);
+    }
   }
   roofM.castShadow = true;
   roofM.receiveShadow = true;

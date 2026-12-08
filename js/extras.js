@@ -6,7 +6,7 @@
 // ============================================================================
 import * as THREE from 'three';
 import { G, Bus, log } from './config.js';
-import { biomeAt, waterLevelAt, SEGS, WB, ENEMY_SPAWNS, MAP_LABELS, heightAt, isWalkable, regionAt, roadDist, unregisterEntity, addRoadSegment, nearestRoadPoint, recolorChunks, rerouteRoadsAround, carveRoads, CITY_SITES, inCity } from './world.js';
+import { biomeAt, townLookAt, waterLevelAt, SEGS, WB, ENEMY_SPAWNS, MAP_LABELS, heightAt, isWalkable, regionAt, roadDist, unregisterEntity, addRoadSegment, nearestRoadPoint, recolorChunks, rerouteRoadsAround, carveRoads, CITY_SITES, inCity } from './world.js';
 import { openShop, openBank, registerNpcLines, hasItem, addItem } from './inventory.js';
 import { ALTARS, OBSTACLES, craftRunes, agilityObstacle, openGraceShop, bindTiara } from './skills2.js';
 import { enterMine } from './essmine.js';
@@ -128,6 +128,7 @@ function clearSpot(cx, cz, w, d, ignoreTrees = false) {
   if (!ignoreTrees && WB.W.trees.some((t) => !t.removed && t.pos.x > cx - w / 2 - 2 && t.pos.x < cx + w / 2 + 2 && t.pos.z > cz - d / 2 - 2 && t.pos.z < cz + d / 2 + 2)) return false;
   return !WB.W.buildingsMap.some((b) => cx + w / 2 + gapNow > b.x0 && cx - w / 2 - gapNow < b.x1 && cz + d / 2 + gapNow > b.z0 && cz - d / 2 - gapNow < b.z1);
 }
+const shadeHex2 = (hex, k) => '#' + new THREE.Color(hex).multiplyScalar(k).getHexString();
 /** A step away from the door, deeper into the room (so furniture never stands in a doorway). */
 const awayFromDoor = (door, k = 1) => [door === 'w' ? k : door === 'e' ? -k : 0, door === 'n' ? k : door === 's' ? -k : 0];
 function table(x, z, y) { const B = WB.B; B.box(1.4, 0.12, 0.9, '#6e4a28', x, y + 0.85, z); for (const [dx, dz] of [[-0.6, -0.35], [0.6, -0.35], [-0.6, 0.35], [0.6, 0.35]]) B.box(0.1, 0.8, 0.1, '#4e321c', x + dx, y + 0.4, z + dz); B.box(0.5, 0.45, 0.5, '#5e3e22', x, y + 0.25, z - 1.0); B.box(0.5, 0.45, 0.5, '#5e3e22', x, y + 0.25, z + 1.0); WB.blockRect(x - 0.7, z - 0.45, x + 0.7, z + 0.45); }
@@ -762,7 +763,8 @@ function clearArea(cx, cz, half) {
   for (const t of WB.W.trees) if (Math.abs(t.pos.x - cx) < half && Math.abs(t.pos.z - cz) < half) dropTree(t);
 }
 function city(cx, cz, cname) {
-  const B = WB.B, st = styleAt(cx, cz), stone = '#9a958a', stoneD = '#7e796f', H = 6.5, T = 1.8, GATE = 4.5;
+  const look = townLookAt(cx, cz);   // Falador's walls are white, Canifis' dark, Port Sarim's weathered...
+  const B = WB.B, st = styleAt(cx, cz), stone = look && look.style === 'stone' ? look.walls[0] : look && look.style === 'plank' ? '#6e665a' : '#9a958a', stoneD = shadeHex2(stone, 0.82), H = 6.5, T = 1.8, GATE = 4.5;
   const nr = nearestRoadPoint(cx, cz);
   clearArea(cx, cz, CS + 6);
   // ---- city wall that follows the ground, with a gate in the middle of each side
@@ -783,7 +785,7 @@ function city(cx, cz, cname) {
     else { wallPiece(cx + ax, cz + az, cx + bx, cz - GATE); wallPiece(cx + ax, cz + GATE, cx + bx, cz + bz); }
   }
   const tower = (tx, tz, r, hgt, col) => { const g = heightAt(tx, tz); B.cyl(r, r + 0.3, hgt + 2.5, 10, stone, tx, g + hgt / 2 - 1.2, tz); B.cyl(r + 0.4, r + 0.4, 0.6, 10, stoneD, tx, g + hgt + 0.2, tz); B.cone(r + 0.7, 3.4, 10, col, tx, g + hgt + 2.3, tz); WB.blockCircle(tx, tz, r + 0.3); };
-  const roofC = st.flat ? '#c8a060' : '#7a2a2a';
+  const roofC = st.flat ? '#c8a060' : look && look.roofs ? look.roofs[0] : '#7a2a2a';
   for (const [tx, tz] of [[-S, -S], [S, -S], [-S, S], [S, S]]) tower(cx + tx, cz + tz, 3.0, 10, roofC);
   for (const [gx, gz] of [[0, -S], [0, S], [-S, 0], [S, 0]]) for (const sgn of [-1, 1]) {
     const tx = cx + gx + (gz ? sgn * (GATE + 1.5) : 0), tz = cz + gz + (gx ? sgn * (GATE + 1.5) : 0);
@@ -909,7 +911,7 @@ function styleAt(x, z) {
   const bio = biomeAt(x, z);
   if (bio === 'frost' || bio === 'high') return { wall: ['#8a6a4a', '#7a5a3a', '#6a5a4a'], roof: ['#e8f0f6', '#dfe8f0', '#c8d4e0'] };      // frostlands: snow-capped roofs
   if (bio === 'swamp') return { wall: ['#6a5a3a', '#5a4a30', '#7a6a4a'], roof: ['#3a4a2a', '#4a5a30', '#2a3a22'] };  // swamp
-  if (bio === 'desert') return { wall: ['#d8b888', '#c8a878', '#e0c898'], roof: ['#c8a878', '#b89868', '#d8b078'], flat: true };  // desert sandstone
+  if (bio === 'desert') return { wall: ['#e0c89a', '#d4b888', '#e8d4a8'], roof: ['#f2ecdc', '#e8dcc0', '#dccca8'], flat: true };   // like Al Kharid: sandstone, flat roofs and white domes  // desert sandstone
   if (bio === 'coast') return { wall: ['#e8e0d0', '#d8d0c0', '#f0e8d8'], roof: ['#3a5a7a', '#4a6a8a', '#2a4a6a'] };    // coast: whitewashed
   if (bio === 'dusk') return { wall: ['#8a8090', '#7a7080', '#9a90a0'], roof: ['#3a2a4a', '#4a3a5a', '#2a2a3a'] };    // duskwood: slate and lilac
   if (bio === 'glim') return { wall: ['#d8c8a0', '#c8b898', '#e0d0a8'], roof: ['#2a5a5a', '#3a6a6a', '#4a3a6a'] };   // glimmerwood: teal and violet
