@@ -412,6 +412,23 @@ export async function initNetwork(mode, isRetry) {
   }
 }
 
+/** Other modules (parties, group ironman) add their own message types and player options here. */
+export const NET_HANDLERS = {};
+export const CMD_HOOKS = {};
+export const PLAYER_OPTIONS = [];
+export function netSend(msg) { return send(msg); }
+export const netId = () => myId;
+/** Ironmen stand alone; group ironmen only deal with their own group. Returns a reason, or null if allowed. */
+export function ironBlock(rp) {
+  const me = G.profile.mode || 'normal', them = (rp.profile && rp.profile.mode) || 'normal';
+  const sameGroup = me === 'group' && them === 'group' && G.profile.group && rp.profile.grp && G.profile.group.name === rp.profile.grp;
+  if (me === 'ironman') return 'You are an Ironman. You stand alone.';
+  if (me === 'group' && !sameGroup) return 'As a Group Ironman you can only trade with your own group.';
+  if (them === 'ironman') return `${rp.name} is an Ironman and stands alone.`;
+  if (them === 'group' && !sameGroup) return `${rp.name} is a Group Ironman and only trades with their group.`;
+  return null;
+}
+export const modeTag = (mode) => (mode === 'ironman' ? '<span class="iron-tag" title="Ironman">⛓</span>' : mode === 'group' ? '<span class="iron-tag gim" title="Group Ironman">⛓</span>' : '');
 function send(msg) {
   if (!transport || !transport.ready || G.mode !== 'online') return false;
   try { transport.send(msg); return true; } catch (e) { return false; }
@@ -424,7 +441,7 @@ function myProfile() {
   const b = getBonuses();
   return {
     t: 'hello', name: G.profile.username, cls: G.profile.cls, colors: G.profile.colors, gear: gearOf(G.equipment),
-    ver: CONFIG.VERSION, cb: combatLevel(), total: totalLevel(), levels: levelsSnapshot(), defB: b.def, maxHp: G.player?.maxHp || 10,
+    ver: CONFIG.VERSION, mode: G.profile.mode || 'normal', grp: (G.profile.group && G.profile.group.name) || '', cb: combatLevel(), total: totalLevel(), levels: levelsSnapshot(), defB: b.def, maxHp: G.player?.maxHp || 10,
   };
 }
 function sendHello(to) {
@@ -465,7 +482,7 @@ function handle(msg) {
     case 'mob': return sameVer(msg) && applyRemoteMobs(msg.m || []);
     case 'mdead': return sameVer(msg) && applyRemoteMobDead(msg.s | 0);
     case 'res': return sameVer(msg) && onRes(msg);
-    default: return undefined;
+    default: return NET_HANDLERS[msg.t] ? NET_HANDLERS[msg.t](msg, G.remotePlayers.get(msg.from)) : undefined;
   }
 }
 
@@ -497,7 +514,7 @@ function onHello(msg) {
     else log(`${name} is on an older version (${msg.ver}). Ask them to press Reload on the update banner, or refresh the page.`, { channel: 'system', color: '#ff9f6a' });
     Bus.emit('checkUpdate');
   }
-  rp.profile = { levels: msg.levels || {}, cb: msg.cb | 0, total: msg.total | 0, defB: msg.defB | 0, cls: msg.cls, gear: msg.gear || {} };
+  rp.profile = { mode: ['ironman', 'group'].includes(msg.mode) ? msg.mode : 'normal', grp: typeof msg.grp === 'string' ? msg.grp.slice(0, 20) : '', levels: msg.levels || {}, cb: msg.cb | 0, total: msg.total | 0, defB: msg.defB | 0, cls: msg.cls, gear: msg.gear || {} };
   rp.maxHp = msg.maxHp || 10;
   const isFriend = (G.friends || []).some((f) => f.toLowerCase() === name.toLowerCase());
   if (rp.name !== name || rp.cbShown !== rp.profile.cb || rp.friendShown !== isFriend) {
@@ -515,6 +532,7 @@ function onHello(msg) {
     sendHello(msg.from);
     refreshStatus();
   }
+  Bus.emit('peerHello', rp, isNew);
 }
 
 function createRemote(id, msg) {
@@ -535,6 +553,7 @@ function createRemote(id, msg) {
       list.push({ label: 'Trade with', target: rp.name, color: '#ffffff', fn: () => requestTrade(rp) });
       list.push({ label: 'Duel', target: rp.name, color: '#ffffff', fn: () => requestDuel(rp) });
       list.push({ label: 'Inspect', target: rp.name, color: '#ffffff', instant: true, fn: () => inspect(rp) });
+      for (const f of PLAYER_OPTIONS) { try { list.push(...(f(rp) || [])); } catch (e) { /* ignore */ } }
       if (!(G.friends || []).some((f) => f.toLowerCase() === rp.name.toLowerCase())) list.push({ label: 'Add friend', target: rp.name, color: '#ffffff', instant: true, fn: () => Bus.emit('addFriend', rp.name) });
       return list;
     },
@@ -663,6 +682,7 @@ function onDied(msg) {
 }
 function onLoot(msg) {
   if (!Array.isArray(msg.items)) return;
+  if (G.profile.mode === 'ironman' || G.profile.mode === 'group') { log('As an Ironman you leave your opponent\'s loot where it lies.', { color: '#9fe0ff' }); return; }
   let n = 0;
   for (const it of msg.items.slice(0, 28)) {
     if (!ITEMS[it.id] || ITEMS[it.id].untradeable) continue;
@@ -715,6 +735,7 @@ function inspect(rp) {
 // ---------------------------------------------------------------------------
 function requestTrade(rp) {
   if (trade) { log('You are already trading.'); return; }
+  { const why = ironBlock(rp); if (why) { log(why, { channel: 'trade', color: '#ff9f6a' }); return; } }
   send({ t: 'trade', to: rp.id, op: 'req' });
   log(`Sending trade offer to ${rp.name}...`, { channel: 'trade' });
 }
@@ -724,6 +745,7 @@ function onTrade(msg) {
   switch (msg.op) {
     case 'req':
       if (trade) { send({ t: 'trade', to: rp.id, op: 'busy' }); return; }
+      if (ironBlock(rp)) { send({ t: 'trade', to: rp.id, op: 'decline' }); return; }
       Audio.chat();
       log(`${rp.name} wishes to trade with you.`, { channel: 'trade', color: '#e49cff' });
       choose(`<b>${escapeHtml(rp.name)}</b> wishes to trade with you.`, [
@@ -859,7 +881,7 @@ export function sendChat(text) {
   text = cleanText(text);
   if (text.startsWith('/')) return command(text);
   const label = G.mode === 'online' ? `[${CONFIG.WORLD_NAME}]` : '[Solo]';
-  log(`${label} <span class="cn">${escapeHtml(G.profile.username)}:</span> ${escapeHtml(text)}`, { channel: 'public', html: true, scroll: true });
+  log(`${label} ${modeTag(G.profile.mode)}<span class="cn">${escapeHtml(G.profile.username)}:</span> ${escapeHtml(text)}`, { channel: 'public', html: true, scroll: true });
   showOverheadChat(G.player.model, text);
   send({ t: 'chat', text });
 }
@@ -868,7 +890,7 @@ function onChat(msg) {
   if (!rp) return;
   const text = cleanText(msg.text || '');
   if (!text) return;
-  log(`[${CONFIG.WORLD_NAME}] <span class="cn">${escapeHtml(rp.name)}:</span> ${escapeHtml(text)}`, { channel: 'public', html: true });
+  log(`[${CONFIG.WORLD_NAME}] ${modeTag(rp.profile.mode)}<span class="cn">${escapeHtml(rp.name)}:</span> ${escapeHtml(text)}`, { channel: 'public', html: true });
   showOverheadChat(rp.model, text);
   Audio.chat();
   const tab = document.querySelector('.chat-tab[data-ch="public"]');
@@ -886,7 +908,8 @@ function command(text) {
     case 'pos': log(`Position: ${G.player.pos.x.toFixed(1)}, ${G.player.pos.z.toFixed(1)} — ${regionAt(G.player.pos.x, G.player.pos.z).name}`, { channel: 'system' }); break;
     case 'help':
     default:
-      log('Commands: /players — list players, /pos — your location. Right-click (or long-press) players to trade, duel or inspect.', { channel: 'system' });
+      if (CMD_HOOKS[cmd.toLowerCase()]) return CMD_HOOKS[cmd.toLowerCase()](text.slice(cmd.length + 2));
+      log('Commands: /players — list players, /pos — your location, /p message — party chat, /party — party & finder. Right-click (or long-press) players to trade, duel or inspect.', { channel: 'system' });
   }
 }
 

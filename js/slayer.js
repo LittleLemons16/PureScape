@@ -31,6 +31,7 @@ function setup() {
 export function initSlayer() {
   if (initSlayer.done) return; initSlayer.done = true;
   setup();
+  Bus.on('partyKill', (type) => { const t = S().task; if (t && t.type === type) { t.left--; G.dirty = true; addXp('slayer', Math.max(3, Math.round((ENEMY_DEFS[type]?.hp || 10) / 2))); if (t.left <= 0) finish(S()); else if (t.left <= 5 || t.left % 10 === 0) log(`Slayer: ${t.left} ${nameOf(type, t.left)} to go (shared kill).`, { color: '#ff9f6a' }); } });
   Bus.on('kill', (type) => {
     const s = S(), t = s.task;
     if (!t || t.type !== type) return;

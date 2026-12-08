@@ -33,6 +33,7 @@ import { initSlayer } from './slayer.js';
 import { initDeathRules } from './deathrules.js';
 import { initFarming } from './farming.js';
 import { initSailing, updateSailing } from './sailing.js';
+import { initParty } from './party.js';
 import { initAchievements, updatePet } from './achievements.js';
 import { initQuests2 } from './quests2.js';
 import { initCloud, cloudConfigured, cloudSignedIn, cloudEmail, cloudSignUp, cloudSignIn, cloudSignOut, cloudReset, cloudSync } from './cloud.js';
@@ -756,6 +757,9 @@ function showLogin() {
     box.innerHTML = list.map((c) => `<button class="swatch ${(login.colors[key] || '') === c ? 'sel' : ''}" style="background:${c || 'repeating-linear-gradient(45deg,#555,#555 4px,#333 4px,#333 8px)'}" data-c="${c}" aria-label="${c || 'no hat'}" title="${c ? '' : 'No hat'}"></button>`).join('');
     box.querySelectorAll('.swatch').forEach((b) => b.addEventListener('click', () => { login.colors[key] = b.dataset.c; swatches(id, list, key); drawPreview(); }));
   };
+  const modes = () => { document.querySelectorAll('#acct-mode [data-am]').forEach((b) => b.classList.toggle('sel', (login.mode || 'normal') === b.dataset.am)); const h = $('acct-hint'); if (h) h.textContent = { normal: 'Trade, use the Grand Exchange and play however you like.', ironman: 'Ironman: no trading and no Grand Exchange. Everything you own, you earned yourself.', group: 'Group Ironman: like Ironman, but you can trade with your group (form it with your party) and share a group storage.' }[login.mode || 'normal']; };
+  document.querySelectorAll('#acct-mode [data-am]').forEach((b) => b.addEventListener('click', () => { Audio.click(); login.mode = b.dataset.am; modes(); }));
+  modes();
   const hatStyles = () => { document.querySelectorAll('#hat-style [data-hs]').forEach((b) => b.classList.toggle('sel', (login.colors.hatStyle || 'cap') === b.dataset.hs)); };
   document.querySelectorAll('#hat-style [data-hs]').forEach((b) => b.addEventListener('click', () => { Audio.click(); login.colors.hatStyle = b.dataset.hs; if (!login.colors.hat) login.colors.hat = HATS[0]; onName(); }));
   $('pv-left').onclick = () => { pv.yaw -= 0.8; pv.idle = 3; };
@@ -780,6 +784,8 @@ function showLogin() {
       $('login-msg').style.color = '#ffd77a';
     }
     swatches('sw-tunic', TUNICS, 'tunic'); swatches('sw-cape', CAPES, 'cape'); swatches('sw-hair', HAIRS, 'hair'); swatches('sw-hat', HATS, 'hat'); swatches('sw-skin', SKINS_C, 'skin'); swatches('sw-legs', LEGS_C, 'legs'); hatStyles();
+    if (data) login.mode = data.mode || 'normal';
+    document.querySelectorAll('#acct-mode [data-am]').forEach((b) => { b.disabled = !!data; }); modes();   // an account type is chosen once, when the character is made
     renderChars();
     drawPreview();
     fitLogin();
@@ -995,6 +1001,7 @@ function startLayout() {
 }
 
 initSkills2();   // the extra skills, items and the rune essence rock
+initParty();     // parties, party finder, shared quest credit, group ironman
 initSailing();   // the Sailing skill: ports, ships, voyages, salvage
 initFarming();   // the Farming skill: patches, seeds, real-time growth
 initDeathRules(); // gentle or classic deaths (gravestones)
@@ -1041,7 +1048,7 @@ async function enter(mode) {
     data = loadCharacter(name);
     G.profile.username = name;
     G.profile.colors = Object.assign({}, G.profile.colors, login.colors);
-    const spawn = applySave(data, data ? null : { cls: login.cls });
+    const spawn = applySave(data, data ? null : { cls: login.cls, mode: login.mode });
     if (data) G.profile.colors = Object.assign({}, G.profile.colors, login.colors);
     G.profile.username = data ? data.username : name;
     // Critical: the player, the monsters and the controls. If these fail the game cannot run.

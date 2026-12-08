@@ -155,6 +155,7 @@ function render() {
   const reqHtml = reqs.length ? `<div class="fr-sub">Friend requests</div>${reqs.map((r) => `<div class="fr-row"><span class="fr-name">${escapeHtml(r)}</span><button class="btn btn-small fr-acc" data-f="${escapeHtml(r)}">Accept</button><button class="btn btn-small fr-dec" data-f="${escapeHtml(r)}">✕</button></div>`).join('')}` : '';
   const pendHtml = pend.length ? `<div class="fr-sub">Waiting for them to accept</div>${pend.map((p) => `<div class="fr-row"><span class="fr-name">${escapeHtml(p)}</span><span class="muted">⏳ Pending</span><button class="btn btn-small fr-del" data-f="${escapeHtml(p)}" title="Cancel">✕</button></div>`).join('')}` : '';
   panel.innerHTML = `<div class="panel-title">Friends <span class="muted small">${online}/${list.length} online</span></div>
+    <button class="btn btn-small pty-open" id="fr-party">👥 Party &amp; Party Finder</button>
     <div class="fr-search"><input id="fr-input" maxlength="12" placeholder="Search player name" autocomplete="off"><button class="btn btn-small" id="fr-go">Search</button></div>
     ${res}
     ${reqHtml}
@@ -171,6 +172,7 @@ function render() {
   if (result && result.state !== 'busy') inp.value = result.name;
   const go = () => search(inp.value);
   panel.querySelector('#fr-go').onclick = go;
+  panel.querySelector('#fr-party').onclick = () => Bus.emit('openParty');
   inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') go(); });
   inp.addEventListener('keyup', (e) => e.stopPropagation());
   panel.querySelector('#fr-add')?.addEventListener('click', () => { addFriend(result.name); result = null; render(); });

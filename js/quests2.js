@@ -454,19 +454,22 @@ Bus.on('bury', () => {
     }
   }
 });
-Bus.on('kill', (type, style) => {
+Bus.on('partyKill', (type) => questKill(type, null, true));   // shared quest credit: a party or group member's kill nearby counts for you too
+Bus.on('kill', (type, style) => questKill(type, style));
+function questKill(type, style, shared) {
   for (const d of DEFS) {
     const q = G.quests[d.id];
     if (!q || q.done || q.stage < 1) continue;
     const s = cur(d);
     if (s && s.kind === 'kill' && s.mon === type && (!s.style || s.style === style)) {
+      if (shared) log(`(Shared kill from your party)`, { color: '#8ad0ff' });
       q.kc = (q.kc | 0) + 1;
       G.dirty = true;
       if (q.kc >= s.n) { log(`${d.name}: objective complete.`, { color: '#9fe0ff' }); advance(d); }
       else log(`${d.name}: ${q.kc} / ${s.n}`, { color: '#9fe0ff' });
     }
   }
-});
+}
 Bus.on('inventory', () => poll());
 
 // ---- dialogue --------------------------------------------------------------

@@ -152,6 +152,7 @@ export function buildSaveData() {
     game: CONFIG.GAME_NAME,
     username: G.profile.username,
     cls: G.profile.cls,
+    mode: G.profile.mode || 'normal', group: G.profile.group || null,
     colors: { ...G.profile.colors },
     pos: p ? { x: +(G.sailSafe || p.pos).x.toFixed(2), z: +(G.sailSafe || p.pos).z.toFixed(2) } : { ...CONFIG.SPAWN },   // never saved at sea
     hpv: 1,
@@ -231,6 +232,8 @@ export function applySave(data, fresh) {
   if (data) {
     G.profile.username = sanitizeName(data.username) || 'Adventurer';
     G.profile.cls = data.cls || 'warrior';
+    G.profile.mode = ['ironman', 'group'].includes(data.mode) ? data.mode : 'normal';
+    G.profile.group = data.group && Array.isArray(data.group.members) ? data.group : null;
     G.profile.colors = Object.assign({}, G.profile.colors, data.colors || {});
     initSkills(data.skills);
     initInventory(data.inv);
@@ -263,6 +266,7 @@ export function applySave(data, fresh) {
   initSkills(null);
   applyClassStart(fresh.cls);
   G.profile.cls = fresh.cls;
+  G.profile.mode = ['ironman', 'group'].includes(fresh.mode) ? fresh.mode : 'normal'; G.profile.group = null;
   initBank([]);
   initQuests(null);
   G.combat = { style: 0, autoRetaliate: true, autocast: null };

@@ -118,6 +118,7 @@ let modalOpen = false;
 let ui = { view: 'main', slot: 0, id: null, qty: 1, price: 1, search: '' };
 
 export function openGE() {
+  if (G.profile.mode === 'ironman' || G.profile.mode === 'group') { log('As an Ironman you cannot use the Grand Exchange. You stand alone (or with your group)!', { color: '#ff9f6a' }); return; }
   ui = { view: 'main', slot: 0, id: null, qty: 1, price: 1, search: '' };
   modalOpen = true;
   Audio.click();
