@@ -12,6 +12,7 @@ import { MASTERS } from './slayer.js';
 import { CROPS } from './farming.js';
 import { PORTS } from './sailing.js';
 import { POTIONS } from './herblore.js';
+import { constructionGuide } from './construction.js';
 
 const nm = (id) => (ITEMS[id] ? ITEMS[id].name : id);
 const uniq = (rows) => { const seen = new Set(); return rows.filter(([lv, t]) => { const k = lv + t; if (seen.has(k)) return false; seen.add(k); return true; }); };
@@ -60,6 +61,14 @@ function rowsFor(skill) {
       R.push([1, 'Farming plots at Lumhaven (west of Giles\' farm), Highmarch and Qadir: rake, compost, plant, harvest']);
       for (const c of Object.values(CROPS)) R.push([c.lvl, `Grow ${c.name.toLowerCase()} in ${c.kind === 'herb' ? 'a herb patch' : 'an allotment'} (${c.plantXp} xp to plant, ${c.harvXp} xp each harvested) — ${c.stages * c.min} minutes`]);
       break;
+    case 'construction': {
+      const { ROOMS, SPACES } = constructionGuide();
+      R.push([1, 'Your house: the house portal west of Lumhaven. Planks from the Sawmill there; bring a saw and a hammer']);
+      for (const r of Object.values(ROOMS)) if (r.cost) R.push([r.lvl, `Build a ${r.name.toLowerCase()} (${r.cost.toLocaleString('en-US')} coins)`]);
+      for (const [, [, list]] of Object.entries(SPACES)) for (const f of list) R.push([f.lvl, `Build: ${f.name}`]);
+      R.push([40, 'Magic: House Teleport takes you home']);
+      break;
+    }
     case 'herblore':
       R.push([1, 'Herb + vial of water = unfinished potion; add the second ingredient to finish it. Apothecaries by the farming plots sell vials and ingredients']);
       for (const p of POTIONS) R.push([p.lvl, `${p.name}: ${ITEMS[p.herb + '_herb']?.name || p.herb} + ${nm(p.sec)} (${p.xp} xp)`]);

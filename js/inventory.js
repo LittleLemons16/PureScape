@@ -539,6 +539,11 @@ function drawIconBase(ctx, d, qty) {
       ell(ctx, 32, 34, 15, 20, 0, c);
       ell(ctx, 27, 26, 4, 6, 0, '#fff', null);
       break;
+    case 'plank':      // a sawn board with grain lines
+      poly(ctx, [8, 38, 50, 18, 56, 28, 14, 48], c);
+      line(ctx, 14, 40, 50, 23, shade(c, -0.25), 1.5); line(ctx, 18, 43, 52, 27, shade(c, -0.25), 1.5);
+      poly(ctx, [8, 38, 14, 48, 14, 52, 8, 42], shade(c, -0.3));
+      break;
     case 'potion': {   // a round glass flask with a cork; the liquid shows how many doses are left
       const fillF = ic.empty ? 0 : (ic.doses ? ic.doses / 3 : 1);
       ell(ctx, 32, 40, 16, 16, 0, 'rgba(210,230,240,0.35)', '#3a4a52', 2);

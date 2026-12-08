@@ -1344,3 +1344,14 @@ body.mobile #pl-box { font-size: 10px; min-width: 96px; top: calc(80px + var(--s
 .lamp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 5px; }
 .lamp-sk { display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding: 5px 8px; }
 .lamp-sk small { opacity: 0.75; }
+
+/* ---- Construction ---- */
+.ho-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.ho-cell { min-height: 74px; border-radius: 8px; padding: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; font-size: 13px; }
+.ho-cell.built { background: rgba(160, 122, 72, 0.35); border: 1px solid #a07a48; }
+.ho-cell.empty { background: rgba(0, 0, 0, 0.25); border: 1px dashed #777; }
+.ho-cell.none { background: rgba(0, 0, 0, 0.12); }
+.ho-cell select { width: 100%; padding: 3px; background: #1b1b22; color: #eee; border: 1px solid #555; border-radius: 5px; font-size: 12px; }
+.saw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; }
+.saw-btn { display: flex; align-items: center; gap: 8px; text-align: left; }
+.saw-btn img { width: 32px; height: 32px; }

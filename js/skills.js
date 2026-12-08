@@ -259,6 +259,7 @@ function skillHint(id) {
     crafting: 'Tan cowhides into leather (Needle + thread), then make boots (7), cowls (9), bodies (14) and chaps (18).',
     runecrafting: 'Wizard Orrin at the Runecrafting Circle teleports you to the Rune Essence Mine. Carry an altar\'s talisman (or wear its tiara) and craft the essence into runes there. Higher levels make more runes per essence.',
     slayer: 'Visit a Slayer master (Turael in Lumhaven, Mazchna in Highmarch) for a monster-hunting task. Every kill gives Slayer XP; finishing a task gives Slayer points to spend on rewards.',
+    construction: 'Build your own house: rooms for coins, furniture from planks. Useful rooms: kitchen, workshop (bank chest!), chapel altar, portal chamber, restoration pools. House portal west of Lumhaven.',
     herblore: 'Mix herbs with vials of water and a second ingredient to make potions that boost your stats, restore prayer or heal. Apothecaries sell the ingredients.',
     sailing: 'Sail your own ship between the ports of the Sapphire Sea. Trim the sails, patch leaks and salvage wreckage on the way.',
     farming: 'Grow crops and herbs in the farming plots (Lumhaven, Highmarch, Qadir). They grow in real time, even offline, and never die.',

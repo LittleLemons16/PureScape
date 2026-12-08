@@ -13,6 +13,7 @@ import { ALTARS, OBSTACLES, craftRunes, agilityObstacle, openGraceShop, bindTiar
 import { enterMine } from './essmine.js';
 import { addFarmSite, gardenerActions } from './farming.js';
 import { buildPorts } from './sailing.js';
+import { buildHouseArea } from './construction.js';
 import { MASTERS, getTask, checkTask, cancelTask, openSlayerRewards, openAdventureLog } from './slayer.js';
 import { cylGeo, coneGeo } from './player.js';
 import { addSpinner } from './realms.js';
@@ -1438,7 +1439,14 @@ export function buildExtras() {
       for (let r = 1; r <= 16 && !best; r += 1) for (let k = 0; k < 16 && !best; k++) { const x = sp.pos.x + Math.sin(k * 0.3927) * r, z = sp.pos.z + Math.cos(k * 0.3927) * r; if (wet(x, z) && bankNear(x, z)) best = [x, z]; }
       if (best) { sp.pos.x = best[0]; sp.pos.z = best[1]; sp.home = { x: best[0], z: best[1] }; sp.group.position.x = best[0]; sp.group.position.z = best[1]; }
     } }
-  WB.withRng(5150, () => buildPorts({ joinRoad, clearTreesIn, MAP_LABELS, registerNpcLines }));   // the Sailing ports (after every town exists, so their roads never reshape a town)
+  WB.withRng(5150, () => buildPorts({ joinRoad, clearTreesIn, MAP_LABELS, registerNpcLines }));
+  WB.withRng(5151, () => {      // the house portal, the Estate Agent and the Sawmill, a short walk west of Lumhaven
+    const at = landmarkSpot(-36, -24, 20, 14, 70); if (!at) return;
+    clearTreesIn(at[0], at[1] + 3, 11, 8); WB.addFlatZone(at[0], at[1] + 2, 10, heightAt(at[0], at[1]));
+    buildHouseArea(at, { registerNpcLines, joinRoad, heightAt });
+    WB.W.buildingsMap.push({ x0: at[0] - 3, z0: at[1] - 1, x1: at[0] + 3, z1: at[1] + 1, color: '#c8a060' });
+    MAP_LABELS.push({ name: '🏠 House portal', x: at[0], z: at[1] - 4, t: 'lm', min: 0.6 });
+  });   // the Sailing ports (after every town exists, so their roads never reshape a town)
   WB.blockInteriorProps();   // furniture inside houses is solid (runs after every house is furnished)
   tidySpawns();
   ensureBosses();           // optional world bosses must never be lost to the clean-up passes (runs after every town, market and village exists)
