@@ -998,6 +998,25 @@ function openImport() {
   }, { cls: 'small' });
 }
 
+/** A one-time "What's new" window for returning players: every new thing to try and where to find it. */
+function showNews() {
+  if (!G.started || G.settings.seenNews === 'n3') return;
+  G.settings.seenNews = 'n3'; saveSettings();
+  const R = [
+    ['🌱', 'Farming', 'Farming plots west of Lumhaven, by Highmarch and by Qadir. Crops grow while you are away and never die.'],
+    ['⚗️', 'Herblore', 'Herbs + vials of water + an ingredient make potions. Apothecaries stand by every farming plot.'],
+    ['⛵', 'Sailing', 'Six ports round the coast. Charter a trip, or sail yourself: trim sails, patch leaks, salvage wreckage, beat pirates.'],
+    ['🔨', 'Construction', 'Your own house! The house portal, Estate Agent and Sawmill are west of Lumhaven.'],
+    ['🏮', 'Lantern Siege', 'A team minigame east of Lumhaven. Earn points for the Lantern Warden set.'],
+    ['🌊', 'The Sunken Vault', 'A raid for 1-5 players, north-east of Greymantle. Combat 60+ recommended.'],
+    ['👥', 'Parties', 'Right-click a player to invite them, or use Friends → Party Finder. Quest and Slayer kills are shared.'],
+    ['📒', 'Diaries & trails', 'Achievement diaries in the Quests tab. Scroll boxes can start treasure trails.'],
+    ['🎉', 'Events', 'Friendly random visitors bring gifts, and seasonal events come and go (Winterfest in December!).'],
+  ];
+  openModal("✨ What's new in PureScape", (body) => {
+    body.innerHTML = `<div class="news-list">${R.map(([i, t, d]) => `<div class="news-row"><span class="news-ic">${i}</span><span><b>${t}</b><br><small>${d}</small></span></div>`).join('')}</div><p class="muted small">New places are marked on the world map. Every skill's guide (click it in the Skills tab) lists what each level unlocks.</p>`;
+  });
+}
 /** Every session begins the same way: no pop-ups open and the side panel folded away (click a tab to open it); phones also fold the chat. */
 function startLayout() {
   closeModal(true); closeDialogue(); hideContextMenu();
@@ -1101,6 +1120,7 @@ async function enter(mode) {
       log('Visit the Quest Board in the courtyard to start your adventure. Tap the 📊 tab to see your skills.', { color: '#bfe0ff' });
     } else log(`Your progress was loaded. Total play time: ${Math.floor(G.playTime / 60)} minutes.`, { color: '#bfe0ff' });
   });
+  safe('What\'s new', () => { if (data && G.settings.seenNews !== 'n3') setTimeout(showNews, 2500); });
   safe('Save', () => saveGame('event'));
   try { (await import('./gathering.js')).registerToolActs(); } catch (e) { console.error('[start-up] tool actions failed', e); }
   try { initFriends(); } catch (e) { console.error('[start-up] friends failed', e); }

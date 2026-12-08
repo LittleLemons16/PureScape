@@ -141,6 +141,7 @@ export function buildHouseShell() {
   // the plot: a floor level for the whole house (used by the walk grid), hidden until you are inside
   WB.decks.push({ x0: HOUSE.ox, x1: X1, z0: HOUSE.oz, z1: Z1, y: FY });
   WB.setRect(HOUSE.ox, HOUSE.oz, X1, Z1, 0);
+  WB.W.mapFloors.push({ x0: HOUSE.ox, z0: HOUSE.oz, x1: X1, z1: Z1, color: '#5a4a38' });
   DUNGEON_ZONES.push({ id: HOUSE.id, name: HOUSE.name, dark: 0.12, x0: HOUSE.ox - 2, x1: X1 + 2, z0: HOUSE.oz - 2, z1: Z1 + 2 });
 }
 function box(g, w, h, d, col, x, y, z, ry = 0, basic) {

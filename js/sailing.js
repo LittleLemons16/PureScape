@@ -181,6 +181,7 @@ function startVoyage(from, to) {
   G.sailSafe = landing(from);
   voy = { from, to, pts, seg: 1, along: 0, total, travelled: 0, ship, x: pts[0].x, z: pts[0].z, rot: Math.atan2(pts[1].x - pts[0].x, pts[1].z - pts[0].z), boost: 0, trimCd: 0, leak: null, nextLeak: 18 + Math.random() * 10, nextSalvage: 3, salvage: [], t: 0, slow: 1 };
   p.stopActions?.(); p.stopMoving?.(); p.ride = { x: voy.x, y: WATER_LEVEL + 1, z: voy.z, rot: voy.rot };
+  import('./controls.js').then((c) => { if (!c.cam || !voy) return; voy.camWas = c.cam.dist; if (c.cam.dist < 16) { c.cam.maxDist = Math.max(c.cam.maxDist || 0, 18); c.cam.dist = 16; } }).catch(() => {});   // pull the camera back so the sail never fills the screen
   buildHud();
   Audio.click?.();
   log(`You take the helm and set sail for ${to.name}. Trim the sails for speed, patch leaks, and click wreckage to salvage it.`, { color: '#9fe0ff' });
@@ -269,6 +270,7 @@ function endVoyage(arrived, msg, stay) {
   WB.scene.remove(v.ship); endDanger(v, true);
   for (const s of v.salvage) { WB.scene.remove(s.mesh); unregisterEntity(s.ent); }
   $('sail-hud')?.classList.add('hidden');
+  if (v.camWas) import('./controls.js').then((c) => { if (c.cam) c.cam.dist = v.camWas; }).catch(() => {});
   const p = G.player; G.sailSafe = null;
   if (p) {
     p.ride = null;

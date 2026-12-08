@@ -140,6 +140,7 @@ function tick() {
   const now = regionAt(G.player.pos.x, G.player.pos.z).dungeonId === A.id;
   if (now !== inside) { inside = now; for (const o of meshes) o.visible = now; }
   if (beaconMesh && inside) { beaconMesh.scale.setScalar(S ? 0.4 + 0.6 * Math.max(0, S.beacon / S.max) : 1); beaconMesh.material.opacity = 0.6 + Math.sin(G.time * 3) * 0.2; }
+  if (!S && now && !G.player.dead) { log('The siege is over. You are taken back to the Siege Sergeant.', { color: '#9fe0ff' }); let x = LOBBY.x, z = LOBBY.z + 3; for (let r = 0; r < 8 && !isWalkable(x, z); r++) z += 0.8; G.player.teleport(x, z); return; }   // logged back in inside an old siege
   if (!S || S.ended) return;
   if (!now && S.wave > 0) { log('You left the siege.', { color: '#ff9f6a' }); clearMobs(); S = null; hideHud(); return; }
   const alive = S.mobs.filter((e) => !e.dead);

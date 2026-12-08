@@ -148,7 +148,7 @@ function tick() {
   if (!G.started || !G.player) return;
   const p = G.player, here = regionAt(p.pos.x, p.pos.z).dungeonId === V.id;
   if (here !== inside) { inside = here; for (const o of meshes) o.visible = here && !(o.userData && o.userData.open); }
-  if (!S) return;
+  if (!S) { if (here && !p.dead) { log('The vault is quiet now. You climb back out.', { color: '#9fe0ff' }); leave(); } return; }   // logged back in inside an old raid
   if (!here) { if (!S.done) log('You leave the Sunken Vault. The raid is over.', { color: '#ff9f6a' }); clear(); S = null; sealAll(); return; }
   if (S.done) return;
   const alive = S.mobs.filter((e) => !e.dead);

@@ -14,7 +14,7 @@ import { G, Bus, log, popText, escapeHtml } from './config.js';
 import { Audio } from './audio.js';
 import { SKILLS, addXp, getLevel } from './skills.js';
 import { defItem, ITEMS, ITEM_ACTS, addItem, removeItem, canAdd, countItem, hasItem, openModal, closeModal, talk, choose, closeDialogue } from './inventory.js';
-import { WB, groundY, isWalkable, registerEntity, unregisterEntity, syncProxy } from './world.js';
+import { WB, groundY, isWalkable, registerEntity, unregisterEntity, syncProxy, regionAt } from './world.js';
 import { createHumanoid, setHumanoidGear, animateModel } from './player.js';
 import { showOverheadChat } from './network.js';
 
@@ -51,7 +51,8 @@ function eventTick() {
   if (!nextEventAt) nextEventAt = G.playTime + EVENT_GAP();
   if (visitor) { if (G.time > visitor.until) { showOverheadChat(visitor.model, 'Oh well. Goodbye!'); dismiss(true); } return; }
   if (G.playTime < nextEventAt) return;
-  if (G.player.ride || G.time < (G.player.inCombatUntil || 0) || document.querySelector('.modal:not(.hidden)')) return;   // never in the middle of things
+  if (G.player.ride || G.time < (G.player.inCombatUntil || 0) || !document.getElementById('modal-backdrop')?.classList.contains('hidden')) return;   // never in the middle of things
+  if (regionAt(G.player.pos.x, G.player.pos.z).dungeon) return;                       // nor in your house, a dungeon, the siege or the raid
   spawnVisitor(VISITORS[Math.floor(Math.random() * VISITORS.length)]);
 }
 export function spawnVisitor(v) {
@@ -220,3 +221,4 @@ function talkHost(model) {
   talk([...s.story.map((t) => [s.host, t]), [s.host, `You have found ${st.found.length} of ${s.n}. Still missing: near ${hint.join(', ')}. They glow, so look for a little light on your minimap too.`]]);
 }
 export const _season = () => season;
+export const _evState = () => ({ nextEventAt, playTime: G.playTime, visitor: !!visitor });   // (for tests)
