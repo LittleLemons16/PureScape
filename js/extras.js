@@ -6,7 +6,7 @@
 // ============================================================================
 import * as THREE from 'three';
 import { G, Bus, log } from './config.js';
-import { biomeAt, SEGS, WB, ENEMY_SPAWNS, MAP_LABELS, heightAt, isWalkable, regionAt, roadDist, unregisterEntity, addRoadSegment, nearestRoadPoint, recolorChunks, rerouteRoadsAround, carveRoads, CITY_SITES, inCity } from './world.js';
+import { biomeAt, waterLevelAt, SEGS, WB, ENEMY_SPAWNS, MAP_LABELS, heightAt, isWalkable, regionAt, roadDist, unregisterEntity, addRoadSegment, nearestRoadPoint, recolorChunks, rerouteRoadsAround, carveRoads, CITY_SITES, inCity } from './world.js';
 import { openShop, openBank, registerNpcLines, hasItem, addItem } from './inventory.js';
 import { ALTARS, OBSTACLES, craftRunes, agilityObstacle, openGraceShop, bindTiara } from './skills2.js';
 import { enterMine } from './essmine.js';
@@ -1183,6 +1183,17 @@ export function buildExtras() {
     ] });
     MAP_LABELS.push({ name: m.name + ' (Slayer master)', x, z: z - 3, t: 'svc', min: 1.2 });
   }
+  // no trees standing in water
+  for (const t of [...WB.W.trees]) if (!t.removed) { const wl = waterLevelAt(t.pos.x, t.pos.z); if (wl !== null && heightAt(t.pos.x, t.pos.z) < wl - 0.2) dropTree(t); }
+  // every fishing spot must have dry, walkable bank within reach (spots by cliffs or ice are moved to the nearest good water)
+  { const bankNear = (x, z) => { for (let a = 0; a < 12; a++) for (const d of [2.5, 3.5, 4.3]) { const bx = x + Math.sin(a * 0.5236) * d, bz = z + Math.cos(a * 0.5236) * d; if (isWalkable(bx, bz)) return true; } return false; };
+    const wet = (x, z) => { const wl = waterLevelAt(x, z); return wl !== null && heightAt(x, z) < wl - 0.3; };
+    for (const sp of WB.W.spots) {
+      if (sp.spotType === 'ice' || bankNear(sp.pos.x, sp.pos.z)) continue;
+      let best = null;
+      for (let r = 1; r <= 16 && !best; r += 1) for (let k = 0; k < 16 && !best; k++) { const x = sp.pos.x + Math.sin(k * 0.3927) * r, z = sp.pos.z + Math.cos(k * 0.3927) * r; if (wet(x, z) && bankNear(x, z)) best = [x, z]; }
+      if (best) { sp.pos.x = best[0]; sp.pos.z = best[1]; sp.home = { x: best[0], z: best[1] }; sp.group.position.x = best[0]; sp.group.position.z = best[1]; }
+    } }
   WB.blockInteriorProps();   // furniture inside houses is solid (runs after every house is furnished)
   tidySpawns();
   ensureBosses();           // optional world bosses must never be lost to the clean-up passes (runs after every town, market and village exists)

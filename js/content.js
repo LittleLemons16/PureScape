@@ -199,6 +199,10 @@ const tiers = ['bronze', 'iron', 'steel', 'mithril'];
 SHOPS.armoury.stock.push(...tiers.flatMap((t) => [`${t}_dagger`, `${t}_mace`, `${t}_spear`, `${t}_battleaxe`]), 'steel_greatsword', 'mithril_greatsword', 'studded_body', 'studded_chaps', 'studded_cowl');
 SHOPS.general.stock.push('oak_crossbow', 'bronze_bolt', 'iron_bolt', 'apprentice_wand');
 SHOPS.frontier.stock.push('steel_crossbow', 'steel_bolt', 'mithril_bolt', 'mithril_spear', 'mithril_battleaxe', 'adept_wand');
+// (audit: these could not be got anywhere) higher crossbows, bolts and the Drakescale set
+SHOPS.frontier.stock.push('mithril_crossbow', 'adamant_crossbow', 'adamant_bolt', 'drakescale_coif', 'drakescale_body', 'drakescale_chaps', 'drakescale_boots');
+for (const [mon, list] of [['ice_troll', [['rune_bolt', 10, 30, 0.12], ['rune_crossbow', 1, 1, 0.015]]], ['crystal_golem', [['rune_bolt', 15, 40, 0.15], ['rune_crossbow', 1, 1, 0.02]]], ['fire_elemental', [['rune_bolt', 20, 50, 0.18], ['rune_crossbow', 1, 1, 0.025]]]])
+  if (ENEMY_DEFS[mon] && ENEMY_DEFS[mon].drops) (ENEMY_DEFS[mon].drops.table = ENEMY_DEFS[mon].drops.table || []).push(...list);
 SHOPS.magic.stock.push('apprentice_wand', 'adept_wand', 'battlestaff', 'death_rune', 'mystic_hat', 'mystic_top', 'mystic_bottom', 'mystic_boots');
 
 // ---------------------------------------------------------------------------

@@ -21,6 +21,7 @@ import { initTiles, updateTiles } from './tiles.js';
 import { initWeather, updateWeather } from './weather.js';
 import { fx as fxOpts, applyFx, initFxLights, updateFxLights, setFxApplyHook, openGraphicsSettings } from './hdfx.js';
 import { updateAttention } from './attention.js';
+import { updateAmbient } from './ambient.js';
 import { updatePureLite, pl, plOn, setPL, PL_FEATURES } from './purelite.js';
 import { renderFriendsTab, friendsTabHidden, initFriends, renderMenuFriends } from './friends.js';
 import './content.js';
@@ -1446,7 +1447,7 @@ function frame() {
     updateWorld(dt, nightF);
     updateCombat(dt);
     updateNetwork(dt);
-    try { updatePureLite(dt); updateTiles(dt); updateAttention(); updateFxLights(dt); updateWeather(dt, camera.position.x, camera.position.y, camera.position.z); } catch (e) { /* cosmetic */ }
+    try { updatePureLite(dt); updateAmbient(dt, nightF); updateTiles(dt); updateAttention(); updateFxLights(dt); updateWeather(dt, camera.position.x, camera.position.y, camera.position.z); } catch (e) { /* cosmetic */ }
     updateDayNight(dt);
     G.fx.update(dt);
     updateHud(dt);

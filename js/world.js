@@ -1826,6 +1826,7 @@ function building(cx, cz, w, d, h, wall, roof, door, opts = {}) {
   if (opts.chimney) {
     const cxp = opts.chimneyAt ? opts.chimneyAt[0] : x1 - 1.2, czp = opts.chimneyAt ? opts.chimneyAt[1] : z0 + 1.2, top = y + h + rh / 2 + 0.6 + (rh + 1.6) / 2;
     if (opts.smelter) W.smeltStack = { x: cxp, y: top + 0.35, z: czp };      // the furnace chimney: smoke rises here while smelting
+    else (W.chimneys = W.chimneys || []).push([cxp, top + 0.4, czp]);        // houses: a thin curl of hearth smoke (ambient.js)
     B.box(0.8, rh + 1.6, 0.8, '#6a6a6a', cxp, y + h + rh / 2 + 0.6, czp);
     B.box(1.0, 0.18, 1.0, '#4a4a4a', cxp, top + 0.05, czp);
     B.box(0.6, 0.06, 0.6, '#1a1a1a', cxp, top + 0.16, czp);
@@ -3177,6 +3178,7 @@ function moveFishSpot(s, i, slot, first) {
   else { nx = s.home.x + (hrand(i, slot, 3) - 0.5) * 10; nz = s.home.z + (hrand(i, slot, 4) - 0.5) * 10; }
   const wl = waterLevelAt(nx, nz);
   if (wl === null || heightAt(nx, nz) > wl - 0.1) return;            // only move onto open water
+  { let bank = false; for (let a = 0; a < 12 && !bank; a++) for (const d of [2.5, 3.5, 4.3]) if (isWalkable(nx + Math.sin(a * 0.5236) * d, nz + Math.cos(a * 0.5236) * d)) { bank = true; break; } if (!bank) return; }   // and only where you can stand on the bank and reach it
   if (Math.hypot(nx - s.pos.x, nz - s.pos.z) < 1) return;
   s.pos.set(nx, s.pos.y, nz);
   s.group.position.set(nx, s.group.position.y, nz);
