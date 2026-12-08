@@ -13,6 +13,7 @@ import { SKILLS, SKILL_BY_ID, addXp, getLevel } from './skills.js';
 import { defItem, ITEMS, addItem, canAdd, openModal, closeModal } from './inventory.js';
 import { WB, heightAt, isWalkable, WATER_LEVEL, HALF, registerEntity, unregisterEntity } from './world.js';
 import { CROPS } from './farming.js';
+import { diaryDone } from './diaries.js';
 
 // id, name, sailing level, a town to start from and a point out at sea in the port's direction
 const PORT_DEFS = [
@@ -104,7 +105,7 @@ function landing(port) {
   return (port.land = { x: bx, z: bz });
 }
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const fare = (a, b) => 20 + Math.round(routeLength(a, b) / 8);
+const fare = (a, b) => Math.round((20 + Math.round(routeLength(a, b) / 8)) * (diaryDone('coast', 1) ? 0.5 : 1));
 function openPorts(from, mode) {
   const lvl = getLevel('sailing');
   openModal(mode === 'sail' ? '⛵ Sail a ship' : '⚓ Charter a passage', (body) => {
@@ -150,7 +151,7 @@ function route(a, b) {
   return pts;
 }
 function routeLength(a, b) { const r = route(a, b); let L = 0; for (let i = 1; i < r.length; i++) L += dist(r[i - 1], r[i]); return L; }
-const speedFor = () => (20 + getLevel('sailing') * 0.22) * (G.equipment?.head?.id === 'captains_hat' ? 1.05 : 1);
+const speedFor = () => (20 + getLevel('sailing') * 0.22) * (G.equipment?.head?.id === 'captains_hat' ? 1.05 : 1) * (diaryDone('coast', 2) ? 1.1 : 1);
 const voyageXp = (len) => Math.round(len * 0.1 * (1 + getLevel('sailing') / 50));
 
 // ---- the voyage --------------------------------------------------------------------------------------

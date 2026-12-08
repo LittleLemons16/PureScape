@@ -16,6 +16,7 @@ import { WB, DUNGEON_ZONES, groundY, isWalkable, registerEntity, unregisterEntit
 import { ENEMY_DEFS, createEnemy } from './combat.js';
 import { NET_HANDLERS, netSend } from './network.js';
 import { partyState } from './party.js';
+import { diaryDone } from './diaries.js';
 
 const A = { id: 'siege', name: 'Lantern Siege', cx: -760, cz: -760, half: 26 };
 const FY = 0.6, WAVES = 5;
@@ -125,7 +126,7 @@ function clearMobs() {
 }
 function end(won) {
   if (!S || S.ended) return; S.ended = true;
-  const pts = Math.min(60, (won ? 20 : 6) + S.kills * 2 + (S.wave - 1) * 3);
+  const pts = Math.round(Math.min(60, (won ? 20 : 6) + S.kills * 2 + (S.wave - 1) * 3) * (diaryDone('highmarch', 2) ? 1.1 : 1));
   G.ach = G.ach || {}; const st = (G.ach.siege = G.ach.siege || { pts: 0, wins: 0, games: 0 });
   st.pts += pts; st.games++; if (won) st.wins++; G.dirty = true;
   clearMobs();

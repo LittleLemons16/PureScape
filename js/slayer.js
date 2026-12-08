@@ -5,6 +5,7 @@
 // Adventure log: a collection log of every item you have ever found, and your kill counts.
 // ============================================================================
 import { G, Bus, log, popText, escapeHtml, formatNum } from './config.js';
+import { diaryDone } from './diaries.js';
 import { Audio } from './audio.js';
 import { SKILLS, SKILL_BY_ID, getLevel, addXp, combatLevel } from './skills.js';
 import { ITEMS, ITEM_ACTS, defItem, addItem, canAdd, openModal, closeModal, getIcon, slotHtml, countItem, removeItem } from './inventory.js';
@@ -47,6 +48,7 @@ export function initSlayer() {
 function finish(s) {
   const t = s.task; s.task = null; s.done++; s.streak++;
   let pts = { turael: 10, mazchna: 20 }[t.master] || 10;
+  if (diaryDone('frost', 2)) pts += 2;
   if (s.streak % 10 === 0) pts *= 5; else if (s.streak % 5 === 0) pts *= 2;   // like the old game: streak bonuses on the 5th and 10th
   s.points += pts; addXp('slayer', 60 + t.total);
   Audio.questComplete?.(); popText(`Task complete! +${pts} Slayer points`);

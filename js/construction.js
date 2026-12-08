@@ -18,6 +18,7 @@ import { defItem, ITEMS, ITEM_ACTS, BELT, SHOPS, addItem, removeItem, countItem,
 import { WB, DUNGEON_ZONES, regionAt, isWalkable, registerEntity, unregisterEntity } from './world.js';
 import { startCook } from './gathering.js';
 import { registerSpells } from './combat.js';
+import { diaryDone } from './diaries.js';
 
 const FY = 0.6, R = 12, N = 3;
 export const HOUSE = { id: 'house', name: 'Your house', ox: 236, oz: 724, portal: { x: -30, z: -30 } };
@@ -262,7 +263,7 @@ function openBuild(kind, key, k) {
       if (!Object.entries(f.planks).every(([id, n]) => countItem(id) >= n)) return log(`You need ${Object.entries(f.planks).map(([id, n]) => `${n} ${ITEMS[id].name.toLowerCase()}s`).join(' and ')}.`, { color: '#ff6060' });
       for (const [id, n] of Object.entries(f.planks)) removeItem(id, n);
       ST().furn[`${key}:${k}`] = f.id; G.dirty = true;
-      const xp = plankXp(f.planks); addXp('construction', xp); G.player?.triggerAnim?.('smash'); Audio.click?.();
+      const xp = Math.round(plankXp(f.planks) * (diaryDone('desert', 2) ? 1.1 : 1)); addXp('construction', xp); G.player?.triggerAnim?.('smash'); Audio.click?.();
       log(`You build ${/^[aeiou]/i.test(f.name) ? 'an' : 'a'} ${f.name.toLowerCase()}. (+${xp} Construction XP)`, { color: '#6fe08a' });
       closeModal(); build();
     }));

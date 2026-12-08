@@ -1736,11 +1736,12 @@ export function renderQuests() {
   }
   html += '</div>';
   const active = (G.trackedQuest && QUEST_BY_ID[G.trackedQuest] && !G.quests[G.trackedQuest]?.done && QUEST_BY_ID[G.trackedQuest]) || nextQuest();
-  html += '<div style="margin:6px 0"><button class="btn btn-small" id="open-ach">🏆 Achievements</button> <button class="btn btn-small" id="open-clog">📖 Adventure log</button></div>';
+  html += '<div style="margin:6px 0"><button class="btn btn-small" id="open-ach">🏆 Achievements</button> <button class="btn btn-small" id="open-clog">📖 Adventure log</button> <button class="btn btn-small" id="open-diary">📒 Diaries</button></div>';
   html += `<div class="quest-tracker-hint muted small">${active ? 'Tracking: ' + escapeHtml(active.name) : 'Visit the Quest Board in the courtyard.'}</div>`;
   panel.innerHTML = html;
   panel.querySelector('#open-ach')?.addEventListener('click', () => { Audio.click(); import('./achievements.js').then((m) => m.openAchievements()); });
   panel.querySelector('#open-clog')?.addEventListener('click', () => { Audio.click(); import('./slayer.js').then((m) => m.openAdventureLog()); });
+  panel.querySelector('#open-diary')?.addEventListener('click', () => { Audio.click(); import('./diaries.js').then((m) => m.openDiaries()); });
   panel.querySelectorAll('[data-track]').forEach((b) => b.addEventListener('click', () => { Audio.click(); trackQuest(b.dataset.track); }));
   panel.querySelectorAll('.quest-item').forEach((b) => b.addEventListener('click', () => { openQuest = openQuest === b.dataset.q ? null : b.dataset.q; Audio.click(); renderQuests(); }));
   updateQuestTracker();

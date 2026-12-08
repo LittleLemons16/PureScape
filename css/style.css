@@ -1362,3 +1362,13 @@ body.mobile #pl-box { font-size: 10px; min-width: 96px; top: calc(80px + var(--s
 #siege-hud .sg-bar { height: 9px; margin: 6px 0 4px; border-radius: 5px; background: rgba(0,0,0,0.5); overflow: hidden; }
 #siege-hud .sg-bar i { display: block; height: 100%; background: linear-gradient(90deg, #e0802a, #ffd86a); }
 #siege-hud .sg-sub { opacity: 0.8; font-size: 12px; }
+
+/* ---- Achievement diaries ---- */
+.dy-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.dy-tabs .on { background: #6a4a1a; border-color: #d8a040; }
+.dy-tier { margin: 6px 0; padding: 6px 8px; background: rgba(0,0,0,0.25); border-radius: 8px; }
+.dy-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.dy-head .btn, .dy-ok { margin-left: auto; }
+.dy-ok { color: #6fe08a; font-weight: bold; }
+.dy-task { font-size: 13px; padding: 1px 0; color: #c8c0b0; }
+.dy-task.ok { color: #6fe08a; }

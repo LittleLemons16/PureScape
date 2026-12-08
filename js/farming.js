@@ -16,6 +16,7 @@ import { Audio } from './audio.js';
 import { SKILLS, SKILL_BY_ID, addXp, getLevel } from './skills.js';
 import { defItem, ITEMS, BELT, SHOPS, addItem, removeItem, countItem, hasItem, canAdd, openModal, closeModal, getIcon, openShop } from './inventory.js';
 import { WB, groundY, registerEntity } from './world.js';
+import { diaryDone } from './diaries.js';
 
 // id: [kind, name, level, stages, minutes per stage, plant xp, harvest xp, seed value, produce value, heal, produce colour, leaf colour]
 const C = [
@@ -173,7 +174,7 @@ function finishWork(pt, kind, arg) {
     s.c = null; s.t = 0; s.comp = 0; s.left = 0; log('You dig up the patch. It is clear for new seeds.');
   } else if (kind === 'harvest') {
     const c = CROPS[s.c]; if (!c) return;
-    if (!s.left) s.left = (c.kind === 'herb' ? 3 + Math.floor(Math.random() * (2 + getLevel('farming') / 30)) : 3 + Math.floor(Math.random() * (3 + getLevel('farming') / 20))) + (s.comp || 0) * (c.kind === 'herb' ? 1 : 2);
+    if (!s.left) s.left = (c.kind === 'herb' ? 3 + Math.floor(Math.random() * (2 + getLevel('farming') / 30)) : 3 + Math.floor(Math.random() * (3 + getLevel('farming') / 20))) + (s.comp || 0) * (c.kind === 'herb' ? 1 : 2) + (diaryDone('lumhaven', 2) ? 1 : 0);
     let got = 0;
     while (s.left > 0 && canAdd(c.out)) { addItem(c.out, 1); s.left--; got++; }
     if (got) { addXp('farming', c.harvXp * got); popText(`+${got} ${c.name}`); }

@@ -35,6 +35,7 @@ import { initFarming } from './farming.js';
 import { initHerblore } from './herblore.js';
 import { initConstruction } from './construction.js';
 import { initSiege } from './siege.js';
+import { initDiaries } from './diaries.js';
 import { initSailing, updateSailing } from './sailing.js';
 import { initParty } from './party.js';
 import { initEvents, updateEvents } from './events.js';
@@ -1009,6 +1010,7 @@ initEvents();    // kind random events and seasonal events
 initParty();     // parties, party finder, shared quest credit, group ironman
 initSailing();   // the Sailing skill: ports, ships, voyages, salvage
 initFarming();   // the Farming skill: patches, seeds, real-time growth
+initDiaries();   // achievement diaries per region
 initSiege();     // the Lantern Siege team minigame
 initConstruction(); // Construction and your own house
 initHerblore();  // Herblore: potions and boosts (after Farming: it uses the herbs)
