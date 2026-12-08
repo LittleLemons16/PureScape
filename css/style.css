@@ -1339,3 +1339,8 @@ body.mobile #pl-box { font-size: 10px; min-width: 96px; top: calc(80px + var(--s
 .iron-tag.gim { color: #6fe08a; }
 .acct-row .btn:disabled { opacity: 0.5; }
 .acct-hint { margin: -2px 0 6px; min-height: 1em; }
+
+/* ---- Random events ---- */
+.lamp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 5px; }
+.lamp-sk { display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding: 5px 8px; }
+.lamp-sk small { opacity: 0.75; }

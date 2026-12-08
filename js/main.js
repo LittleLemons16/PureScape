@@ -34,6 +34,7 @@ import { initDeathRules } from './deathrules.js';
 import { initFarming } from './farming.js';
 import { initSailing, updateSailing } from './sailing.js';
 import { initParty } from './party.js';
+import { initEvents, updateEvents } from './events.js';
 import { initAchievements, updatePet } from './achievements.js';
 import { initQuests2 } from './quests2.js';
 import { initCloud, cloudConfigured, cloudSignedIn, cloudEmail, cloudSignUp, cloudSignIn, cloudSignOut, cloudReset, cloudSync } from './cloud.js';
@@ -1001,6 +1002,7 @@ function startLayout() {
 }
 
 initSkills2();   // the extra skills, items and the rune essence rock
+initEvents();    // kind random events and seasonal events
 initParty();     // parties, party finder, shared quest credit, group ironman
 initSailing();   // the Sailing skill: ports, ships, voyages, salvage
 initFarming();   // the Farming skill: patches, seeds, real-time growth
@@ -1232,6 +1234,7 @@ function renderSettings() {
       ])}
       ${sec('rules', '⚰️', 'Game rules', [
         row('Deaths', ['gentle', 'classic'].map((k) => `<button class="btn btn-small ${on((G.settings.deathRule || 'gentle') === k)}" data-death="${k}">${k === 'gentle' ? 'Gentle' : 'Classic'}</button>`).join(''), 'Gentle: keep everything. Classic: keep 3 items, the rest wait in a gravestone for 15 minutes. (World 2 always uses Classic.)', true),
+        row('Random events', tog('set-revents', G.settings.randomEvents !== false, 'Random events'), 'Friendly visitors with gifts every so often. Never harmful.'),
       ])}
       ${sec('interface', '🧩', 'Interface', [
         row('On-screen alerts', tog('set-toasts', G.settings.toasts, 'On-screen alerts'), 'e.g. backpack full'),
@@ -1282,6 +1285,7 @@ function renderSettings() {
   const afs = panel.querySelector('#set-autofs'); if (afs) afs.onclick = () => { G.settings.autoFullscreen = G.settings.autoFullscreen === false; saveSettings(); renderSettings(); };
   panel.querySelector('#set-pickup').onclick = () => { G.settings.pickupText = G.settings.pickupText === false; saveSettings(); renderSettings(); };
   panel.querySelector('#set-toasts').onclick = () => { G.settings.toasts = !G.settings.toasts; saveSettings(); renderSettings(); };
+  panel.querySelector('#set-revents').onclick = () => { G.settings.randomEvents = G.settings.randomEvents === false; saveSettings(); renderSettings(); };
   panel.querySelector('#set-hd').onclick = () => { G.settings.hd = G.settings.hd === false; applyGraphics(); saveSettings(); renderSettings(); };
   for (const [id, key] of [['set-wx', 'weather'], ['set-rain', 'rain'], ['set-snow', 'snow']]) panel.querySelector('#' + id).onclick = () => { G.settings[key] = G.settings[key] === false; saveSettings(); renderSettings(); };
   panel.querySelector('#set-gfx2').onclick = () => { Audio.click(); openGraphicsSettings(); };
@@ -1449,7 +1453,7 @@ function frame() {
   tickAcc += dt;
   while (tickAcc >= CONFIG.TICK) { tickAcc -= CONFIG.TICK; try { gameTick(); } catch (e) { console.error(e); } }
   try {
-    try { updateSailing(dt); } catch (e) { console.error(e); }
+    try { updateSailing(dt); updateEvents(dt); } catch (e) { console.error(e); }
     updatePlayer(dt, getMoveInput());
     dustT += dt;
     const pl = G.player;

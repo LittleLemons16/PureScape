@@ -25,7 +25,7 @@ const HEAD = {
   frostfang_crown: { k: 'icecrown' }, pharaoh_crown: { k: 'pharaoh' }, treasure_crown: { k: 'crown', gems: true },
   quest_hood: { k: 'hood', trim: '#d4a017' }, voidwalker_hood: { k: 'hood', eyes: '#c060ff' }, gnarl_hood: { k: 'hood', leaves: true },
   lumberjack_hat: { k: 'lumber' }, adventurer_hat: { k: 'lumber' }, adventurer_hood: { k: 'hood' }, adventurer_wizard: { k: 'wizard', acc: '#e0c050' }, graceful_hood: { k: 'hood', trim: '#d8f0d8' }, prospector_helmet: { k: 'miner' }, delver_helm: { k: 'miner', metal: true },
-  angler_hat: { k: 'angler' }, chef_hat: { k: 'chef' }, farmer_hat: { k: 'straw' }, jester_cap: { k: 'jester' }, captains_hat: { k: 'tricorn' },
+  angler_hat: { k: 'angler' }, chef_hat: { k: 'chef' }, farmer_hat: { k: 'straw' }, jester_cap: { k: 'jester' }, captains_hat: { k: 'tricorn' }, santa_hat: { k: 'santa' }, pumpkin_head: { k: 'pumpkin' }, bunny_ears: { k: 'bunny' }, sun_hat: { k: 'straw' }, frog_mask: { k: 'frog' },
 };
 
 export function buildHead(T, h, id, c, def) {
@@ -108,9 +108,11 @@ export function buildHead(T, h, id, c, def) {
       break;
     }
     case 'lumber': {                                          // red flannel cap with a short peak
-      add(M(sphGeo(0.2, 8, 5), mat(c), 0, 0.25, 0, false)).scale.set(1, 0.85, 1);
-      add(M(boxGeo(0.34, 0.05, 0.12), mat(lit(T, c, -0.1)), 0, 0.26, 0.2, false));
-      add(M(sphGeo(0.04, 4, 3), mat('#d8d0c0'), 0, 0.42, 0, false));
+      add(M(boxGeo(0.33, 0.12, 0.33), mat(c), 0, 0.295, -0.005, false));                       // the crown fits snugly over the (square) head
+      add(M(sphGeo(0.175, 9, 5), mat(c), 0, 0.345, -0.005, false)).scale.set(1, 0.5, 1);         // a rounded top
+      add(M(boxGeo(0.335, 0.03, 0.335), mat(lit(T, c, -0.12)), 0, 0.245, -0.005, false));        // band
+      const peak = add(M(boxGeo(0.3, 0.03, 0.15), mat(lit(T, c, -0.1)), 0, 0.245, 0.225, false)); peak.rotation.x = 0.12;   // the peak, at the front over the eyes
+      add(M(sphGeo(0.03, 5, 4), mat(lit(T, c, 0.25)), 0, 0.43, -0.005, false));                  // button
       break;
     }
     case 'miner': {                                           // hard hat with a glowing lamp
@@ -138,6 +140,29 @@ export function buildHead(T, h, id, c, def) {
       add(M(cylGeo(0.38, 0.38, 0.025, 12), mat('#d8b860'), 0, 0.3, 0, false));
       add(M(cylGeo(0.18, 0.2, 0.12, 9), mat('#e2c46e'), 0, 0.36, 0, false));
       add(M(cylGeo(0.205, 0.205, 0.035, 9), mat('#b04a3a'), 0, 0.325, 0, false));
+      break;
+    }
+    case 'santa': {                                           // red stocking cap with white fur trim and a bobble
+      add(M(cylGeo(0.215, 0.215, 0.07, 10), mat('#f4f4f4'), 0, 0.32, 0, false));
+      const c = add(M(coneGeo(0.2, 0.42, 9), mat('#d02a2a'), 0.04, 0.53, -0.03, false)); c.rotation.z = -0.35; c.rotation.x = -0.2;
+      add(M(sphGeo(0.06, 6, 4), mat('#ffffff'), 0.16, 0.66, -0.1, false));
+      break;
+    }
+    case 'pumpkin': {                                         // a whole carved pumpkin over the head
+      const p = add(M(sphGeo(0.27, 10, 7), mat('#e07a1a'), 0, 0.2, 0, false)); p.scale.y = 0.85;
+      add(M(cylGeo(0.03, 0.04, 0.1, 5), mat('#3a6a2a'), 0, 0.45, 0, false));
+      for (const s of [-1, 1]) add(M(boxGeo(0.07, 0.06, 0.02), mat('#ffd24a', { basic: true }), s * 0.09, 0.25, 0.25, false));
+      add(M(boxGeo(0.16, 0.04, 0.02), mat('#ffd24a', { basic: true }), 0, 0.13, 0.25, false));
+      break;
+    }
+    case 'bunny': {                                           // two tall soft ears on a band
+      add(M(boxGeo(0.32, 0.03, 0.06), mat('#e8e0e8'), 0, 0.33, 0, false));
+      for (const s of [-1, 1]) { const e = add(M(sphGeo(0.06, 6, 5), mat('#f0e8f0'), s * 0.09, 0.5, 0, false)); e.scale.set(0.8, 3.2, 0.5); e.rotation.z = -s * 0.15; add(M(sphGeo(0.035, 5, 4), mat('#f0a0c0'), s * 0.09, 0.5, 0.02, false)).scale.set(0.8, 3.6, 0.4); }
+      break;
+    }
+    case 'frog': {                                            // a frog's head with big eyes
+      const f = add(M(sphGeo(0.24, 9, 6), mat('#3a9a3a'), 0, 0.22, 0.02, false)); f.scale.set(1.05, 0.85, 1.05);
+      for (const s of [-1, 1]) { add(M(sphGeo(0.07, 6, 5), mat('#f4f4f4'), s * 0.11, 0.4, 0.14, false)); add(M(sphGeo(0.035, 5, 4), mat('#111111', { basic: true }), s * 0.11, 0.41, 0.2, false)); }
       break;
     }
     case 'tricorn': {                                         // a three-cornered captain's hat with gold trim
