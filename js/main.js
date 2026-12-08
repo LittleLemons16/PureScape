@@ -37,6 +37,7 @@ import { initConstruction } from './construction.js';
 import { initSiege } from './siege.js';
 import { initDiaries } from './diaries.js';
 import { initRaid } from './raid.js';
+import { initClues } from './clues.js';
 import { initSailing, updateSailing } from './sailing.js';
 import { initParty } from './party.js';
 import { initEvents, updateEvents } from './events.js';
@@ -1011,6 +1012,7 @@ initEvents();    // kind random events and seasonal events
 initParty();     // parties, party finder, shared quest credit, group ironman
 initSailing();   // the Sailing skill: ports, ships, voyages, salvage
 initFarming();   // the Farming skill: patches, seeds, real-time growth
+initClues();     // treasure trails from scroll boxes
 initRaid();      // the Sunken Vault raid
 initDiaries();   // achievement diaries per region
 initSiege();     // the Lantern Siege team minigame

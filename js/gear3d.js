@@ -25,7 +25,7 @@ const HEAD = {
   frostfang_crown: { k: 'icecrown' }, pharaoh_crown: { k: 'pharaoh' }, treasure_crown: { k: 'crown', gems: true },
   quest_hood: { k: 'hood', trim: '#d4a017' }, voidwalker_hood: { k: 'hood', eyes: '#c060ff' }, gnarl_hood: { k: 'hood', leaves: true },
   lumberjack_hat: { k: 'lumber' }, adventurer_hat: { k: 'lumber' }, adventurer_hood: { k: 'hood' }, adventurer_wizard: { k: 'wizard', acc: '#e0c050' }, graceful_hood: { k: 'hood', trim: '#d8f0d8' }, prospector_helmet: { k: 'miner' }, delver_helm: { k: 'miner', metal: true },
-  angler_hat: { k: 'angler' }, chef_hat: { k: 'chef' }, farmer_hat: { k: 'straw' }, jester_cap: { k: 'jester' }, captains_hat: { k: 'tricorn' }, santa_hat: { k: 'santa' }, pumpkin_head: { k: 'pumpkin' }, bunny_ears: { k: 'bunny' }, sun_hat: { k: 'straw' }, frog_mask: { k: 'frog' },
+  angler_hat: { k: 'angler' }, chef_hat: { k: 'chef' }, farmer_hat: { k: 'straw' }, jester_cap: { k: 'jester' }, captains_hat: { k: 'tricorn' }, santa_hat: { k: 'santa' }, pumpkin_head: { k: 'pumpkin' }, bunny_ears: { k: 'bunny' }, sun_hat: { k: 'straw' }, frog_mask: { k: 'frog' }, trail_boater: { k: 'straw' }, trail_bandana: { k: 'cowl' },
 };
 
 export function buildHead(T, h, id, c, def) {

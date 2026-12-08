@@ -223,7 +223,7 @@ const BOX = {
   medium: { coins: [1200, 6000], loot: [['fire_rune', 40, 100], ['iron_arrow', 60, 150], ['iron_bar', 3, 8], ['trout', 5, 10], ['willow_logs', 8, 14], ['coal', 8, 16]], rare: ['explorer_cape', 'gilded_boots'] },
   hard: { coins: [6000, 30000], loot: [['death_rune', 10, 30], ['rune_arrow', 40, 100], ['mithril_bar', 3, 6], ['shark', 3, 6], ['yew_logs', 8, 14], ['gold_bar', 2, 5]], rare: ['treasure_crown', 'trail_cape', 'gilded_boots'] },
 };
-function openBoxOnce(tier) {
+export function openBoxOnce(tier) {
   const t = BOX[tier], rewards = [];
   const coins = Math.round(t.coins[0] + Math.random() * (t.coins[1] - t.coins[0]));
   rewards.push(['coins', coins]);
