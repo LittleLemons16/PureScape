@@ -360,7 +360,7 @@ function buildHighmarch() {
   WB.blockCircle(cx, cz, 3.2);
   // Houses in the four quarters, a cathedral and a market
   const house = (x, z, door, roof = '#7a3a2a') => WB.building(x, z, 9, 8, 4, '#c8b898', roof, door, { chimney: true });
-  house(386, 388, 's'); house(404, 382, 's', '#4a5a7a'); house(436, 382, 's'); house(454, 390, 's', '#4a5a7a');
+  house(386, 388, 's'); house(404, 382, 's', '#4a5a7a');   // (the north-east quarter is the palace: see extras.js osrsLandmarks)
   house(386, 452, 'n', '#4a5a7a'); house(402, 458, 'n');
   WB.building(451, 452, 18, 14, 9, '#d8d0c0', '#4a4a6a', 'w', { roofH: 6, floor: '#9a9488' });
   B.box(4, 18, 4, '#d8d0c0', 459, y + 9, 446);
@@ -376,7 +376,7 @@ function buildHighmarch() {
   npc('merchant', 'Merchant Pell', 438, 402, { tunic: '#8a5a2a', legs: '#4a3a28', hair: '#c08a40' }, { wander: 0, extra: [{ label: 'Trade', fn: () => openShop('general') }] });
   npc('armourer', 'Armourer Gage', 446, 410, { tunic: '#5a5a5a', legs: '#3a3a3a', hair: '#1a1a1a', gear: { body: 'mithril_platebody', legs: 'mithril_platelegs' } }, { wander: 0, extra: [{ label: 'Trade', fn: () => openShop('armoury') }] });
   for (const [gx, gz] of [[420, 374], [420, 466], [374, 420], [466, 420]]) npc('guard', 'Highmarch Guard', gx, gz, { tunic: '#7a1a3a', legs: '#2a2a2a', gear: { head: 'steel_med_helm', body: 'steel_platebody', legs: 'steel_platelegs', weapon: 'steel_sword', shield: 'steel_kiteshield' } }, { wander: 1 });
-  for (const [x, z] of [[410, 436], [432, 398], [398, 400]]) npc('citizen', 'Citizen', x, z, { tunic: ['#5a8a3a', '#8a3a5a', '#3a6a8a'][Math.floor(Math.random() * 3)], legs: '#4a3a28', hair: '#5a3a1a' }, { wander: 6 });
+  for (const [x, z] of [[410, 436], [428, 404], [398, 400]]) npc('citizen', 'Citizen', x, z, { tunic: ['#5a8a3a', '#8a3a5a', '#3a6a8a'][Math.floor(Math.random() * 3)], legs: '#4a3a28', hair: '#5a3a1a' }, { wander: 6 });
   // Verdant Vale farmland & windmill
   const wx = 330, wz = 520, wy = heightAt(wx, wz);
   B.cyl(2.2, 3, 9, 8, '#d8c8a0', wx, wy + 4.5, wz);

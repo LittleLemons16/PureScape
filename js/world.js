@@ -245,6 +245,16 @@ export function blockInteriorProps() {
   }
   return n;
 }
+/** A trail must never run through a wall: any road piece that crosses a wall line (outside its gates) is taken out. */
+export function removeRoadsThroughWalls() {
+  const X = (a, b, c, d, e, f, g, h) => { const d1 = (g - e) * (b - f) - (h - f) * (a - e), d2 = (g - e) * (d - f) - (h - f) * (c - e), d3 = (c - a) * (f - b) - (d - b) * (e - a), d4 = (c - a) * (h - b) - (d - b) * (g - a); return d1 * d2 < -1e-6 && d3 * d4 < -1e-6; };
+  const keep = SEGS.filter(([ax, az, bx, bz]) => !W.wallsMap.some(([wa, wb, wc, wd]) => X(ax, az, bx, bz, wa, wb, wc, wd)));
+  if (keep.length === SEGS.length) return 0;
+  const n = SEGS.length - keep.length;
+  SEGS.length = 0; for (const sg of keep) SEGS.push(sg);
+  roadBuckets.clear(); for (const sg of SEGS) bucketSeg(sg);
+  return n;
+}
 /** Closest point on any road to (x, z), with its distance. */
 export function nearestRoadPoint(x, z) {
   let best = null, bd = 1e9;
@@ -1668,9 +1678,9 @@ const FLOWER_COLS = ['#e84a5a', '#f0d040', '#f4f4f4', '#d070e0', '#f08a30'];
 export const TOWN_LOOKS = [
   [0, 0, 75, { name: 'Lumbridge', style: 'stone', walls: ['#a8a296', '#9c968a', '#b0aa9e'], roofs: ['#5a4636', '#4e4a4c', '#644a36'], trim: '#5a5248' }],
   [420, 420, 100, { name: 'Varrock', style: 'stone', walls: ['#9a948a', '#8e887e', '#a49e92'], roofs: ['#7a3a2a', '#6a3424', '#84402c', '#5e3426'], trim: '#5e5850' }],
-  [440, -360, 80, { name: 'Falador', style: 'stone', walls: ['#ecebe4', '#e2e0d8', '#f2f0ea'], roofs: ['#36589a', '#2c4c88', '#3e62a6'], trim: '#b8b6ae' }],
-  [320, -120, 70, { name: 'Draynor', style: 'timber', walls: ['#e6dcc0', '#dcd0b0', '#efe6cc'], roofs: ['#b89a52', '#a88a48', '#c4a65e'], roofStyle: 'thatch', trim: '#4a3220' }],
-  [-500, 360, 80, { name: 'Canifis', style: 'plank', walls: ['#5e4c3c', '#54442f', '#665240'], roofs: ['#2e2c36', '#34303c', '#28262e'], trim: '#2a2018' }],
+  [440, -360, 80, { name: 'Falador', plan: 'falador', style: 'stone', walls: ['#ecebe4', '#e2e0d8', '#f2f0ea'], roofs: ['#36589a', '#2c4c88', '#3e62a6'], trim: '#b8b6ae' }],
+  [320, -120, 70, { name: 'Draynor', plan: 'draynor', style: 'timber', walls: ['#e6dcc0', '#dcd0b0', '#efe6cc'], roofs: ['#b89a52', '#a88a48', '#c4a65e'], roofStyle: 'thatch', trim: '#4a3220' }],
+  [-500, 360, 80, { name: 'Canifis', plan: 'canifis', style: 'plank', walls: ['#5e4c3c', '#54442f', '#665240'], roofs: ['#2e2c36', '#34303c', '#28262e'], trim: '#2a2018' }],
   [612, 44, 70, { name: 'Port Sarim', style: 'plank', walls: ['#a08664', '#947a58', '#ac9270'], roofs: ['#5a5e66', '#4e525a', '#666a72'], trim: '#4a3a28' }],
   [40, -578, 80, { name: 'Rellekka', style: 'plank', walls: ['#7a5a3a', '#6e5030', '#86663e'], roofs: null, trim: '#3a2a1a', steep: 1.5 }],
   [-470, 20, 70, { name: 'Lumbridge Swamp', style: 'plank', walls: ['#6a5a3a', '#5e5030', '#76663e'], roofs: ['#8a7a46', '#7a6a3a', '#96864e'], roofStyle: 'thatch', trim: '#3a2e1a' }],
@@ -1789,6 +1799,27 @@ function building(cx, cz, w, d, h, wall, roof, door, opts = {}) {
   }
   // floor
   B.box(w - 0.3, 0.1, d - 0.3, opts.floor || '#8a6a48', cx, y + 0.06, cz, 0, 'solid', 0.04);
+  // country cottages: a fenced cabbage patch behind the house (you can pick the cabbages, like Lumbridge's and Draynor's)
+  if (!opts.flatRoof && !opts.noGarden && !townLookAt(cx, cz) && bhash(cx, cz, 21) < 0.45) {
+    const bx = door === 'e' || door === 'w' ? 0 : 1, sgn = door === 's' || door === 'e' ? -1 : 1;   // the side away from the door
+    const gx = bx ? cx : cx + sgn * (w / 2 + 3.4), gz = bx ? cz + sgn * (d / 2 + 3.4) : cz, gw = bx ? 6 : 4, gd = bx ? 4 : 6;
+    let ok = true;
+    for (let px = gx - gw / 2 - 0.5; px <= gx + gw / 2 + 0.5 && ok; px += 1) for (let pz = gz - gd / 2 - 0.5; pz <= gz + gd / 2 + 0.5 && ok; pz += 1) if (!isWalkable(px, pz) || roadDist(px, pz) < 2.6 || W.buildingsMap.some((q) => px > q.x0 - 0.5 && px < q.x1 + 0.5 && pz > q.z0 - 0.5 && pz < q.z1 + 0.5)) ok = false;
+    if (ok) {
+      const gy = heightAt(gx, gz);
+      B.box(gw, 0.12, gd, '#5a3e24', gx, gy + 0.04, gz);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const px = gx - gw / 2 + (bx ? 0.9 + i * 1.4 : 0.9 + j * 2.2), pz = gz - gd / 2 + (bx ? 0.9 + j * 2.2 : 0.9 + i * 1.4); B.blob(0.38, '#6aa84a', px, gy + 0.3, pz); B.blob(0.22, '#8ac86a', px, gy + 0.5, pz); }
+      for (const [ax, az, ex, ez] of [[gx - gw / 2, gz - gd / 2, gx + gw / 2, gz - gd / 2], [gx - gw / 2, gz + gd / 2, gx + gw / 2, gz + gd / 2], [gx - gw / 2, gz - gd / 2, gx - gw / 2, gz + gd / 2], [gx + gw / 2, gz - gd / 2, gx + gw / 2, gz + gd / 2]]) {
+        const L = Math.hypot(ex - ax, ez - az), n = Math.round(L / 1);
+        for (let k = 0; k <= n; k++) B.box(0.1, 0.7, 0.1, '#e8e0d0', ax + (ex - ax) * k / n, gy + 0.35, az + (ez - az) * k / n);
+        B.box(ax === ex ? 0.06 : L, 0.08, ax === ex ? L : 0.06, '#e8e0d0', (ax + ex) / 2, gy + 0.5, (az + ez) / 2);
+      }
+      blockRect(gx - gw / 2 - 0.1, gz - gd / 2 - 0.1, gx + gw / 2 + 0.1, gz + gd / 2 + 0.1);
+      W.buildingsMap.push({ x0: gx - gw / 2, z0: gz - gd / 2, x1: gx + gw / 2, z1: gz + gd / 2, color: '#5a7a3a' });
+      registerEntity({ kind: 'object', name: 'Cabbage', pos: new THREE.Vector3(gx, gy, gz), radius: 1.6, hitR: Math.max(gw, gd) / 2, height: 0.8, range: Math.max(gw, gd) / 2 + 1.6,
+        options: () => [{ label: 'Pick', target: 'Cabbage', color: '#00ffff', fn: () => farmAction('cabbage') }, { label: 'Examine', target: 'Cabbage', color: '#00ffff', instant: true, fn: () => log('A healthy cabbage patch.') }] });
+    }
+  }
   { const fy = y + 0.11, fx0 = cx - (w - 0.3) / 2, fx1 = cx + (w - 0.3) / 2, fz0 = cz - (d - 0.3) / 2, fz1 = cz + (d - 0.3) / 2;   // stand on top of the slab
     for (let gz = cellOf(fz0); gz <= cellOf(fz1); gz++) for (let gx = cellOf(fx0); gx <= cellOf(fx1); gx++) {
       const wx = gx - HALF + 0.5, wz = gz - HALF + 0.5;

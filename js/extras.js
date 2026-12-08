@@ -6,12 +6,12 @@
 // ============================================================================
 import * as THREE from 'three';
 import { G, Bus, log } from './config.js';
-import { biomeAt, townLookAt, waterLevelAt, SEGS, WB, ENEMY_SPAWNS, MAP_LABELS, heightAt, isWalkable, regionAt, roadDist, unregisterEntity, addRoadSegment, nearestRoadPoint, recolorChunks, rerouteRoadsAround, carveRoads, CITY_SITES, inCity } from './world.js';
+import { biomeAt, townLookAt, waterLevelAt, SEGS, WB, ENEMY_SPAWNS, MAP_LABELS, heightAt, isWalkable, regionAt, roadDist, unregisterEntity, addRoadSegment, nearestRoadPoint, recolorChunks, rerouteRoadsAround, removeRoadsThroughWalls, carveRoads, CITY_SITES, inCity } from './world.js';
 import { openShop, openBank, registerNpcLines, hasItem, addItem } from './inventory.js';
 import { ALTARS, OBSTACLES, craftRunes, agilityObstacle, openGraceShop, bindTiara } from './skills2.js';
 import { enterMine } from './essmine.js';
 import { MASTERS, getTask, checkTask, cancelTask, openSlayerRewards, openAdventureLog } from './slayer.js';
-import { cylGeo } from './player.js';
+import { cylGeo, coneGeo } from './player.js';
 import { addSpinner } from './realms.js';
 
 let seed = 90210;
@@ -128,6 +128,7 @@ function clearSpot(cx, cz, w, d, ignoreTrees = false) {
   if (!ignoreTrees && WB.W.trees.some((t) => !t.removed && t.pos.x > cx - w / 2 - 2 && t.pos.x < cx + w / 2 + 2 && t.pos.z > cz - d / 2 - 2 && t.pos.z < cz + d / 2 + 2)) return false;
   return !WB.W.buildingsMap.some((b) => cx + w / 2 + gapNow > b.x0 && cx - w / 2 - gapNow < b.x1 && cz + d / 2 + gapNow > b.z0 && cz - d / 2 - gapNow < b.z1);
 }
+const sphGeoX = (r) => new THREE.SphereGeometry(r, 8, 6);
 const shadeHex2 = (hex, k) => '#' + new THREE.Color(hex).multiplyScalar(k).getHexString();
 /** A step away from the door, deeper into the room (so furniture never stands in a doorway). */
 const awayFromDoor = (door, k = 1) => [door === 'w' ? k : door === 'e' ? -k : 0, door === 'n' ? k : door === 's' ? -k : 0];
@@ -368,7 +369,7 @@ function populateWorld() {
 
 /** The optional world bosses always exist: put back any that a clean-up pass removed, on the nearest walkable tile. */
 function ensureBosses() {
-  for (const [type, x, z] of [['old_gnarl', 372, -22], ['morwen', -428, 142], ['amunhotep', 131, 672], ['gravel_king', -14, 742], ['gravewarden', -178, 8]]) {
+  for (const [type, x, z] of [['old_gnarl', 372, -22], ['morwen', -428, 142], ['amunhotep', 131, 672], ['gravel_king', -14, 742], ['gravewarden', -178, 8], ['wraith_lord', -450, 458], ['vazgoroth', -150, -45]]) {
     if (ENEMY_SPAWNS.some((sp) => sp.type === type)) continue;
     let at = null;
     for (let r = 0; r <= 40 && !at; r += 1) for (let k = 0; k < 24 && !at; k++) { const xx = x + Math.sin(k * 0.2618) * r, zz = z + Math.cos(k * 0.2618) * r; if (isWalkable(xx, zz)) at = [xx, zz]; }
@@ -557,7 +558,43 @@ function findSite(count, { spacing, rad, flatTol, roadMin, roadMax, minOrigin = 
 }
 const lastDoorSkip = () => { const D = WB.W.doors; if (D.length) D[D.length - 1].skip = true; };
 const AWN = ['#c8402a', '#2a6ac8', '#d8a838', '#3a9a5a', '#a83aa8', '#e87a2a'];
-function stall(x, z, y, awning, faceZ) {
+// ---- old-school market stalls: each sells (and can be stolen from) one kind of thing, like Ardougne market ----
+export const STALL_TYPES = {
+  baker: { name: "Baker's stall", lvl: 5, xp: 16, respawn: 3, loot: [['bread', 1], ['cake', 1]], awn: '#c8a050', goods: ['#c89a5a', '#e8c88a', '#a8703a'] },
+  silk: { name: 'Silk stall', lvl: 20, xp: 24, respawn: 6, loot: [['silk', 1]], awn: '#c8402a', goods: ['#e04a8a', '#4a8ae0', '#e8d84a'] },
+  fur: { name: 'Fur stall', lvl: 35, xp: 36, respawn: 10, loot: [['fur', 1]], awn: '#6a4a2a', goods: ['#8a6a4a', '#d8d0c0', '#5a4a3a'] },
+  silver: { name: 'Silver stall', lvl: 50, xp: 54, respawn: 20, loot: [['silver_bar', 1]], awn: '#8a9aaa', goods: ['#d8dde4', '#b8c0c8', '#e8ecf0'] },
+  spice: { name: 'Spice stall', lvl: 65, xp: 81, respawn: 30, loot: [['spice', 1]], awn: '#e87a2a', goods: ['#c84a1a', '#e8a83a', '#8a3a1a'] },
+  gem: { name: 'Gem stall', lvl: 75, xp: 160, respawn: 60, loot: [['uncut_sapphire', 1], ['uncut_sapphire', 1], ['uncut_emerald', 1], ['uncut_ruby', 1]], awn: '#3a5ab8', goods: ['#3a5ae8', '#3ac85a', '#e83a4a'] },
+};
+const STALL_ORDER = ['baker', 'silk', 'fur', 'silver', 'spice', 'gem'];
+function stealFrom(st, ent) {
+  const p = G.player; if (!p || p.dead) return;
+  if (G.time < (p.stunUntil || 0)) { log('You are stunned!'); return; }
+  const lv = (G.skills.thieving && G.skills.thieving.level) || 1;
+  if (lv < st.lvl) { log(`You need a Thieving level of ${st.lvl} to steal from the ${st.name.toLowerCase()}.`, { color: '#ff6060' }); return; }
+  if (G.time < (ent.emptyUntil || 0)) { log('The stall is empty. Wait for the owner to restock it.'); return; }
+  p.triggerAnim('pickup');
+  // the stall owner may spot you: more often at low levels
+  if (Math.random() < Math.max(0.05, 0.35 - (lv - st.lvl) * 0.012)) {
+    p.stunUntil = G.time + 2.4; const dmg = 1 + Math.floor(Math.random() * 3); p.hp = Math.max(1, p.hp - dmg); Bus.emit('hp');
+    log(`"Hey! Get your hands off there!" The stall owner catches you and clips you round the ear. (-${dmg} HP)`, { color: '#ff9f6a' });
+    return;
+  }
+  const [id, n] = st.loot[Math.floor(Math.random() * st.loot.length)];
+  if (!addItem(id, n)) { log('Your pack is full.', { color: '#ff6060' }); return; }
+  import('./skills.js').then((m) => m.addXp('thieving', st.xp));
+  ent.emptyUntil = G.time + st.respawn;
+  log(`You steal from the ${st.name.toLowerCase()}.`);
+}
+function typedStall(x, z, y, type, faceZ) {
+  const st = STALL_TYPES[type];
+  stall(x, z, y, st.awn, faceZ, st.goods);
+  const ent = { kind: 'object', name: st.name, pos: new THREE.Vector3(x, y, z), radius: 1.4, hitR: 1.6, height: 2.6, range: 2.2,
+    options: () => [{ label: 'Steal-from', target: st.name, color: '#00ffff', fn: () => stealFrom(st, ent) }, { label: 'Examine', target: st.name, color: '#00ffff', instant: true, fn: () => log(`${st.name}. (Thieving level ${st.lvl})`) }] };
+  WB.registerEntity(ent);
+}
+function stall(x, z, y, awning, faceZ, goods) {
   const B = WB.B, f = faceZ > 0 ? 1 : -1;
   B.box(2.8, 0.2, 1.3, '#4e3420', x, y + 0.1, z);                                        // base platform
   B.box(2.6, 0.9, 1.0, '#7a5530', x, y + 0.65, z); B.box(2.7, 0.1, 1.1, '#9a7442', x, y + 1.15, z);   // counter + top
@@ -566,7 +603,7 @@ function stall(x, z, y, awning, faceZ) {
   for (let i = 0; i < 6; i++) B.box(0.52, 0.1, 1.9, i % 2 ? '#f2ead6' : awning, x - 1.3 + 0.26 + i * 0.52, y + 2.62 - f * 0.0, z + f * 0.1);
   for (let i = 0; i < 6; i++) B.box(0.52, 0.34, 0.08, i % 2 ? '#f2ead6' : awning, x - 1.3 + 0.26 + i * 0.52, y + 2.44, z + f * 1.04);   // scalloped front valance
   // wares on the counter + crates and a barrel beside the stall
-  for (let i = 0; i < 4; i++) B.box(0.4, 0.28, 0.35, pickOf(['#c8402a', '#e8c84a', '#6aa84a', '#c89a5a', '#a8c8e8']), x - 0.95 + i * 0.62, y + 1.34, z + 0.05);
+  for (let i = 0; i < 4; i++) B.box(0.4, 0.28, 0.35, goods ? goods[i % goods.length] : pickOf(['#c8402a', '#e8c84a', '#6aa84a', '#c89a5a', '#a8c8e8']), x - 0.95 + i * 0.62, y + 1.34, z + 0.05);
   B.box(0.6, 0.5, 0.6, '#8a6238', x + 1.75, y + 0.35, z - f * 0.2); B.box(0.5, 0.4, 0.5, '#9a7242', x + 1.8, y + 0.8, z - f * 0.25);
   B.cyl(0.32, 0.36, 0.7, 8, '#6a4424', x - 1.8, y + 0.45, z - f * 0.2);
   WB.blockRect(x - 1.35, z - 0.6, x + 1.35, z + 0.6);
@@ -612,7 +649,7 @@ function marketTown(site) {
   const trades = ['merchant', 'armourer', 'fishmonger', 'mage', 'baker', 'merchant', 'farmer', 'smith'];
   let k = 0;
   for (const zr of [-8, 8]) for (const xr of [-10.5, -3.5, 3.5, 10.5]) {
-    stall(cx + xr, cz + zr, py, AWN[k % AWN.length], zr > 0 ? -1 : 1);
+    if (k % 4 === 3) stall(cx + xr, cz + zr, py, AWN[k % AWN.length], zr > 0 ? -1 : 1); else typedStall(cx + xr, cz + zr, py, STALL_ORDER[(k - Math.floor(k / 4)) % STALL_ORDER.length], zr > 0 ? -1 : 1);
     const job = trades[k % trades.length];
     lazyNpc(job === 'baker' || job === 'farmer' || job === 'smith' ? 'merchant' : job, pickOf(FIRST), cx + xr, cz + zr + (zr > 0 ? 0.95 : -0.95), 0, zr > 0 ? Math.PI : 0);
     k++;
@@ -762,6 +799,143 @@ function clearArea(cx, cz, half) {
   for (let i = ENEMY_SPAWNS.length - 1; i >= 0; i--) { const sp = ENEMY_SPAWNS[i]; if (!sp.dg && Math.abs(sp.x - cx) < half && Math.abs(sp.z - cz) < half) ENEMY_SPAWNS.splice(i, 1); }
   for (const t of WB.W.trees) if (Math.abs(t.pos.x - cx) < half && Math.abs(t.pos.z - cz) < half) dropTree(t);
 }
+/** Finds clear, open ground for a landmark near (x, z): returns [x, z] or null. */
+function landmarkSpot(x, z, w, d, maxR = 50) {
+  for (let r = 0; r <= maxR; r += 3) for (let k = 0; k < (r ? 16 : 1); k++) { const px = x + Math.sin(k * 0.3927) * r, pz = z + Math.cos(k * 0.3927) * r; if (clearSpot(px, pz, w, d, true) && roadFree(px, pz, w - 4, d - 4, 0)) return [px, pz]; }
+  return null;
+}
+const clearTreesIn = (x, z, hw, hd) => { for (const t of WB.W.trees) if (!t.removed && Math.abs(t.pos.x - x) < hw && Math.abs(t.pos.z - z) < hd) dropTree(t); };
+const joinRoad = (x, z, maxD = 80) => { const nr = nearestRoadPoint(x, z); if (nr && nr.d > 1.5 && nr.d < maxD) addRoadSegment(x, z, nr.x, nr.z); };
+/** The big old-school landmarks of the realm towns: Varrock's palace and Grand Exchange, Al Kharid's palace, a galleon at Port Sarim, the Fremennik longhall. */
+function osrsLandmarks() {
+  const B = WB.B;
+  // ---- Highmarch Palace (like Varrock Palace): a walled yard with corner towers and a great hall, north-east of the square
+  { const px = 446, pz = 386, y = heightAt(px, pz), st = '#9a948a', stD = '#7e786e', red = '#7a3a2a';
+    clearTreesIn(px, pz, 16, 13);
+    const wall = (ax, az, bx, bz) => { const L = Math.hypot(bx - ax, bz - az); if (L < 0.4) return; const hz2 = az === bz; B.box(hz2 ? L : 1, 3.6, hz2 ? 1 : L, st, (ax + bx) / 2, y + 1.8, (az + bz) / 2); for (let t = 0.5; t < L; t += 1.8) B.box(hz2 ? 0.8 : 1.2, 0.6, hz2 ? 1.2 : 0.8, stD, ax + (bx - ax) * t / L, y + 3.9, az + (bz - az) * t / L); WB.blockSeg(ax, az, bx, bz, 1.3); WB.W.wallsMap.push([ax, az, bx, bz]); };
+    const X0 = px - 14, X1 = px + 14, Z0 = pz - 11, Z1 = pz + 11;
+    wall(X0, Z0, X1, Z0); wall(X0, Z0, X0, Z1); wall(X1, Z0, X1, Z1); wall(X0, Z1, px - 3, Z1); wall(px + 3, Z1, X1, Z1);
+    for (const [tx, tz] of [[X0, Z0], [X1, Z0], [X0, Z1], [X1, Z1]]) { B.cyl(1.8, 2, 8, 10, st, tx, y + 4, tz); B.cone(2.3, 3.6, 10, red, tx, y + 9.8, tz); B.box(0.12, 2.2, 0.12, '#3a3a3a', tx, y + 12.6, tz); B.box(1.2, 0.8, 0.05, '#7a1a3a', tx + 0.6, y + 13.2, tz); WB.blockCircle(tx, tz, 2); }
+    const hall = WB.building(px, pz - 3, 18, 11, 7, st, red, 's', { roofH: 5, floor: '#8a6a48', props: false });
+    B.box(5, 0.3, 3, '#7a1a3a', px, hall.y + 0.08, pz + 3.5);                                      // a red carpet to the door
+    addRoadSegment(px, pz + 3, px, Z1 + 3); addRoadSegment(px, Z1 + 3, 421, Z1 + 3);                 // through the palace gate to the north avenue
+    for (const sx of [-4, 4]) WB.addNPC('guard', 'Palace Guard', px + sx, Z1 + 1.4, { tunic: '#7a1a3a', legs: '#2a2a2a', gear: { head: 'steel_med_helm', body: 'steel_platebody', weapon: 'steel_spear' } }, { wander: 0, face: 0 });
+    WB.W.buildingsMap.push({ x0: X0 - 1, z0: Z0 - 1, x1: X1 + 1, z1: Z1 + 1, color: '#8a8478' });
+    MAP_LABELS.push({ name: 'Highmarch Palace', x: px, z: Z0 - 3, t: 'lm', min: 0.6 });
+  }
+  // ---- the Grand Exchange of Highmarch: a round paved plaza with a ring of pillars and a central counter, outside the north-west gate (like Varrock's)
+  { const at = landmarkSpot(352, 360, 32, 32, 45);
+    if (at) {
+      const [gx, gz] = at, y = heightAt(gx, gz); clearTreesIn(gx, gz, 17, 17);
+      WB.addFlatZone(gx, gz, 22, y);
+      B.cyl(15, 15.4, 0.4, 32, '#a8a49a', gx, y + 0.05, gz); B.cyl(12, 12, 0.42, 32, '#bcb8ac', gx, y + 0.06, gz);
+      for (let i = 0; i < 4; i++) B.box(30, 0.44, 0.6, '#8e8a80', gx, y + 0.07, gz, i * Math.PI / 4);   // radial paving lines
+      for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, x = gx + Math.sin(a) * 13, z = gz + Math.cos(a) * 13; B.cyl(0.55, 0.65, 6, 8, '#e0dccf', x, y + 3, z); B.box(1.6, 0.5, 1.6, '#c8c4b8', x, y + 6.2, z); WB.blockCircle(x, z, 0.7); }
+      for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * Math.PI * 2; B.box(6.9, 0.6, 1.0, '#c8c4b8', gx + Math.sin(a) * 12.9, y + 6.6, gz + Math.cos(a) * 12.9, a); }   // the ring beam
+      B.cyl(4.2, 4.4, 1.2, 16, '#6a4a2a', gx, y + 0.6, gz); B.cyl(4.4, 4.4, 0.14, 16, '#8a6a42', gx, y + 1.25, gz); B.cyl(2.6, 2.6, 1.3, 12, '#bcb8ac', gx, y + 0.65, gz);
+      B.cyl(0.4, 0.4, 3.5, 8, '#c8a030', gx, y + 3, gz); B.add(new THREE.OctahedronGeometry(1.0, 0), '#ffd24a', gx, y + 5.4, gz, 0, 0, 0, 1, 1, 1, 'glow', 0);
+      WB.blockCircle(gx, gz, 4.5);
+      for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + Math.PI / 4; WB.addNPC('ge_clerk', 'Grand Exchange Clerk', gx + Math.sin(a) * 3.0, gz + Math.cos(a) * 3.0, { tunic: '#2a4a8a', legs: '#2a2a3a', hair: '#c0a060' }, { wander: 0, face: a, noTalk: true, extra: [{ label: 'Exchange', range: 3.8, fn: () => Bus.emit('openGE') }] }); }
+      joinRoad(gx + 15, gz + 2); joinRoad(gx, gz + 15);
+      WB.W.buildingsMap.push({ x0: gx - 15, z0: gz - 15, x1: gx + 15, z1: gz + 15, color: '#bcb8ac' });
+      MAP_LABELS.push({ name: 'Grand Exchange (Highmarch)', x: gx, z: gz - 18, t: 'svc', min: 0.4 });
+    } }
+  // ---- Qadir Palace (like Al Kharid's): sandstone with three white domes, north of the oasis
+  { const at = landmarkSpot(0, 466, 30, 22, 40);
+    if (at) {
+      const [qx, qz] = at; clearTreesIn(qx, qz, 16, 12);
+      const pal = WB.building(qx, qz, 22, 12, 6, '#e0c89a', '#e8dcc0', 's', { flatRoof: true, dome: '#f2ecdc', trim: '#a88858', floor: '#c8a878', props: false });
+      for (const sx of [-8, 8]) { B.add(new THREE.SphereGeometry(2.2, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), '#f2ecdc', qx + sx, pal.y + 6.4, qz); B.box(4.4, 1.4, 4.4, '#e0c89a', qx + sx, pal.y + 6.1, qz); }
+      for (const sx of [-11.5, 11.5]) for (const sz of [-6.5, 6.5]) { B.cyl(0.9, 1, 9, 8, '#e0c89a', qx + sx, pal.y + 4.5, qz + sz); B.add(new THREE.SphereGeometry(1.1, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), '#f2ecdc', qx + sx, pal.y + 9, qz + sz); WB.blockCircle(qx + sx, qz + sz, 1); }   // minarets
+      for (let i = -2; i <= 2; i++) B.box(1.8, 0.9, 0.08, i % 2 ? '#c84a2a' : '#e8d8a8', qx + i * 1.8, pal.y + 4.2, qz + 6.25);   // striped awning over the door
+      joinRoad(qx, qz + 8);
+      MAP_LABELS.push({ name: 'Qadir Palace', x: qx, z: qz - 9, t: 'lm', min: 0.6 });
+    } }
+  // ---- a three-masted galleon moored at Saltmere's southern pier (like the ships at Port Sarim)
+  { const sx = 680, sz = 79, y = -1;
+    B.box(22, 2.6, 5, '#5a3a1e', sx, y + 0.8, sz); B.box(20, 0.3, 4.4, '#9a7a4a', sx, y + 2.2, sz);                 // hull and deck
+    B.add(coneGeo(2.4, 4, 4), '#5a3a1e', sx + 12.5, y + 0.8, sz, 0, Math.PI / 4, -Math.PI / 2, 1, 1, 1);             // bow
+    B.box(4, 2, 5.2, '#6a4a2a', sx - 9, y + 3.2, sz);                                                               // stern castle
+    for (const [mx, mh] of [[-4, 11], [2, 13], [8, 9]]) { B.cyl(0.18, 0.22, mh, 6, '#4a2a10', sx + mx, y + 2.2 + mh / 2, sz); for (const [sy2, sw] of [[0.45, 4.6], [0.75, 3.4]]) B.box(0.1, mh * 0.26, sw, '#f0ece0', sx + mx + 0.2, y + 2.2 + mh * sy2, sz); B.box(0.12, 0.12, sw0(mh), '#4a2a10', sx + mx, y + 2.2 + mh * 0.62, sz); }
+    B.box(0.08, 1.2, 1.6, '#2e4a7a', sx + 2.1, y + 15.4, sz);
+    for (let i = -4; i <= 4; i++) B.box(0.5, 0.4, 0.1, '#2a1a0a', sx + i * 2, y + 1.4, sz + 2.55);                    // gun ports
+    WB.blockRect(sx - 11, sz - 2.6, sx + 14, sz + 2.6);
+  }
+  // ---- Hjalmar's Longhall (like the Fremennik longhall in Rellekka): long, steep-roofed, carved dragon heads on the gables
+  { const at = landmarkSpot(40, -530, 30, 16, 40);
+    if (at) {
+      const [lx, lz] = at; clearTreesIn(lx, lz, 16, 9);
+      const hall = WB.building(lx, lz, 26, 11, 4.5, '#7a5a3a', '#4a3a30', 's', { roofH: 7.5, style: 'plank', trim: '#3a2a1a', floor: '#6a4a2a', props: false, keepColors: true });
+      for (const sx2 of [-1, 1]) { B.boxR(0.5, 2.4, 0.5, '#3a2a1a', lx + sx2 * 13.4, hall.y + 5.6, lz + 5.9, 0, 0, -sx2 * 0.35); B.box(0.7, 0.6, 0.9, '#c8a040', lx + sx2 * 13.85, hall.y + 6.8, lz + 5.9); }
+      for (const sx2 of [-5, 5]) { B.box(0.2, 3, 0.2, '#3a2a1a', lx + sx2, hall.y + 1.5, lz + 6.5); B.box(1.4, 2, 0.08, '#2e4a7a', lx + sx2, hall.y + 2.2, lz + 6.5); }
+      joinRoad(lx, lz + 7);
+      MAP_LABELS.push({ name: "Hjalmar's Longhall", x: lx, z: lz - 8, t: 'lm', min: 0.6 });
+    } }
+}
+const sw0 = (mh) => Math.max(3, mh * 0.42);
+// ---- old-school landmarks ---------------------------------------------------------------------------
+const reservePlot = (x0, z0, x1, z1) => WB.W.buildingsMap.push({ x0, z0, x1, z1, color: '#8a8478' });
+/** Falador: the White Knights' Castle in the north of the city and Falador Park in the east. */
+function faladorLandmarks(cx, cz, S, look, stone, roofC) {
+  const B = WB.B, kx = cx, kz = cz - S + 9, y = heightAt(kx, kz), white = look.walls[0], whiteD = shadeHex2(white, 0.85);
+  // curtain wall round the castle yard, gate to the south (towards the city square)
+  const cw = (ax, az, bx, bz) => { const L = Math.hypot(bx - ax, bz - az); if (L < 0.4) return; const hz2 = az === bz; B.box(hz2 ? L : 1.2, 5.5, hz2 ? 1.2 : L, white, (ax + bx) / 2, y + 2.75, (az + bz) / 2); for (let t = 0.5; t < L; t += 2) B.box(hz2 ? 0.9 : 1.4, 0.8, hz2 ? 1.4 : 0.9, whiteD, ax + (bx - ax) * t / L, y + 5.9, az + (bz - az) * t / L); WB.blockSeg(ax, az, bx, bz, 1.6); WB.W.wallsMap.push([ax, az, bx, bz]); };
+  const X0 = kx - 16, X1 = kx + 16, Z0 = kz - 9, Z1 = kz + 9;
+  cw(X0, Z0, X1, Z0); cw(X0, Z0, X0, Z1); cw(X1, Z0, X1, Z1); cw(X0, Z1, kx - 3, Z1); cw(kx + 3, Z1, X1, Z1);
+  for (const [tx, tz] of [[X0, Z0], [X1, Z0], [X0, Z1], [X1, Z1]]) { B.cyl(2.2, 2.4, 9, 10, white, tx, y + 4.5, tz); B.cyl(2.6, 2.6, 0.6, 10, whiteD, tx, y + 9.2, tz); B.cone(2.9, 4, 10, roofC, tx, y + 11.4, tz); WB.blockCircle(tx, tz, 2.4); }
+  // the keep: a tall white hall with a blue roof and a banner
+  const keep = WB.building(kx, kz - 1.5, 16, 10, 8, white, roofC, 's', { roofH: 5, floor: '#b8b4aa', props: false });
+  B.box(0.15, 4, 0.15, '#3a3a3a', kx, keep.y + 14.5, kz - 1.5); B.box(2.2, 1.4, 0.06, '#2c4c88', kx + 1.1, keep.y + 15.6, kz - 1.5); B.box(0.6, 0.6, 0.07, '#f0f0f0', kx + 1.1, keep.y + 15.6, kz - 1.5);
+  for (const sx of [-6, 6]) { B.box(1.6, 0.4, 0.4, '#2a2a2a', kx + sx, y + 0.2, Z1 - 3); B.box(0.3, 3.4, 0.3, '#5a5a5a', kx + sx, y + 1.9, Z1 - 3); B.box(1.4, 2.4, 0.1, '#2c4c88', kx + sx, y + 3.4, Z1 - 3); }   // knights' banners in the yard
+  WB.addNPC('white_knight', 'White Knight', kx - 2.5, Z1 + 1.5, { tunic: '#e8e8e8', legs: '#c8c8c8', gear: { head: 'steel_med_helm', body: 'steel_platebody', legs: 'steel_platelegs', weapon: 'steel_sword', shield: 'steel_kiteshield' } }, { wander: 0, face: 0 });
+  WB.addNPC('white_knight', 'White Knight', kx + 2.5, Z1 + 1.5, { tunic: '#e8e8e8', legs: '#c8c8c8', gear: { head: 'steel_med_helm', body: 'steel_platebody', legs: 'steel_platelegs', weapon: 'steel_sword', shield: 'steel_kiteshield' } }, { wander: 0, face: 0 });
+  registerNpcLines({ white_knight: ['White Knight', 'Hail, traveller. The White Knights keep the peace in Greymantle.', 'Our castle stands at the north of the city. Mind your manners in the yard.'] });
+  reservePlot(X0 - 2, Z0 - 2, X1 + 2, Z1 + 1);
+  MAP_LABELS.push({ name: "White Knights' Castle", x: kx, z: Z0 - 3, t: 'lm', min: 0.8 });
+  // Falador Park: hedges, lawns, a pond with a statue, trees and benches
+  const px = cx + S - 12, pz = cz, py = heightAt(px, pz);
+  for (const [ax, az, bx, bz] of [[px - 10, pz - 20, px + 10, pz - 20], [px - 10, pz + 20, px + 10, pz + 20], [px + 10, pz - 20, px + 10, pz + 20]]) { const L = Math.hypot(bx - ax, bz - az), hz2 = az === bz; B.box(hz2 ? L : 1.2, 1.4, hz2 ? 1.2 : L, '#2f6a2a', (ax + bx) / 2, py + 0.7, (az + bz) / 2); WB.blockSeg(ax, az, bx, bz, 1); }
+  B.box(18, 0.06, 38, '#4f8a3a', px, py + 0.04, pz);
+  B.cyl(4.2, 4.4, 0.5, 16, '#a8a49a', px, py + 0.25, pz); B.cyl(3.7, 3.7, 0.08, 16, '#3a86b8', px, py + 0.5, pz); B.box(1.2, 3, 1.2, '#e8e6e0', px, py + 1.6, pz); B.add(sphGeoX(0.8), '#e8e6e0', px, py + 3.6, pz); WB.blockCircle(px, pz, 4.4);
+  for (const [tx, tz] of [[-5, -13], [5, -10], [-5, 11], [5, 14], [0, -16], [0, 17]]) WB.addTree('oak', px + tx, pz + tz);
+  for (const [bx, bz] of [[-7, -5], [-7, 5]]) { B.box(0.6, 0.12, 2.4, '#7a5530', px + bx, py + 0.5, pz + bz); B.box(0.1, 0.5, 2.4, '#6a4524', px + bx - 0.28, py + 0.8, pz + bz); }
+  for (let i = 0; i < 10; i++) B.box(0.4, 0.35, 0.4, ['#e84a5a', '#f0d040', '#f4f4f4', '#d070e0'][i % 4], px - 2 + (i % 5), py + 0.2, pz + (i < 5 ? -6 : 6));
+  MAP_LABELS.push({ name: 'Greymantle Park', x: px, z: pz - 22, t: 'lm', min: 0.8 });
+}
+/** Draynor Manor: a dark, gloomy house behind a rusty iron fence north of the village, with dead trees in its grounds. */
+function draynorManor(mx, mz) {
+  const B = WB.B; let at = null;
+  for (let r = 0; r <= 40 && !at; r += 4) for (let k = 0; k < (r ? 12 : 1) && !at; k++) { const x = mx + Math.sin(k * 0.5236) * r, z = mz + Math.cos(k * 0.5236) * r; if (clearSpot(x, z, 30, 26, true)) at = [x, z]; }
+  if (!at) return;
+  const [x, z] = at, y = heightAt(x, z);
+  for (const t of WB.W.trees) if (!t.removed && Math.abs(t.pos.x - x) < 16 && Math.abs(t.pos.z - z) < 14) dropTree(t);
+  const b = WB.building(x, z - 2, 16, 11, 7.5, '#6a6660', '#2a2a30', 's', { noLook: true, roofH: 6, trim: '#2a2622', floor: '#4a3a2a', style: 'stone', props: false });
+  for (const sx of [-8, 8]) { B.box(4, 10, 4, '#5e5a55', x + sx, b.y + 5, z - 2); B.cone(3, 5, 4, '#2a2a30', x + sx, b.y + 12.5, z - 2, Math.PI / 4); }
+  // rusty iron railings with a gate on the south side
+  const rail = (ax, az, bx, bz) => { const L = Math.hypot(bx - ax, bz - az); for (let t = 0; t <= L; t += 0.8) { const fx = ax + (bx - ax) * t / Math.max(L, 0.01), fz = az + (bz - az) * t / Math.max(L, 0.01); if (roadDist(fx, fz) < 2) continue; B.box(0.08, 1.8, 0.08, '#2a2622', fx, heightAt(fx, fz) + 0.9, fz); B.box(0.12, 0.2, 0.12, '#4a3a2a', fx, heightAt(fx, fz) + 1.85, fz); } WB.blockSeg(ax, az, bx, bz, 0.5); };
+  rail(x - 15, z - 13, x + 15, z - 13); rail(x - 15, z - 13, x - 15, z + 13); rail(x + 15, z - 13, x + 15, z + 13); rail(x - 15, z + 13, x - 2.5, z + 13); rail(x + 2.5, z + 13, x + 15, z + 13);
+  for (const [tx, tz] of [[-11, 8], [11, 9], [-12, -9], [12, -8]]) { const ty = heightAt(x + tx, z + tz); B.cyl(0.3, 0.45, 5, 6, '#3a2e24', x + tx, ty + 2.5, z + tz); for (let i = 0; i < 4; i++) B.boxR(0.14, 2, 0.14, '#3a2e24', x + tx + Math.sin(i * 1.6) * 0.6, ty + 4.4 + i * 0.25, z + tz + Math.cos(i * 1.6) * 0.6, Math.cos(i * 1.6) * 0.8, 0, -Math.sin(i * 1.6) * 0.8); WB.blockCircle(x + tx, z + tz, 0.5); }
+  const nr = nearestRoadPoint(x, z + 16); if (nr && nr.d < 60) addRoadSegment(x, z + 14, nr.x, nr.z);
+  WB.W.roadAvoid.push({ x0: x - 15, z0: z - 13, x1: x + 15, z1: z + 13 });
+  MAP_LABELS.push({ name: 'Thornbury Manor', x, z: z - 16, t: 'lm', min: 0.6 });
+}
+/** Canifis: gnarled dead trees in the village and a tall dark tower to the east (like the Slayer Tower). */
+function canifisLandmarks(cx, cz, S) {
+  const B = WB.B;
+  for (const [tx, tz] of [[-22, -22], [22, -22], [-22, 22], [22, 22], [-30, 4], [30, -4]]) { const x = cx + tx, z = cz + tz; if (!isWalkable(x, z) || roadDist(x, z) < 3) continue; const ty = heightAt(x, z); B.cyl(0.35, 0.55, 6, 6, '#2e2620', x, ty + 3, z); for (let i = 0; i < 5; i++) B.boxR(0.15, 2.4, 0.15, '#2e2620', x + Math.sin(i * 1.3) * 0.7, ty + 5 + i * 0.3, z + Math.cos(i * 1.3) * 0.7, Math.cos(i * 1.3) * 0.9, 0, -Math.sin(i * 1.3) * 0.9); WB.blockCircle(x, z, 0.6); }
+  let at = null;
+  for (let r = 0; r <= 40 && !at; r += 4) for (let k = 0; k < (r ? 12 : 1) && !at; k++) { const x = cx + S + 22 + Math.sin(k * 0.5236) * r, z = cz - 10 + Math.cos(k * 0.5236) * r; if (clearSpot(x, z, 16, 16, true)) at = [x, z]; }
+  if (!at) return;
+  const [x, z] = at, y = heightAt(x, z);
+  for (const t of WB.W.trees) if (!t.removed && Math.abs(t.pos.x - x) < 10 && Math.abs(t.pos.z - z) < 10) dropTree(t);
+  B.box(12, 1, 12, '#3a3640', x, y + 0.5, z);
+  for (let lvl = 0; lvl < 5; lvl++) { const s2 = 10 - lvl * 0.6; B.box(s2, 5, s2, lvl % 2 ? '#4a4652' : '#423e4a', x, y + 3.5 + lvl * 5, z); for (const [wx, wz] of [[0, s2 / 2], [0, -s2 / 2], [s2 / 2, 0], [-s2 / 2, 0]]) B.box(wz ? 0.9 : 0.1, 1.4, wz ? 0.1 : 0.9, '#ffb050', x + wx * 1.01, y + 4 + lvl * 5, z + wz * 1.01, 0, 'glow', 0); }
+  for (const [ox, oz] of [[-3.2, -3.2], [3.2, -3.2], [-3.2, 3.2], [3.2, 3.2]]) B.box(1.4, 2, 1.4, '#3a3640', x + ox, y + 27.5, z + oz);
+  B.box(2.4, 3, 0.2, '#1a1410', x, y + 2, z + 5.05);
+  WB.blockRect(x - 5, z - 5, x + 5, z + 5); reservePlot(x - 6, z - 6, x + 6, z + 6);
+  const nr = nearestRoadPoint(x, z + 8); if (nr && nr.d < 70) addRoadSegment(x, z + 7, nr.x, nr.z);
+  MAP_LABELS.push({ name: 'The Watchtower of Duskhaven', x, z: z - 9, t: 'lm', min: 0.5 });
+}
 function city(cx, cz, cname) {
   const look = townLookAt(cx, cz);   // Falador's walls are white, Canifis' dark, Port Sarim's weathered...
   const B = WB.B, st = styleAt(cx, cz), stone = look && look.style === 'stone' ? look.walls[0] : look && look.style === 'plank' ? '#6e665a' : '#9a958a', stoneD = shadeHex2(stone, 0.82), H = 6.5, T = 1.8, GATE = 4.5;
@@ -780,17 +954,25 @@ function city(cx, cz, cname) {
     WB.blockSeg(ax, az, bx, bz, T + 0.5); WB.W.wallsMap.push([ax, az, bx, bz]);
   };
   const S = CS + 2;
-  for (const [ax, az, bx, bz] of [[-S, -S, S, -S], [-S, S, S, S], [-S, -S, -S, S], [S, -S, S, S]]) {
+  const plan = look && look.plan, walled = plan !== 'draynor' && plan !== 'canifis';   // Draynor and Canifis are open villages, no city wall
+  const reserve = [];                                                                  // landmark plots (castle, park) that houses keep off
+  if (plan === 'falador') { reserve.push([cx - 18, cz - S - 1, cx + 18, cz - 38]); reserve.push([cx + 37, cz - 22, cx + S - 1, cz + 22]); }
+  if (walled) for (const [ax, az, bx, bz] of [[-S, -S, S, -S], [-S, S, S, S], [-S, -S, -S, S], [S, -S, S, S]]) {
+    if (plan === 'falador' && az === -S && bz === -S) { wallPiece(cx + ax, cz + az, cx + bx, cz + bz); continue; }   // the castle backs onto the north wall: no gate there
     if (az === bz) { wallPiece(cx + ax, cz + az, cx - GATE, cz + bz); wallPiece(cx + GATE, cz + az, cx + bx, cz + bz); }
     else { wallPiece(cx + ax, cz + az, cx + bx, cz - GATE); wallPiece(cx + ax, cz + GATE, cx + bx, cz + bz); }
   }
   const tower = (tx, tz, r, hgt, col) => { const g = heightAt(tx, tz); B.cyl(r, r + 0.3, hgt + 2.5, 10, stone, tx, g + hgt / 2 - 1.2, tz); B.cyl(r + 0.4, r + 0.4, 0.6, 10, stoneD, tx, g + hgt + 0.2, tz); B.cone(r + 0.7, 3.4, 10, col, tx, g + hgt + 2.3, tz); WB.blockCircle(tx, tz, r + 0.3); };
   const roofC = st.flat ? '#c8a060' : look && look.roofs ? look.roofs[0] : '#7a2a2a';
-  for (const [tx, tz] of [[-S, -S], [S, -S], [-S, S], [S, S]]) tower(cx + tx, cz + tz, 3.0, 10, roofC);
-  for (const [gx, gz] of [[0, -S], [0, S], [-S, 0], [S, 0]]) for (const sgn of [-1, 1]) {
+  if (walled) for (const [tx, tz] of [[-S, -S], [S, -S], [-S, S], [S, S]]) tower(cx + tx, cz + tz, 3.0, 10, roofC);
+  if (walled) for (const [gx, gz] of [[0, -S], [0, S], [-S, 0], [S, 0]]) for (const sgn of [-1, 1]) {
+    if (plan === 'falador' && gz === -S) continue;
     const tx = cx + gx + (gz ? sgn * (GATE + 1.5) : 0), tz = cz + gz + (gx ? sgn * (GATE + 1.5) : 0);
     tower(tx, tz, 2.0, 8.5, roofC);
   }
+  if (plan === 'falador') faladorLandmarks(cx, cz, S, look, stone, roofC);
+  if (plan === 'draynor') draynorManor(cx, cz - S - 24);
+  if (plan === 'canifis') canifisLandmarks(cx, cz, S);
   // ---- paved central square with a landmark clock tower
   let hi = -1e9; for (let x = -16; x <= 16; x += 4) for (let z = -16; z <= 16; z += 4) hi = Math.max(hi, heightAt(cx + x, cz + z));
   const y = hi;
@@ -808,7 +990,7 @@ function city(cx, cz, cname) {
   const trades = ['merchant', 'armourer', 'fishmonger', 'mage', 'merchant', 'armourer'];
   let k = 0;
   for (const zr of [-9.5, 9.5]) for (const xr of [-8, 0.5, 9]) {
-    stall(cx + xr, cz + zr, y + 0.1, AWN[k % AWN.length], zr > 0 ? -1 : 1);
+    typedStall(cx + xr, cz + zr, y + 0.1, STALL_ORDER[k % STALL_ORDER.length], zr > 0 ? -1 : 1);
     lazyNpc(trades[k % trades.length], pickOf(FIRST), cx + xr, cz + zr + (zr > 0 ? 0.95 : -0.95), 0, zr > 0 ? Math.PI : 0); k++;
   }
   B.box(1.6, 1.15, 6, '#6a4a2a', cx - 13.5, y + 0.7, cz); B.box(1.8, 0.1, 6.2, '#8a6a3a', cx - 13.5, y + 1.3, cz); WB.blockRect(cx - 14.4, cz - 3.1, cx - 12.6, cz + 3.1);
@@ -816,14 +998,16 @@ function city(cx, cz, cname) {
   for (const [lx, lz] of [[-12, -12], [12, -12], [-12, 12], [12, 12]]) WB.lantern(cx + lx, cz + lz);
   // ---- streets: four avenues out through the gates and a ring street, laid before the houses so they keep clear
   const RING = 36;
-  for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) addRoadSegment(cx + sx * 16, cz + sz * 16, cx + sx * (S + 10), cz + sz * (S + 10));
+  for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (plan === 'falador' && sz === -1) { addRoadSegment(cx, cz - 16, cx, cz - 36); continue; } addRoadSegment(cx + sx * 16, cz + sz * 16, cx + sx * (S + 10), cz + sz * (S + 10)); }   // Greymantle: the north avenue ends at the castle gate
   for (const [ax, az, bx, bz] of [[-RING, -RING, RING, -RING], [RING, -RING, RING, RING], [RING, RING, -RING, RING], [-RING, RING, -RING, -RING]]) addRoadSegment(cx + ax, cz + az, cx + bx, cz + bz);
   // the nearest gate joins the road network
-  if (nr) { const gates = [[0, -(S + 10)], [0, S + 10], [-(S + 10), 0], [S + 10, 0]].map(([gx, gz]) => [cx + gx, cz + gz]).sort((a, b) => Math.hypot(a[0] - nr.x, a[1] - nr.z) - Math.hypot(b[0] - nr.x, b[1] - nr.z)); addRoadSegment(gates[0][0], gates[0][1], nr.x, nr.z); }
+  if (nr) { const gates = [[0, -(S + 10)], [0, S + 10], [-(S + 10), 0], [S + 10, 0]].filter(([gx, gz]) => !(plan === 'falador' && gz < 0)).map(([gx, gz]) => [cx + gx, cz + gz]).sort((a, b) => Math.hypot(a[0] - nr.x, a[1] - nr.z) - Math.hypot(b[0] - nr.x, b[1] - nr.z)); const [g0x, g0z] = gates[0]; if (plan === 'falador' && nr.z < cz - S) { const kx2 = g0x < cx ? cx - S - 10 : cx + S + 10, kz2 = cz - S - 10; addRoadSegment(g0x, g0z, kx2, kz2); addRoadSegment(kx2, kz2, nr.x, nr.z); } else addRoadSegment(g0x, g0z, nr.x, nr.z); }   // (round the outside of the walls, never through them)
   // ---- two rings of buildings: civic buildings round the square, homes inside the walls
   const specials = [['church', 9, 9, '#5a4a6a'], ['inn', 9, 8, null], ['smithy', 8, 7, null], ['hall', 9, 8, '#3a4a6a'], ['guild', 8, 8, '#4a3a6a']];
   let built = 0, si = 0;
   const lot = (hx, hz, door, w, d, sp) => {
+    if (reserve.some(([a, b, c, e]) => hx + w / 2 + 2 > a && hx - w / 2 - 2 < c && hz + d / 2 + 2 > b && hz - d / 2 - 2 < e)) return null;   // landmark plot
+    if (!walled && Math.abs(hx - cx) > 40 && Math.abs(hz - cz) > 40) return null;       // open villages: no houses packed into the far corners
     const res = placeBuilding(hx, hz, w, d, sp ? 5.2 : R(3.8, 5.2), pickOf(st.wall), sp?.[3] || pickOf(st.roof), door, st.flat ? { flatRoof: true, dome: st.roof[0] } : { chimney: rnd() < 0.5, floor: '#7a5a3a' }, 4);
     if (!res) return null;
     built++;
@@ -846,7 +1030,7 @@ function city(cx, cz, cname) {
     lot(cx + (ax ? ax * 46.5 : t), cz + (az ? az * 46.5 : t), door, ax ? d : w, ax ? w : d, null);
   }
   // guards at each gate, watchmen on the streets
-  for (const [gx, gz] of [[0, -S], [0, S], [-S, 0], [S, 0]]) for (const sgn of [-1, 1]) {
+  if (walled) for (const [gx, gz] of [[0, -S], [0, S], [-S, 0], [S, 0]]) for (const sgn of [-1, 1]) {
     const inX = gx ? -Math.sign(gx) * 3 : 0, inZ = gz ? -Math.sign(gz) * 3 : 0;
     lazyNpc('guard', pickOf(FIRST), cx + gx + inX + (gz ? sgn * 3 : 0), cz + gz + inZ + (gx ? sgn * 3 : 0), 0, Math.atan2(gx, gz));
   }
@@ -857,6 +1041,7 @@ function city(cx, cz, cname) {
 }
 function buildMarketAndCastles() {
   for (const [x, z, , name] of CITY_SITES) city(x, z, name);
+  osrsLandmarks();
   const hubs = () => [...HUBS, ...CITIES];
   const towns = findSite(4, { spacing: 150, rad: 22, flatTol: 2.4, level: 58, roadMin: 30, roadMax: 95, near: (x, z) => { const g = Math.min(...hubs().map(([hx, hz]) => Math.hypot(hx - x, hz - z))); return g > 130 && g < 240; } });
   for (const t of towns) { clearArea(t.cx, t.cz, 40); marketTown(t); }
@@ -1202,6 +1387,7 @@ export function buildExtras() {
   connectDoors();
   // a trail that would run through a house goes round it instead (doors keep their own short path)
   for (const b of WB.W.buildingsMap) if (b.y !== undefined) rerouteRoadsAround(b.x0 - 1.0, b.z0 - 1.0, b.x1 + 1.0, b.z1 + 1.0, 2.0);
+  removeRoadsThroughWalls();
   WB.settleScenery();            // every tree and rock back on the final (levelled) ground
   clearTreesFromPaths();
   WB.flushFences();              // fences last: they leave an opening wherever a trail crosses

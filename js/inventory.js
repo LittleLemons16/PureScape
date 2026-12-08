@@ -117,6 +117,7 @@ FOOD.forEach(([id, name, color, heal, value]) => {
   def(id, { name, value, type: 'food', heal, icon: { shape: id === 'lobster' ? 'lobster' : 'fish', color, color2: '#6a3a1a', cooked: true }, examine: `Heals ${heal} hitpoints.` });
 });
 def('bread_dough', { name: 'Bread dough', value: 4, type: 'raw', icon: { shape: 'sack', color: '#e8d8a8' }, examine: 'Flour and milk, kneaded. Cook it on a fire or range to make bread.' });
+def('cabbage', { name: 'Cabbage', value: 1, type: 'food', heal: 1, icon: { shape: 'egg', color: '#6aa84a' }, examine: 'Yuck, I don\'t like cabbage.' });
 def('bread', { name: 'Bread', value: 12, type: 'food', heal: 5, icon: { shape: 'sack', color: '#c89a4a' }, examine: 'Heals 5 hitpoints.' });
 def('raw_chicken', { name: 'Raw chicken', value: 3, type: 'raw', icon: { shape: 'meat', color: '#f2b8a8' }, examine: 'I need to cook this first.' });
 def('cooked_chicken', { name: 'Cooked chicken', value: 10, type: 'food', heal: 3, icon: { shape: 'meat', color: '#c07a3a', cooked: true }, examine: 'Heals 3 hitpoints.' });
@@ -335,6 +336,7 @@ function drawVariant(ctx, d, c, hi, lo, wood) {
     ctx.strokeStyle = '#111'; ctx.lineWidth = 7; ctx.stroke(); ctx.strokeStyle = c; ctx.lineWidth = 4; ctx.stroke();
     ctx.setLineDash([3, 4]); line(ctx, 14, 54, 54, 8, '#bbb', 1); ctx.setLineDash([]); return true;        // no string yet
   }
+  if (id === 'cake') { poly(ctx, [10, 46, 54, 46, 54, 30, 10, 38], '#e8c88a'); poly(ctx, [10, 38, 54, 30, 50, 24, 8, 32], '#f4ece0'); line(ctx, 10, 42, 54, 38, '#c8402a', 3); circ(ctx, 44, 24, 4, '#d02a3a'); return true; }
   if (sh === 'hat' && id === 'adventurer_hat') {
     ell(ctx, 32, 32, 18, 14, 0, c); poly(ctx, [30, 36, 58, 38, 56, 44, 30, 42], lo); circ(ctx, 32, 18, 3, '#e8e0d0'); return true;   // a peaked cap
   }
@@ -1735,6 +1737,7 @@ const FARM_TEXT = { wheat: 'Picking wheat...', nest: 'Taking an egg...', milk: '
 let farmBusy = null;
 /** Farm jobs take a moment (with a progress bar), so they can't be spammed. Walking away cancels them. */
 export function farmAction(kind) {
+  if (kind === 'cabbage') { if (!canAdd('cabbage')) { backpackFull(); return; } addItem('cabbage', 1); G.player?.triggerAnim?.('pickup'); log('You pick a cabbage.'); return; }
   const p = G.player;
   if (!p || p.dead) return;
   if (farmBusy) return;                                  // already working: extra clicks do nothing

@@ -42,6 +42,13 @@ export function initSkills2() {
     defItem(el + '_tiara', { name: El + ' tiara', value: 50, type: 'armour', slot: 'head', bonus: { mag: 1 }, icon: { shape: 'helm', color: col }, color3d: col, examine: `Worn instead of an ${el} talisman to use the ${altar.toLowerCase()}.` });
   }
   SHOPS.runeshop = { name: 'Wizard Orrin\'s Rune Supplies', sellRate: 1.0, buyRate: 0.4, stock: ['tiara', 'air_rune', 'mind_rune', 'water_rune', 'earth_rune', 'fire_rune', 'body_rune', 'chaos_rune'] };
+  // goods from the market stalls
+  for (const [id, name, value, type, icon, extra] of [
+    ['cake', 'Cake', 50, 'food', { shape: 'bread', color: '#e8c88a' }, { heal: 12 }], ['silk', 'Silk', 60, 'misc', { shape: 'hide', color: '#e04a8a' }, {}],
+    ['fur', 'Fur', 120, 'misc', { shape: 'hide', color: '#8a6a4a' }, {}], ['silver_bar', 'Silver bar', 150, 'misc', { shape: 'bar', color: '#d8dde4' }, {}],
+    ['spice', 'Spice', 230, 'misc', { shape: 'sack', color: '#c84a1a' }, {}], ['uncut_sapphire', 'Uncut sapphire', 250, 'misc', { shape: 'rune', color: '#3a5ae8', glyph: '◆' }, {}],
+    ['uncut_emerald', 'Uncut emerald', 500, 'misc', { shape: 'rune', color: '#3ac85a', glyph: '◆' }, {}], ['uncut_ruby', 'Uncut ruby', 1000, 'misc', { shape: 'rune', color: '#e83a4a', glyph: '◆' }, {}]])
+    if (!ITEMS[id]) defItem(id, Object.assign({ name, value, type, icon, examine: `${name}, from a market stall.` }, extra));
   defItem('mark_of_grace', { name: 'Mark of grace', value: 0, stack: true, untradeable: true, type: 'misc', icon: { shape: 'rune', color: '#3fbf5f', glyph: 'G' }, examine: 'Found on the Agility course. Coach Fen trades them for Graceful clothing.' });
   for (const [id, name, slot, shape] of [['graceful_hood', 'Graceful hood', 'head', 'coif'], ['graceful_top', 'Graceful top', 'body', 'body'], ['graceful_legs', 'Graceful legs', 'legs', 'legs'], ['graceful_boots', 'Graceful boots', 'boots', 'boots']])
     defItem(id, { name, value: 0, untradeable: true, type: 'armour', slot, bonus: { def: 2, pray: 2 }, icon: { shape, color: '#2f8a4f' }, color3d: '#2f8a4f', examine: 'Light as a feather. Wear the full Graceful set for +10% Agility XP.' });
