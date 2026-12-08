@@ -5,7 +5,7 @@
 // ============================================================================
 import { matches } from './keybinds.js';
 import { G, $, clamp } from './config.js';
-import { HALF, MAP_LABELS, regionAt } from './world.js';
+import { HALF, MAP_LABELS, regionAt, dungeonAt, drawDungeonMap } from './world.js';
 import { QUESTS } from './inventory.js';
 
 const FILTERS = [
@@ -129,6 +129,11 @@ function centreOnMe() {
   if (!p) return;
   state.view.cx = p.pos.x; state.view.cz = p.pos.z;
   if (state.view.z < 2.5 * ZF) state.view.z = 2.5 * ZF;
+  const dg = dungeonAt(p.pos.x, p.pos.z);
+  if (dg) {   // underground: frame the whole dungeon
+    state.view.cx = (dg.x0 + dg.x1) / 2; state.view.cz = (dg.z0 + dg.z1) / 2;
+    state.view.z = clamp(Math.min((W * 0.8) / ((dg.x1 - dg.x0) * base()), (H * 0.75) / ((dg.z1 - dg.z0) * base())), 1, 14 * ZF);
+  }
   clampView();
 }
 
@@ -148,6 +153,7 @@ function setOpen(on) {
     state.view.z = 1;
     state.view.cx = 0;
     state.view.cz = 0;
+    if (G.player && dungeonAt(G.player.pos.x, G.player.pos.z)) centreOnMe();   // underground the map opens on the dungeon you are in
     loop();
   } else cancelAnimationFrame(raf);
 }
@@ -197,8 +203,15 @@ function draw() {
   ctx.fillRect(0, 0, W, H);
   if (!wm) return;
   const s = ppu();
+  // Underground the map shows only the dungeon you are in; on the surface no dungeon is shown at all
+  const dg = G.player ? dungeonAt(G.player.pos.x, G.player.pos.z) : null;
+  const okw = (wx, wz) => (dg ? dungeonAt(wx, wz, 12) === dg : !dungeonAt(wx, wz, 12));
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
+  if (dg) {
+    drawDungeonMap(ctx, dg, toX, toY, s);
+    text(dg.name.toUpperCase(), W / 2, 26, 'bold 16px Georgia, serif', '#ffd890');
+  } else {
   ctx.drawImage(wm, toX(-HALF), toY(-HALF), HALF * 2 * s, HALF * 2 * s);
   // Danger zone tint + border
   ctx.fillStyle = 'rgba(170,20,10,0.20)';
@@ -220,6 +233,7 @@ function draw() {
   ctx.strokeStyle = '#000';
   ctx.lineWidth = 3;
   ctx.strokeRect(toX(-HALF), toY(-HALF), HALF * 2 * s, HALF * 2 * s);
+  }
 
   const z = state.view.z / ZF;
   const f = state.filters;
@@ -230,17 +244,17 @@ function draw() {
   // --- Dots for live things (drawn under labels)
   if (f.resources) {
     if (z >= 1.8) {
-      for (const t of G.world.trees || []) { if (t.depleted) continue; const x = toX(t.pos.x), y = toY(t.pos.z); if (vis(x, y)) dot(x, y, 2.5, '#2fe060'); }
-      for (const r of G.world.rocks || []) { const x = toX(r.pos.x), y = toY(r.pos.z); if (vis(x, y)) dot(x, y, 3, r.depleted ? '#666' : r.minimap || '#bbb'); }
+      for (const t of G.world.trees || []) { if (t.depleted || !okw(t.pos.x, t.pos.z)) continue; const x = toX(t.pos.x), y = toY(t.pos.z); if (vis(x, y)) dot(x, y, 2.5, '#2fe060'); }
+      for (const r of G.world.rocks || []) { if (!okw(r.pos.x, r.pos.z)) continue; const x = toX(r.pos.x), y = toY(r.pos.z); if (vis(x, y)) dot(x, y, 3, r.depleted ? '#666' : r.minimap || '#bbb'); }
     }
-    for (const sp of G.world.spots || []) { const x = toX(sp.pos.x), y = toY(sp.pos.z); if (vis(x, y)) dot(x, y, z >= 1.8 ? 3.5 : 2.5, '#59c6ff'); }
+    for (const sp of G.world.spots || []) { if (!okw(sp.pos.x, sp.pos.z)) continue; const x = toX(sp.pos.x), y = toY(sp.pos.z); if (vis(x, y)) dot(x, y, z >= 1.8 ? 3.5 : 2.5, '#59c6ff'); }
   }
-  if (f.monsters && z >= 1.8) for (const e of G.enemies) { if (e.dead) continue; const x = toX(e.pos.x), y = toY(e.pos.z); if (vis(x, y)) dot(x, y, 3.5, '#ff2a2a'); }
-  if (f.npcs) for (const n of G.npcs) { const x = toX(n.pos.x), y = toY(n.pos.z); if (vis(x, y)) dot(x, y, 3.5, '#ffff00'); }
+  if (f.monsters && z >= 1.8) for (const e of G.enemies) { if (e.dead || !okw(e.pos.x, e.pos.z)) continue; const x = toX(e.pos.x), y = toY(e.pos.z); if (vis(x, y)) dot(x, y, 3.5, '#ff2a2a'); }
+  if (f.npcs) for (const n of G.npcs) { if (!okw(n.pos.x, n.pos.z)) continue; const x = toX(n.pos.x), y = toY(n.pos.z); if (vis(x, y)) dot(x, y, 3.5, '#ffff00'); }
   if (f.players) for (const rp of G.remotePlayers.values()) { const x = toX(rp.pos.x), y = toY(rp.pos.z); if (vis(x, y)) { dot(x, y, 4.5, '#ffffff'); text(rp.name, x, y - 11, 'bold 12px "Trebuchet MS", sans-serif', '#fff'); } }
 
   // --- Static labels, highest priority first so they win collisions
-  const list = MAP_LABELS.filter((l) => { const st = STYLE[l.t]; return f[st.cat] && z >= l.min; }).sort((a, b) => STYLE[b.t].pri - STYLE[a.t].pri);
+  const list = MAP_LABELS.filter((l) => { const st = STYLE[l.t]; return f[st.cat] && (z >= l.min || dg) && okw(l.x, l.z); }).sort((a, b) => STYLE[b.t].pri - STYLE[a.t].pri);
   for (const l of list) {
     const st = STYLE[l.t];
     const x = toX(l.x), y = toY(l.z);
@@ -259,7 +273,7 @@ function draw() {
   }
 
   // --- Quest stars: where your active quests send you next
-  for (const t of questTargets()) { const x = toX(t.x), y = toY(t.z); if (vis(x, y)) { text('★', x, y - 4, 'bold 18px Georgia, serif', '#ffe040'); if (z >= 1.2) text(t.label, x, y - 20, '10px "Trebuchet MS", sans-serif', '#fff3a0'); } }
+  for (const t of questTargets()) { if (!okw(t.x, t.z)) continue; const x = toX(t.x), y = toY(t.z); if (vis(x, y)) { text('★', x, y - 4, 'bold 18px Georgia, serif', '#ffe040'); if (z >= 1.2) text(t.label, x, y - 20, '10px "Trebuchet MS", sans-serif', '#fff3a0'); } }
   // --- Walk target & player
   if (G.flag) { const x = toX(G.flag.x), y = toY(G.flag.z); ctx.fillStyle = '#ff3030'; ctx.fillRect(x - 1, y - 14, 2, 14); ctx.fillRect(x, y - 14, 9, 5); }
   const p = G.player;

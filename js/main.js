@@ -10,7 +10,7 @@ import { Audio } from './audio.js';
 import { renderSkillsTab, updateXpTracker, combatLevel, levelForXp, combatLevelFrom, SKILLS } from './skills.js';
 import { renderInventory, renderEquipment, renderQuests, updateQuestTracker, openModal, closeModal, isDialogueOpen, closeDialogue, dialogueAnchor, hideContextMenu, getIcon } from './inventory.js';
 import { listCharacters, loadCharacter, applySave, startAutosave, saveGame, exportSave, importSave, loadSettings, saveSettings, deleteCharacter } from './save.js';
-import { groundY, riverX as riverXNow, setTerrainDetail, updateWaterLighting, buildWorld, updateWorld, drawMinimap, regionAt, preloadChunks } from './world.js';
+import { setUnderground, groundY, riverX as riverXNow, setTerrainDetail, updateWaterLighting, buildWorld, updateWorld, drawMinimap, regionAt, preloadChunks } from './world.js';
 import { createLocalPlayer, updatePlayer, playerTick, createHumanoid, setHumanoidGear, animateModel } from './player.js';
 import { skillTick } from './gathering.js';
 import { spawnEnemies, combatTick, updateCombat, renderCombatTab, renderPrayerTab, renderSpellbook } from './combat.js';
@@ -486,6 +486,7 @@ function updateDayNight(dt) {
   moonSprite.visible = sunH < 0.15;
   // Dungeons: no sky, close dark fog, torch-lit
   const inDungeon = !!reg.dungeon;
+  setUnderground(inDungeon);
   sky.visible = !inDungeon;
   stars.visible = !inDungeon;
   if (inDungeon) {

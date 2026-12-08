@@ -469,7 +469,9 @@ const PLACES = [
   ['bogwater', 'Bogwater', -470, 40, 50, { safe: true }],
   ['abbey', 'Duskhollow Abbey', -450, 452, 50, { dark: 0.35 }],
 ];
-export const DUNGEON_ZONES = [];   // { id, name, x0, z0, x1, z1 } filled by dungeon.js
+export const DUNGEON_ZONES = [];
+/** The dungeon / mine zone at a point (or null). Dungeons are built far out at sea and only exist while you are inside one. */
+export function dungeonAt(x, z, pad = 0) { return DUNGEON_ZONES.find((d) => x > d.x0 - pad && x < d.x1 + pad && z > d.z0 - pad && z < d.z1 + pad) || null; }   // { id, name, x0, z0, x1, z1 } filled by dungeon.js
 export function regionAt(x, z) {
   for (const d of DUNGEON_ZONES) if (x >= d.x0 && x <= d.x1 && z >= d.z0 && z <= d.z1) return { id: 'dungeon', dungeonId: d.id, name: d.name, dungeon: true, dark: d.dark ?? 0.9 };
   if (inWild(x, z)) {
@@ -3378,7 +3380,7 @@ function buildOverviewMap() {
 /** Buildings, walls, bridges, docks and the PvP ditch. clip = {x0,z0,x1,z1} in world units or null. */
 function drawMapOverlays(ctx, clip) {
   const hit = (x0, z0, x1, z1) => !clip || (x1 >= clip.x0 && x0 <= clip.x1 && z1 >= clip.z0 && z0 <= clip.z1);
-  for (const f of W.mapFloors) if (hit(f.x0, f.z0, f.x1, f.z1)) { ctx.fillStyle = f.color; ctx.fillRect(f.x0 + HALF, f.z0 + HALF, f.x1 - f.x0, f.z1 - f.z0); }
+  for (const f of W.mapFloors) if (hit(f.x0, f.z0, f.x1, f.z1) && !dungeonAt((f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2, 3)) { ctx.fillStyle = f.color; ctx.fillRect(f.x0 + HALF, f.z0 + HALF, f.x1 - f.x0, f.z1 - f.z0); }
   // Roads as crisp lines on top of the blended ground
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const pass of [0, 1]) {
@@ -3395,7 +3397,7 @@ function drawMapOverlays(ctx, clip) {
   for (const b of W.bridges) if (hit(b.x0, b.z0, b.x1, b.z1)) ctx.fillRect(b.x0 + HALF, b.z0 + HALF, b.x1 - b.x0, b.z1 - b.z0);
   for (const d of W.docks) if (hit(d.x0, d.z0, d.x1, d.z1)) ctx.fillRect(d.x0 + HALF, d.z0 + HALF, d.x1 - d.x0, d.z1 - d.z0);
   for (const b of W.buildingsMap) {
-    if (!hit(b.x0, b.z0, b.x1, b.z1)) continue;
+    if (!hit(b.x0, b.z0, b.x1, b.z1) || dungeonAt((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, 3)) continue;
     ctx.fillStyle = b.color === '#6e5440' ? '#7a6250' : b.color;
     ctx.fillRect(b.x0 + HALF, b.z0 + HALF, b.x1 - b.x0, b.z1 - b.z0);
     ctx.strokeStyle = '#2a1e14';
@@ -3406,6 +3408,7 @@ function drawMapOverlays(ctx, clip) {
   ctx.lineWidth = 1.6;
   for (const [ax, az, bx, bz] of W.wallsMap) {
     if (!hit(Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz))) continue;
+    if (dungeonAt((ax + bx) / 2, (az + bz) / 2, 3)) continue;     // dungeon walls are only drawn while you are inside (see drawDungeonMap)
     ctx.beginPath(); ctx.moveTo(ax + HALF, az + HALF); ctx.lineTo(bx + HALF, bz + HALF); ctx.stroke();
   }
   ctx.strokeStyle = '#1a0a05';
@@ -3492,6 +3495,29 @@ function paintChunkTile(c) {
 
 
 const MM_SCALE = 1.9;
+/** Draws one dungeon's floors and walls (on whatever is already painted). toX / toZ map world units to the canvas. */
+/** Underground (inside a dungeon or mine): the sea, the land and its scenery are not drawn, so the dungeon floats in pure darkness. */
+let ugWater = null, ugOn = false;
+export function setUnderground(on) {
+  if (!on && !ugOn) return;
+  if (!ugWater) { ugWater = []; scene_.traverse((o) => { if (o.isMesh && W.waterMats.includes(o.material)) ugWater.push(o); }); }
+  for (const m of ugWater) m.visible = !on;
+  for (const m of W.terrainMeshes) m.visible = !on;
+  for (const c of chunks) if (c && c.decorMeshes) for (const m of c.decorMeshes) m.visible = !on;
+  ugOn = on;
+}
+export function drawDungeonMap(ctx, dz, toX, toZ, k) {
+  for (const f of W.mapFloors) {
+    const cx = (f.x0 + f.x1) / 2, cz = (f.z0 + f.z1) / 2;
+    if (dungeonAt(cx, cz, 3) !== dz) continue;
+    ctx.fillStyle = f.color; ctx.fillRect(toX(f.x0), toZ(f.z0), (f.x1 - f.x0) * k, (f.z1 - f.z0) * k);
+  }
+  ctx.strokeStyle = '#d8d0c0'; ctx.lineWidth = Math.max(1, k * 0.9);
+  for (const [ax, az, bx, bz] of W.wallsMap) {
+    if (dungeonAt((ax + bx) / 2, (az + bz) / 2, 3) !== dz) continue;
+    ctx.beginPath(); ctx.moveTo(toX(ax), toZ(az)); ctx.lineTo(toX(bx), toZ(bz)); ctx.stroke();
+  }
+}
 export function drawMinimap(ctx, size, yaw) {
   const p = G.player;
   if (!p || !W.mapCanvas) return;
@@ -3509,7 +3535,9 @@ export function drawMinimap(ctx, size, yaw) {
   const R = Math.ceil((r / MM_SCALE) * 1.5);
   const sx = Math.max(0, Math.floor(p.pos.x + HALF - R)), sy = Math.max(0, Math.floor(p.pos.z + HALF - R));
   const sw = Math.min(GRID - sx, R * 2), sh = Math.min(GRID - sy, R * 2);
-  if (sw > 0 && sh > 0) ctx.drawImage(W.mapCanvas, sx * MAP_RES, sy * MAP_RES, sw * MAP_RES, sh * MAP_RES, (sx - (p.pos.x + HALF)) * MM_SCALE, (sy - (p.pos.z + HALF)) * MM_SCALE, sw * MM_SCALE, sh * MM_SCALE);
+  const inDg = dungeonAt(p.pos.x, p.pos.z);
+  if (inDg) drawDungeonMap(ctx, inDg, (x) => (x - p.pos.x) * MM_SCALE, (z) => (z - p.pos.z) * MM_SCALE, MM_SCALE);   // underground: only this dungeon, on black
+  else if (sw > 0 && sh > 0) ctx.drawImage(W.mapCanvas, sx * MAP_RES, sy * MAP_RES, sw * MAP_RES, sh * MAP_RES, (sx - (p.pos.x + HALF)) * MM_SCALE, (sy - (p.pos.z + HALF)) * MM_SCALE, sw * MM_SCALE, sh * MM_SCALE);
   const range = r / MM_SCALE + 2;
   const dot = (x, z, color, s = 3) => {
     const dx = x - p.pos.x, dz = z - p.pos.z;

@@ -13,9 +13,13 @@ import { hasItem, removeItem } from './inventory.js';
 import { combatLevel } from './skills.js';
 import { resetDungeonEnemies } from './combat.js';
 import { WB, ENEMY_SPAWNS, DUNGEON_ZONES, MAP_LABELS, heightAt, isWalkable, regionAt } from './world.js';
-import { mat, coneGeo } from './player.js';
+import { mat, coneGeo, sphGeo } from './player.js';
 
 const FLOOR_Y = 0.6;
+const hsh = (x, z) => { let h = Math.imul(Math.floor(x * 13.7) ^ 0x9e37, 0x85ebca6b) ^ Math.imul(Math.floor(z * 7.3) + 77, 0xc2b2ae35); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
+const mixHex = (a, b, k) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
+const LAMPS = [];          // [dungeon id, x, y, z, colour]: the nearest few light the room you are in
+const DG_LIGHTS = [];
 const CORRIDOR = 8, CW = 5, WALL_H = 7, WALL_T = 1.2;
 
 const DUNGEONS = [
@@ -77,10 +81,12 @@ function buildDungeon(d) {
   });
   const fy = FLOOR_Y;
   const floorRect = (r, tile) => {
+    // worn flagstones: three shades, slightly uneven, the odd crack between them (like the old dungeons' stone floors)
     for (let fx = r.x0; fx < r.x1 - 0.01; fx += tile) for (let fz = r.z0; fz < r.z1 - 0.01; fz += tile) {
-      const w = Math.min(tile, r.x1 - fx), dd = Math.min(tile, r.z1 - fz);
-      const odd = (Math.floor(fx / tile) + Math.floor(fz / tile)) % 2;
-      Bd.box(w - 0.06, 0.3, dd - 0.06, odd ? t.floor : t.floor2, fx + w / 2, fy - 0.15, fz + dd / 2, 0, 'solid', 0.08);
+      const w = Math.min(tile, r.x1 - fx), dd = Math.min(tile, r.z1 - fz), h = hsh(fx, fz);
+      const col = h < 0.4 ? t.floor : h < 0.8 ? t.floor2 : mixHex(t.floor, t.wall, 0.35);
+      Bd.box(w - 0.09, 0.3 + (h % 0.1) * 0.35, dd - 0.09, col, fx + w / 2, fy - 0.15, fz + dd / 2, 0, 'solid', 0.1);
+      if (h > 0.93 && tile > 1) Bd.box(w * 0.7, 0.02, 0.06, mixHex(t.floor, '#000000', 0.5), fx + w / 2, fy + 0.02, fz + dd / 2, h * 9);
     }
     WB.decks.push({ x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z1, y: fy });
     WB.setRect(r.x0 + 0.6, r.z0 + 0.6, r.x1 - 0.6, r.z1 - 0.6, 1);
@@ -95,8 +101,13 @@ function buildDungeon(d) {
       const f0 = i / n, f1 = (i + 1) / n;
       const sx = ax + (bx - ax) * (f0 + f1) / 2, sz = az + (bz - az) * (f0 + f1) / 2;
       const h = WALL_H + ((i * 7) % 3) * 0.6;
-      if (horiz) Bd.box(L / n + 0.05, h, WALL_T, i % 2 ? t.wall : t.wall2, sx, fy + h / 2, sz, 0, 'solid', 0.06);
-      else Bd.box(WALL_T, h, L / n + 0.05, i % 2 ? t.wall : t.wall2, sx, fy + h / 2, sz, 0, 'solid', 0.06);
+      const segL = L / n + 0.05, mortar = mixHex(t.wall, '#000000', 0.45);
+      if (horiz) Bd.box(segL, h, WALL_T, i % 2 ? t.wall : t.wall2, sx, fy + h / 2, sz, 0, 'solid', 0.1);
+      else Bd.box(WALL_T, h, segL, i % 2 ? t.wall : t.wall2, sx, fy + h / 2, sz, 0, 'solid', 0.1);
+      // stone courses: thin dark mortar lines, a heavier plinth along the foot of the wall
+      for (const my of [1.1, 2.3, 3.5, 4.7, 5.9]) if (my < h - 0.3) { if (horiz) Bd.box(segL, 0.07, WALL_T + 0.04, mortar, sx, fy + my, sz, 0, 'solid', 0); else Bd.box(WALL_T + 0.04, 0.07, segL, mortar, sx, fy + my, sz, 0, 'solid', 0); }
+      if (horiz) Bd.box(segL, 0.5, WALL_T + 0.3, mixHex(t.wall, '#000000', 0.2), sx, fy + 0.25, sz); else Bd.box(WALL_T + 0.3, 0.5, segL, mixHex(t.wall, '#000000', 0.2), sx, fy + 0.25, sz);
+      if (i % 2 === 0 && L > 6) { if (horiz) Bd.box(0.9, h + 0.4, WALL_T + 0.7, t.wall2, sx - segL / 2, fy + (h + 0.4) / 2, sz); else Bd.box(WALL_T + 0.7, h + 0.4, 0.9, t.wall2, sx, fy + (h + 0.4) / 2, sz - segL / 2); }   // buttresses
     }
     WB.blockSeg(ax, az, bx, bz, WALL_T + 0.5);
     WB.W.wallsMap.push([ax, az, bx, bz]);
@@ -111,16 +122,34 @@ function buildDungeon(d) {
     wall(r.x0, r.z1, r.x1, r.z1);
     if (westOpen) { wall(r.x0, r.z0, r.x0, doorLo); wall(r.x0, doorHi, r.x0, r.z1); } else wall(r.x0, r.z0, r.x0, r.z1);
     if (eastOpen) { wall(r.x1, r.z0, r.x1, doorLo); wall(r.x1, doorHi, r.x1, r.z1); } else wall(r.x1, r.z0, r.x1, r.z1);
-    // Pillars, torches and themed decor
+    // Pillars, wall torches (that really light the room), cobwebs, bones and rubble: an old-school dungeon
     for (const [px, pz] of [[r.x0 + 3, r.z0 + 3], [r.x1 - 3, r.z0 + 3], [r.x0 + 3, r.z1 - 3], [r.x1 - 3, r.z1 - 3]]) {
-      Bd.cyl(0.9, 1.1, WALL_H + 1, 8, t.wall2, px, fy + (WALL_H + 1) / 2, pz);
-      Bd.box(0.5, 0.7, 0.5, t.glow, px, fy + 4, pz + (pz < d.oz ? 1.0 : -1.0), 0, 'glow', 0);
+      Bd.box(1.7, 0.5, 1.7, mixHex(t.wall2, '#000000', 0.25), px, fy + 0.25, pz);
+      Bd.cyl(0.8, 0.95, WALL_H + 1, 8, t.wall2, px, fy + (WALL_H + 1) / 2, pz);
+      Bd.box(1.5, 0.35, 1.5, mixHex(t.wall2, '#ffffff', 0.08), px, fy + WALL_H + 0.7, pz);
       WB.blockCircle(px, pz, 1.1);
     }
-    for (let k = 0; k < 6; k++) {
-      const tx = r.x0 + (k + 0.5) * (r.x1 - r.x0) / 6;
-      Bd.box(0.35, 0.6, 0.35, t.glow, tx, fy + 4.2, r.z0 + 0.9, 0, 'glow', 0);
-      Bd.box(0.35, 0.6, 0.35, t.glow, tx, fy + 4.2, r.z1 - 0.9, 0, 'glow', 0);
+    const torch = (tx, tz, side) => {   // side: +1 = torch on the north wall (faces south), -1 = south wall
+      Bd.box(0.12, 0.12, 0.5, '#2a2622', tx, fy + 3.6, tz + side * 0.2);                        // iron bracket
+      Bd.box(0.14, 0.7, 0.14, '#5e3e22', tx, fy + 3.85, tz + side * 0.45);                       // the torch
+      Bd.add(coneGeo(0.17, 0.5, 6), d.id === 'abyssal' ? '#c060ff' : d.id === 'frostfang' ? '#9fe8ff' : '#ffb040', tx, fy + 4.4, tz + side * 0.45, 0, 0, 0, 1, 1, 1, 'glow', 0);
+      LAMPS.push([d.id, tx, fy + 4.5, tz + side * 1.4, d.id === 'abyssal' ? 0xb050ff : d.id === 'frostfang' ? 0x9fe8ff : 0xffa040]);
+    };
+    for (let k = 0; k < 4; k++) { const tx = r.x0 + (k + 0.5) * (r.x1 - r.x0) / 4; torch(tx, r.z0 + WALL_T / 2 + 0.05, 1); torch(tx, r.z1 - WALL_T / 2 - 0.05, -1); }
+    const H = (k) => hsh(r.x0 + k * 3.1, r.z0 + k * 1.7);
+    // cobwebs strung across the corners
+    for (const [cxw, czw, ry] of [[r.x0 + 1.2, r.z0 + 1.2, Math.PI / 4], [r.x1 - 1.2, r.z0 + 1.2, -Math.PI / 4], [r.x0 + 1.2, r.z1 - 1.2, -Math.PI / 4], [r.x1 - 1.2, r.z1 - 1.2, Math.PI / 4]]) {
+      if (H(cxw) < 0.35) continue;
+      for (let k = 0; k < 3; k++) Bd.boxR(2.4 - k * 0.5, 0.03, 0.03, '#d8d8d0', cxw, fy + 5.2 + k * 0.45, czw, 0, ry, 0.15 * (k - 1));
+      Bd.boxR(0.03, 1.6, 0.03, '#d8d8d0', cxw, fy + 5.6, czw, 0.4, ry, 0);
+    }
+    // bones, skulls and fallen stones along the walls
+    for (let k = 0; k < 9; k++) {
+      const hx = H(k + 10), hz = H(k + 30), ax = r.x0 + 2 + hx * (r.x1 - r.x0 - 4), az = (k % 2 ? r.z0 + 1.6 + hz * 1.5 : r.z1 - 1.6 - hz * 1.5);
+      if (Math.abs(az - d.oz) < CW) continue;
+      if (k % 3 === 0) { Bd.box(0.7, 0.08, 0.1, '#e8e0c8', ax, fy + 0.05, az, hx * 6); Bd.box(0.6, 0.08, 0.1, '#e0d8c0', ax + 0.2, fy + 0.05, az + 0.15, hz * 6); Bd.add(sphGeo(0.17, 6, 5), '#ece4cc', ax - 0.3, fy + 0.15, az - 0.1, 0, 0, 0, 1, 0.9, 1.1); }
+      else if (k % 3 === 1) { for (let q = 0; q < 3; q++) Bd.add(sphGeo(0.28 - q * 0.06, 5, 4), mixHex(t.wall, '#000000', 0.15 * q), ax + q * 0.35, fy + 0.15, az + (q % 2) * 0.3, 0, q, 0, 1, 0.7, 1); }
+      else { Bd.add(sphGeo(0.14, 6, 5), '#ece4cc', ax, fy + 0.13, az, 0, hx * 6, 0); Bd.box(0.08, 0.06, 0.12, '#1a1a1a', ax + 0.08, fy + 0.15, az + 0.1); }
     }
     if (d.id === 'frostfang') {
       for (let k = 0; k < 7; k++) {
@@ -129,10 +158,10 @@ function buildDungeon(d) {
         Bd.add(coneGeo(1, 1, 5), '#e8f8ff', ax, fy + WALL_H - 0.6, (k % 2 ? r.z0 + 0.8 : r.z1 - 0.8), Math.PI, 0, 0, 0.3, 1.6, 0.3);
       }
     } else {
-      for (let k = 0; k < 8; k++) {
+      for (let k = 0; k < 5; k++) {   // candles on the floor in the corners of the room
         const ax = r.x0 + 2 + ((k * 41) % 100) / 100 * (r.x1 - r.x0 - 4), az = (k % 2 ? r.z0 + 1.6 : r.z1 - 1.6);
-        Bd.box(0.18, 0.5, 0.18, '#f0e8d0', ax, fy + 0.25, az);
-        Bd.box(0.12, 0.18, 0.12, '#ffb060', ax, fy + 0.6, az, 0, 'glow', 0);
+        Bd.box(0.16, 0.45, 0.16, '#f0e8d0', ax, fy + 0.22, az);
+        Bd.box(0.1, 0.16, 0.1, d.id === 'abyssal' ? '#d08aff' : '#ffb060', ax, fy + 0.55, az, 0, 'glow', 0);
       }
     }
     const rr = d.rooms[i];
@@ -191,7 +220,7 @@ function buildDungeon(d) {
   portal(d, (last.x0 + last.x1) / 2 + d.dir * 12, d.oz + 10, 'Leave');
   const zx0 = Math.min(...d.roomRects.map((r) => r.x0)) - 2, zx1 = Math.max(...d.roomRects.map((r) => r.x1)) + 2;
   const zw = Math.max(...d.rooms.map((r) => r.W)) / 2 + 2;
-  DUNGEON_ZONES.push({ id: d.id, name: d.name, x0: zx0, x1: zx1, z0: d.oz - zw, z1: d.oz + zw });
+  DUNGEON_ZONES.push({ id: d.id, name: d.name, dark: 0.6, x0: zx0, x1: zx1, z0: d.oz - zw, z1: d.oz + zw });
   MAP_LABELS.push({ name: `${d.name} (Dungeon)`, x: (zx0 + zx1) / 2, z: d.oz - zw - 6, t: 'danger', min: 0 });
   // Entrance in the open world
   entrance(d);
@@ -311,8 +340,25 @@ function toast(text) {
 // ---------------------------------------------------------------------------
 // Per-frame
 // ---------------------------------------------------------------------------
+let lampT = 0, litFor = null;
 export function updateDungeons(dt, px, pz) {
   const reg = regionAt(px, pz);
+  const here = reg.dungeon ? DUNGEONS.find((d) => d.id === reg.dungeonId) : null;
+  // flickering torchlight: the six nearest wall torches are real lights while you are inside a dungeon
+  if (here !== litFor) {
+    litFor = here;
+    if (here) { if (!DG_LIGHTS.length) for (let i = 0; i < 6; i++) DG_LIGHTS.push(new THREE.PointLight(0xffa040, 0, 18, 1.6)); for (const l of DG_LIGHTS) WB.scene.add(l); lampT = 0; }
+    else for (const l of DG_LIGHTS) { l.intensity = 0; WB.scene.remove(l); }
+  }
+  if (here) {
+    lampT -= dt;
+    if (lampT <= 0) {
+      lampT = 0.3;
+      const near = LAMPS.filter((l) => l[0] === here.id).map((l) => [(l[1] - px) ** 2 + (l[3] - pz) ** 2, l]).sort((a, b) => a[0] - b[0]).slice(0, DG_LIGHTS.length);
+      DG_LIGHTS.forEach((pl, i) => { const n = near[i]; if (n) { pl.position.set(n[1][1], n[1][2], n[1][3]); pl.color.setHex(n[1][4]); pl.userData.base = 9; } else pl.userData.base = 0; });
+    }
+    DG_LIGHTS.forEach((pl, i) => { pl.intensity = (pl.userData.base || 0) * (0.85 + 0.15 * Math.sin(G.time * 11 + i * 2.1) * Math.sin(G.time * 7.3 + i)); });
+  }
   for (const d of DUNGEONS) {
     const inside = reg.dungeon && reg.dungeonId === d.id;
     if (d._inside !== inside) {
