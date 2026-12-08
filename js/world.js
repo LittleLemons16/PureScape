@@ -1702,6 +1702,12 @@ function building(cx, cz, w, d, h, wall, roof, door, opts = {}) {
   const style = opts.style || 'timber';
   if (opts.roofStyle === 'thatch' && !/^#[a-f0-9]{6}$/i.test(roof)) roof = '#b89a52';
   const y = opts.floorY ?? heightAt(cx, cz);
+  if (opts.floorY === undefined) {   // on a slope the uphill side of the ground would bury the walls: level a pad under the house
+    let lo = 1e9, hi = -1e9; for (const fx of [-0.5, 0, 0.5]) for (const fz of [-0.5, 0, 0.5]) { const hh = heightAt(cx + fx * (w + 2), cz + fz * (d + 2)); lo = Math.min(lo, hh); hi = Math.max(hi, hh); }
+    const fr = Math.hypot(w, d) / 2 / 0.65 + 0.8;
+    let wet = false; for (let k = 0; k < 12 && !wet; k++) { const qx = cx + Math.sin(k * 0.5236) * (fr + 2), qz = cz + Math.cos(k * 0.5236) * (fr + 2); if (waterLevelAt(qx, qz) !== null) wet = true; }
+    if ((hi - y > 0.2 || y - lo > 0.5) && !wet) addFlatZone(cx, cz, fr, y);   // (never next to water: that would change the banks)
+  }
   const x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2;
   (W.doors = W.doors || []).push({ side: door, x: door === 'w' ? x0 - 1.4 : door === 'e' ? x1 + 1.4 : cx, z: door === 'n' ? z0 - 1.4 : door === 's' ? z1 + 1.4 : cz, bx0: x0, bx1: x1, bz0: z0, bz1: z1 });
   const t = 0.4, dw = 3.4; // wide enough that the wall-blocking circles never close the doorway
@@ -2127,6 +2133,7 @@ function buildCastle(scene) {
 }
 
 // ---- Chapel & graveyard --------------------------------------------------------
+const hasSkull = () => (G.inventory || []).some((s) => s && s.id === 'ancestral_skull');
 function buildChapel(scene) {
   const cx = 34, cz = 52;
   const b = building(cx, cz, 12, 14, 6, '#c8c0b0', '#5a4a6a', 'w', { roofH: 4.5, floor: '#9a9488' }); // (door on the west: the bell tower stands in front of the north wall)
@@ -2153,13 +2160,14 @@ function buildChapel(scene) {
   addNPC('aldous', 'Father Aldous', cx, cz + 2.6, { tunic: '#f0f0f0', legs: '#f0f0f0', hair: '#c0c0c0' }, { wander: 1.5 });
 
   // Graveyard
-  // (it stands between the castle's south gate and the chapel, out of the way of the houses by the river)
-  const gx0 = 33, gx1 = 49, gz0 = 19, gz1 = 36, gmx = (gx0 + gx1) / 2;
+  // (right behind the chapel, to the east, like a churchyard: a path runs from the chapel door round the north side of the chapel to its gate)
+  const gx0 = 44, gx1 = 60, gz0 = 44, gz1 = 61, gmx = (gx0 + gx1) / 2, gate = 52.5;
   fence(gx0, gz0, gx1, gz0, '#3a3a3a');
-  fence(gx0, gz1, gx1, gz1, '#3a3a3a', { gapAt: gmx });              // the gate faces the chapel
-  fence(gx0, gz0, gx0, gz1, '#3a3a3a');
+  fence(gx0, gz1, gx1, gz1, '#3a3a3a');
+  fence(gx0, gz0, gx0, gz1, '#3a3a3a', { gapAt: gate });             // the gate faces the back of the chapel
   fence(gx1, gz0, gx1, gz1, '#3a3a3a');
-  addRoadSegment(gmx, gz1 + 1, gmx, gz1 + 5); addRoadSegment(gmx, gz1 + 5, 26.5, 50);   // a path from the gate to the chapel door
+  addRoadSegment(26.5, 51, 26.5, 42); addRoadSegment(26.5, 42, 42, 42); addRoadSegment(42, 42, 42, gate); addRoadSegment(42, gate, gx0 + 1.5, gate);   // chapel door -> along the north wall -> behind the chapel -> the gate
+  addFlatZone(gmx, (gz0 + gz1) / 2, 15, heightAt(gmx, (gz0 + gz1) / 2));
   for (let i = 0; i < 12; i++) {
     const tx = gx0 + 2 + (i % 4) * 3.9 + rr(-0.3, 0.3), tz = gz0 + 6.5 + Math.floor(i / 4) * 4.0;
     if (Math.abs(tx - gmx) < 1.6) continue;                              // keep the middle aisle clear
@@ -2181,7 +2189,7 @@ function buildChapel(scene) {
   registerEntity({
     kind: 'object', name: 'Coffin', pos: new THREE.Vector3(ox, oy, oz), radius: 1.0, hitR: 1.4, height: 1.2, range: 2.4,
     options: () => [
-      { label: 'Search', target: 'Coffin', color: '#00ffff', fn: () => coffinAction() },
+      { label: hasSkull() ? 'Return-skull' : 'Search', target: 'Coffin', color: '#00ffff', fn: () => coffinAction() },
       { label: 'Examine', target: 'Coffin', color: '#00ffff', instant: true, fn: () => log('An old wooden coffin.') },
     ],
   });
@@ -3720,7 +3728,7 @@ export const MAP_LABELS = [
   { name: 'The Keep', x: 0, z: -17, t: 'lm', min: 2.2 },
   { name: 'Training Dummies', x: 17, z: 15, t: 'lm', min: 3 },
   { name: 'Altar (restores Prayer)', x: 34, z: 56, t: 'svc', min: 1.8 },
-  { name: 'Graveyard & Coffin', x: 41, z: 27, t: 'lm', min: 1.8 },
+  { name: 'Graveyard & Coffin', x: 52, z: 41, t: 'lm', min: 1.8 },
   { name: 'Cooking Fire', x: rv(17) - 14, z: 17, t: 'svc', min: 1.8 },
   // Farm
   { name: 'Chicken Coop', x: -43, z: 24, t: 'mon', min: 2.2 },

@@ -1909,7 +1909,8 @@ function talkToDefault(npcId, pos) {
       if (st === 3) {
         return talk([S('You... you can understand me?!'), P('Yes, thanks to this charm. Why do you haunt this place?'), S('The skeletons of <b>Hollowmere Crypt</b> stole my skull! Without it I cannot rest.'), S('Please... bring it back and lay it in my <b>coffin</b>.')], () => { setQuestStage('whispers', 4); closeDialogue(); }, pos);
       }
-      if (st === 4) return talk([S(hasItem('ancestral_skull') ? 'My skull! Place it in my coffin, please!' : 'The skeletons in the crypt far to the west have my skull...')], null, pos);
+      if (st === 4 && hasItem('ancestral_skull')) return talk([S('My skull! You found it!'), P('Here, let me put it back where it belongs.')], () => { closeDialogue(); coffinAction(); }, pos);   // handing it to the spirit works too
+      if (st === 4) return talk([S('The skeletons in Hollowmere Crypt, far to the west, have my skull... Bring it back and lay it in my coffin, here in the graveyard behind the chapel.')], null, pos);
       return talk([S('Woooo... who are you?')], null, pos);
     }
     case 'seer': {

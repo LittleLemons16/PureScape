@@ -522,7 +522,7 @@ initQuestDefs(); // register before any save is loaded
 // ---- where is my quest? (a gold star on the minimap and the world map) ------------------------------
 const HAND_STEPS = {   // the three hand-written quests: who/what to head for at each stage (a function can decide from what you carry)
   feast: [() => 'cook', () => (hasItem('egg') && hasItem('bucket_of_milk') && hasItem('sack_of_flour') ? 'cook' : 'farmer'), () => 'cook'],
-  whispers: [() => 'aldous', () => 'bram', () => 'bram', () => 'ghost', () => (hasItem('ancestral_skull') ? 'ghost' : { mon: 'skeleton' }), () => null],
+  whispers: [() => 'aldous', () => 'bram', () => 'bram', () => coffinPos(), () => (hasItem('ancestral_skull') ? coffinPos() : { mon: 'skeleton' }), () => null],
   ashfall: [() => 'seer', () => 'seer', () => 'reyna', () => (G.inventory.filter((x) => x && x.id === 'iron_bar').length >= 3 ? 'reyna' : 'smith'), () => ({ mon: 'vazgoroth' }), () => 'seer'],
 };
 let objCache = { t: -9, v: null, key: '' };
@@ -531,7 +531,9 @@ function nearestSpawn(mon) {
   for (const sp of ENEMY_SPAWNS) if (sp.type === mon) { const d = (sp.x - p.pos.x) ** 2 + (sp.z - p.pos.z) ** 2; if (d < bd) { bd = d; best = sp; } }
   return best && { x: best.x, z: best.z };
 }
-function npcPos(id) { const n = G.npcs.find((m) => m.npcId === id); return n ? { x: n.pos.x, z: n.pos.z } : null; }
+// the star marks where an NPC lives (its home), not where it has wandered to this second, so it never jumps about
+function npcPos(id) { const n = G.npcs.find((m) => m.npcId === id); return n ? (n.home ? { x: n.home.x, z: n.home.z } : { x: n.pos.x, z: n.pos.z }) : null; }
+function coffinPos() { const c = G.entities.find((e) => e.name === 'Coffin'); return c ? { x: c.pos.x, z: c.pos.z } : null; }
 /** World position of the current objective of the tracked quest (or null when it has none, e.g. "collect 5 logs"). */
 export function questObjective() {
   if (!G.player || !G.quests) return null;
@@ -543,13 +545,14 @@ export function questObjective() {
   const d = q.def;
   if (!d) {
     const h = HAND_STEPS[q.id]; const f = h && h[Math.min(st, h.length - 1)]; const e = f ? f() : null;
-    v = typeof e === 'string' ? npcPos(e) : e && e.mon ? nearestSpawn(e.mon) : null;
+    v = typeof e === 'string' ? npcPos(e) : e && e.mon ? (objCache.key === key && objCache.mon === e.mon ? objCache.v : nearestSpawn(e.mon)) : e && e.x !== undefined ? e : null;
   } else if (st === 0) v = npcPos(d.giver);
   else {
     const step = d.steps[st - 1];
-    if (step) v = step.kind === 'goto' ? { x: gp(step).x, z: gp(step).z } : step.npc ? npcPos(step.npc) : step.kind === 'kill' ? nearestSpawn(step.mon) : (step.dyn && G.sites && G.sites[step.dyn]) || null;
+    if (step) v = step.kind === 'goto' ? { x: gp(step).x, z: gp(step).z } : step.npc ? npcPos(step.npc) : step.kind === 'kill' ? (objCache.key === key && objCache.mon === step.mon ? objCache.v : nearestSpawn(step.mon)) : (step.dyn && G.sites && G.sites[step.dyn]) || null;
   }
-  objCache = { t: G.time, v, key };
+  { const h = !d && HAND_STEPS[q.id]; const f = h && h[Math.min(st, h.length - 1)]; const e = f ? f() : null; const step = d && st > 0 ? d.steps[st - 1] : null;
+    objCache = { t: G.time, v, key, mon: (e && e.mon) || (step && step.kind === 'kill' ? step.mon : null) }; }   // (a monster target is picked once per quest stage: the star stays put)
   return v;
 }
 export function initQuests2() {

@@ -360,6 +360,7 @@ export function makeHeldModel(id) {
   const metal = d.icon.glow ? mat(c, { basic: true }) : mat(c);
   switch (d.icon.shape) {
     case 'sword': {
+      g.userData.blade = true;
       const big = id === 'gravewarden_blade';
       const vr = d.icon.variant;
       const tier = Math.max(0, METALS.findIndex((m) => m.id === d.metal));                    // 0 bronze ... 5 rune: better metals get grander weapons
@@ -425,6 +426,7 @@ export function makeHeldModel(id) {
       g.add(bow);
       g.add(M(boxGeo(0.008, r * 2, 0.008), mat('#eeeeee'), 0, 0, 0, false));
       g.position.z = 0.02;
+      g.userData.kind = 'bow';
       break;
     }
     case 'staff': {
@@ -916,7 +918,7 @@ export function animateModel(m, dt, anim, speed = 0) {
   const hs = m.held && m.held.R && m.held.R.userData && m.held.R.userData.kind === 'staff' ? m.held.R : null;
   if (hs) {
     const wal = anim === 'walk' || anim === 'run', br = Math.sin(t * 1.8);
-    if (wal || anim === 'idle') { shR = [-0.3 + (wal ? Math.sin(m.phase) * 0.08 : br * 0.02), 0, -0.34]; elR = [-0.55, 0, 0]; }
+    if (wal || anim === 'idle') { shR = [-0.3 + (wal ? Math.sin(m.phase) * 0.08 : br * 0.02), 0, -0.16]; elR = [-0.55, 0, 0]; }
     if (hs.userData.orb) { const pulse = 1 + Math.sin(t * 3.2) * 0.12; hs.userData.orb.scale.setScalar(pulse); hs.userData.halo.scale.setScalar(1 + Math.sin(t * 3.2 + 1) * 0.2); }
   }
 
@@ -957,7 +959,8 @@ export function animateModel(m, dt, anim, speed = 0) {
         // channel: staff & free hand rise and circle, then a forward thrust as the spell is released
         const ch = easeOut(p / 0.5), thr = p >= 0.55 ? easeOut((p - 0.55) / 0.2) * (1 - easeOut((p - 0.8) / 0.2)) : 0;
         const circ = Math.sin(os.t * 10) * 0.12 * (p < 0.55 ? 1 : 0);
-        shR = [-0.7 - ch * 1.5 + thr * 1.0 + circ, 0, -0.25 + circ * 0.5]; elR = [-0.4 - ch * 0.2 + thr * 0.3, 0, 0];
+        const stf = m.held && m.held.R && m.held.R.userData.kind === 'staff';   // with a staff: raise it in front of you and thrust it at the target, not over your head
+        shR = stf ? [-0.5 - ch * 0.75 - thr * 0.35 + circ, 0, -0.2] : [-0.7 - ch * 1.5 + thr * 1.0 + circ, 0, -0.25 + circ * 0.5]; elR = stf ? [-0.7 + thr * 0.5, 0, 0] : [-0.4 - ch * 0.2 + thr * 0.3, 0, 0];
         shL = [-0.6 - ch * 1.3 + thr * 0.9 - circ, 0, 0.4 - circ * 0.4]; elL = [-0.5, 0, 0];
         torsoY = -0.1; hipsX = -0.12 * ch + thr * 0.3;
         headX = -0.25 * ch + thr * 0.2; hipL = [-0.15, 0, 0.1]; hipR = [0.15, 0, -0.1];
@@ -1056,11 +1059,22 @@ export function animateModel(m, dt, anim, speed = 0) {
       if (os && os.name === 'stab') aim = 0.05;
       else if (os && os.name === 'smash' && q < 0.5) aim = -2.2;
       else if (os && os.name === 'crush' && q < 0.45) aim = -2.0;
+      else if (!os && (anim === 'idle' || anim === 'walk' || anim === 'run') && hw.userData.blade) aim = -1.15;   // swords are carried blade-up, leaning a little forward (not sticking straight out)
       else if (!os && anim === 'chop') { const pc = (t % 1.1) / 1.1; aim = pc < 0.5 ? -1.7 : pc < 0.7 ? lerpN(-1.7, 0.15, (pc - 0.5) / 0.2) : lerpN(0.15, -0.6, (pc - 0.7) / 0.3); }   // the axe bit is raised behind, then driven into the trunk
       else if (!os && anim === 'mine') { const pc = (t % 1.25) / 1.25; aim = pc < 0.55 ? -1.9 : pc < 0.72 ? lerpN(-1.9, 0.75, (pc - 0.55) / 0.17) : lerpN(0.75, -0.6, (pc - 0.72) / 0.28); }   // the pick comes over the head and down into the rock
       const want = aim === null ? hw.userData.baseX : aim - (shR[0] + elR[0]);
       hw.rotation.x = damp(hw.rotation.x, want, 26, dt);
+    }
+    // a staff stays upright in the hand whatever the arm does (it used to tilt back through the forearm); when a spell is cast it is
+    // raised, leaning forward, then pointed at the target as the spell flies
+    if (hw && hw.userData.kind === 'staff') {
+      const os = m.oneShot, q = os ? clamp(os.t / os.dur, 0, 1) : 0;
+      const pitch = os && os.name === 'cast' ? (q < 0.55 ? -1.4 : -1.0) : -1.5;
+      hw.rotation.x = damp(hw.rotation.x, pitch + 1.42 - (shR[0] + elR[0]), 22, dt);
     } }
+  // the bow is held upright in the left hand: at your side when resting, out in front when shooting
+  { const hb = m.held && m.held.L;
+    if (hb && hb.userData.kind === 'bow') hb.rotation.x = damp(hb.rotation.x, -1.55 - (shL[0] + elL[0]), 22, dt); }
   if (m.trail && !(m.oneShot && ['slash', 'smash'].includes(m.oneShot.name))) m.trail.visible = false;
   const kk = (m.oneShot ? 34 : (anim === 'chop' || anim === 'mine' || anim === 'smith') ? 24 : 14) * snap;
   dampRot(m.armL.sh, shL[0], shL[1], shL[2], kk, dt);

@@ -351,7 +351,7 @@ function populateWorld() {
       }
     }); }
   // quest lairs: the monsters a quest sends you after live where the quest says (Bram's spiders, the chapel's zombies, Tamsin's wolves)
-  for (const [type, ax, az] of [['giant_spider', 136, -40], ['zombie', 41, 27], ['wolf', 336, 516]]) {
+  for (const [type, ax, az] of [['giant_spider', 136, -40], ['zombie', 52, 52], ['wolf', 336, 516]]) {
     for (let t = 0; t < 80; t++) {
       const a = rnd() * Math.PI * 2, r = R(30, 64), cx = ax + Math.sin(a) * r, cz = az + Math.cos(a) * r;
       if (siteOk(cx, cz, 80, 16, 24)) { makeLair(cx, cz, type); break; }
@@ -1376,7 +1376,7 @@ export function buildExtras() {
   WB.W.cropRows = [];   // (the old Verdant Vale crop-row blocks are gone: they read as stray blocks, not crops)
   // Highmarch is a walled city: no trees inside it (the hand-placed ones from the realm builder are removed)
   for (const t of [...WB.W.trees]) if (!t.removed && Math.hypot(t.pos.x - 420, t.pos.z - 420) < 88) dropTree(t);
-  for (const t of [...WB.W.trees]) if (!t.removed && t.pos.x > 30 && t.pos.x < 52 && t.pos.z > 16 && t.pos.z < 40) dropTree(t);   // the graveyard by the chapel: no trees among the graves
+  for (const t of [...WB.W.trees]) if (!t.removed && t.pos.x > 41 && t.pos.x < 63 && t.pos.z > 40 && t.pos.z < 64) dropTree(t);   // the graveyard behind the chapel: no trees among the graves
   highmarchStreets();
   // the Ashen Circle (Vaz'goroth's arena): the trail goes round it, never through the fight
   { WB.clipRoadsFromBox(-165, -60, -135, -30);
