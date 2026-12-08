@@ -15,6 +15,7 @@ import { addFarmSite, gardenerActions } from './farming.js';
 import { buildPorts } from './sailing.js';
 import { buildHouseArea } from './construction.js';
 import { buildSiegeArena, buildSiegeLobby } from './siege.js';
+import { buildRaid, buildRaidEntrance } from './raid.js';
 import { MASTERS, getTask, checkTask, cancelTask, openSlayerRewards, openAdventureLog } from './slayer.js';
 import { cylGeo, coneGeo } from './player.js';
 import { addSpinner } from './realms.js';
@@ -1447,6 +1448,13 @@ export function buildExtras() {
     clearTreesIn(at[0], at[1], 8, 7);
     buildSiegeLobby(at, { registerNpcLines, joinRoad, heightAt });
     MAP_LABELS.push({ name: '🏮 Lantern Siege', x: at[0], z: at[1] - 5, t: 'lm', min: 0.6 });
+  });
+  WB.withRng(5153, () => {      // the Sunken Vault raid: built far out at sea, entered from a stairwell between Greymantle and the north-east coast
+    buildRaid();
+    const at = landmarkSpot(560, -470, 14, 12, 80); if (!at) return;
+    clearTreesIn(at[0], at[1], 9, 9);
+    buildRaidEntrance(at, { registerNpcLines, joinRoad, heightAt });
+    MAP_LABELS.push({ name: '🌊 Sunken Vault (raid)', x: at[0], z: at[1] - 6, t: 'lm', min: 0.6 });
   });
   WB.withRng(5151, () => {      // the house portal, the Estate Agent and the Sawmill, a short walk west of Lumhaven
     const at = landmarkSpot(-36, -24, 20, 14, 70); if (!at) return;
