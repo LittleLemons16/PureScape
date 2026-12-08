@@ -396,8 +396,8 @@ function coastInfo(x, z) {
 }
 
 /** Level the ground under a town built at run time (markets, castles). Chunks already cached are rebuilt from the new height. */
-export function addFlatZone(x, z, r, level) {
-  const nz = [x, z, r, level]; TOWN_FLATS.push(nz); indexFlat(nz);
+export function addFlatZone(x, z, r, level, house) {
+  const nz = house ? [x, z, r, level, 1] : [x, z, r, level]; TOWN_FLATS.push(nz); indexFlat(nz);
   for (let cj = 0; cj < NCH; cj++) for (let ci = 0; ci < NCH; ci++) {
     const c = chunks[ci + cj * NCH];
     if (!c || !c.vh || c.mesh) continue;
@@ -435,7 +435,11 @@ export function heightAt(x, z) {
     h += Math.pow(1 - vd / VOLCANO.r, 1.6) * VOLCANO.h;
     if (vd < 28) h = lerp(h, 40, smoothstep(28, 19, vd));
   }
-  if (rd < 5) h = lerp(h, h * 0.35 + 0.1, smoothstep(5, 1.5, rd));
+  if (rd < 5) {
+    h = lerp(h, h * 0.35 + 0.1, smoothstep(5, 1.5, rd));
+    // a house's level pad wins over the road smoothing, so a trail past the door never buries the floor
+    const fl = flatGrid.get(flatKey(Math.floor(x / 64), Math.floor(z / 64))); if (fl) for (const t of fl) if (t[4]) h = flatten(h, x, z, t[0], t[1], t[2], t[3]);
+  }
   if (inWild(x, z)) {
     const w = smoothstep(0, 12, Math.min(WILD_X - x, WILD_Z - z));
     h += Math.abs(Math.sin(x * 0.19) * Math.cos(z * 0.23)) * 2.2 * w;
@@ -1739,7 +1743,7 @@ function building(cx, cz, w, d, h, wall, roof, door, opts = {}) {
     let lo = 1e9, hi = -1e9; for (const fx of [-0.5, 0, 0.5]) for (const fz of [-0.5, 0, 0.5]) { const hh = heightAt(cx + fx * (w + 2), cz + fz * (d + 2)); lo = Math.min(lo, hh); hi = Math.max(hi, hh); }
     const fr = Math.hypot(w, d) / 2 / 0.65 + 0.8;
     let wet = false; for (let k = 0; k < 12 && !wet; k++) { const qx = cx + Math.sin(k * 0.5236) * (fr + 2), qz = cz + Math.cos(k * 0.5236) * (fr + 2); if (waterLevelAt(qx, qz) !== null) wet = true; }
-    if ((hi - y > 0.2 || y - lo > 0.5) && !wet) addFlatZone(cx, cz, fr, y);   // (never next to water: that would change the banks)
+    if ((hi - y > 0.2 || y - lo > 0.5) && !wet) addFlatZone(cx, cz, fr, y, true);   // (never next to water: that would change the banks)
   }
   const x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2;
   // the floor is level even where the hillside under it is steep: the whole inside (and the doorstep) is walkable before walls and furniture go in

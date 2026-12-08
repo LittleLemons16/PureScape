@@ -871,7 +871,8 @@ function osrsLandmarks() {
   { const at = landmarkSpot(40, -530, 30, 16, 40);
     if (at) {
       const [lx, lz] = at; clearTreesIn(lx, lz, 16, 9);
-      const hall = WB.building(lx, lz, 26, 11, 4.5, '#7a5a3a', '#4a3a30', 's', { roofH: 7.5, style: 'plank', trim: '#3a2a1a', floor: '#6a4a2a', props: false, keepColors: true });
+      const townY = heightAt(40, -560); WB.addFlatZone(lx, lz, 22, townY, true);   // on the town's own level (cut into the slope), so its pad never buries the houses next to it
+      const hall = WB.building(lx, lz, 26, 11, 4.5, '#7a5a3a', '#4a3a30', 's', { floorY: townY, roofH: 7.5, style: 'plank', trim: '#3a2a1a', floor: '#6a4a2a', props: false, keepColors: true });
       for (const sx2 of [-1, 1]) { B.boxR(0.5, 2.4, 0.5, '#3a2a1a', lx + sx2 * 13.4, hall.y + 5.6, lz + 5.9, 0, 0, -sx2 * 0.35); B.box(0.7, 0.6, 0.9, '#c8a040', lx + sx2 * 13.85, hall.y + 6.8, lz + 5.9); }
       for (const sx2 of [-5, 5]) { B.box(0.2, 3, 0.2, '#3a2a1a', lx + sx2, hall.y + 1.5, lz + 6.5); B.box(1.4, 2, 0.08, '#2e4a7a', lx + sx2, hall.y + 2.2, lz + 6.5); }
       joinRoad(lx, lz + 7);
@@ -1469,6 +1470,7 @@ export function buildExtras() {
   connectDoors();
   // a trail that would run through a house goes round it instead (doors keep their own short path)
   for (const b of WB.W.buildingsMap) if (b.y !== undefined) rerouteRoadsAround(b.x0 - 1.0, b.z0 - 1.0, b.x1 + 1.0, b.z1 + 1.0, 2.0);
+  if (G.sites && G.sites.rc) { const { x, z } = G.sites.rc; rerouteRoadsAround(x - 14.5, z - 14.5, x + 14.5, z + 14.5, 2.5); }   // trails go round the Runecrafting Circle, never through it
   removeRoadsThroughWalls();
   WB.bridgeRoads();              // a bridge wherever a trail crosses the River Lum without one
   WB.settleScenery();            // every tree and rock back on the final (levelled) ground

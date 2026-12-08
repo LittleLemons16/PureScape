@@ -918,7 +918,9 @@ export function animateModel(m, dt, anim, speed = 0) {
   const hs = m.held && m.held.R && m.held.R.userData && m.held.R.userData.kind === 'staff' ? m.held.R : null;
   if (hs) {
     const wal = anim === 'walk' || anim === 'run', br = Math.sin(t * 1.8);
-    if (wal || anim === 'idle') { shR = [-0.3 + (wal ? Math.sin(m.phase) * 0.08 : br * 0.02), 0, -0.16]; elR = [-0.55, 0, 0]; }
+    const sw = anim === 'run' ? 0.38 : 0.24;                                         // the staff arm swings with the stride, more when running
+    if (wal) { shR = [-0.3 + Math.sin(m.phase) * sw, 0, -0.16 - Math.abs(Math.sin(m.phase)) * 0.05]; elR = [-0.55 - (anim === 'run' ? 0.25 : 0.1) - Math.max(0, Math.sin(m.phase)) * 0.15, 0, 0]; }
+    else if (anim === 'idle') { shR = [-0.3 + br * 0.02, 0, -0.16]; elR = [-0.55, 0, 0]; }
     if (hs.userData.orb) { const pulse = 1 + Math.sin(t * 3.2) * 0.12; hs.userData.orb.scale.setScalar(pulse); hs.userData.halo.scale.setScalar(1 + Math.sin(t * 3.2 + 1) * 0.2); }
   }
 
@@ -1069,8 +1071,11 @@ export function animateModel(m, dt, anim, speed = 0) {
     // raised, leaning forward, then pointed at the target as the spell flies
     if (hw && hw.userData.kind === 'staff') {
       const os = m.oneShot, q = os ? clamp(os.t / os.dur, 0, 1) : 0;
-      const pitch = os && os.name === 'cast' ? (q < 0.55 ? -1.4 : -1.0) : -1.5;
-      hw.rotation.x = damp(hw.rotation.x, pitch + 1.42 - (shR[0] + elR[0]), 22, dt);
+      const walking = !os && (anim === 'walk' || anim === 'run');
+      // walking, the staff rocks forward and back with the stride like a walking staff (not frozen upright)
+      const pitch = os && os.name === 'cast' ? (q < 0.55 ? -1.4 : -1.0) : -1.5 + (walking ? Math.sin(m.phase) * (anim === 'run' ? 0.3 : 0.2) : 0);
+      hw.rotation.x = damp(hw.rotation.x, pitch + 1.42 - (shR[0] + elR[0]), walking ? 14 : 22, dt);
+      hw.rotation.z = damp(hw.rotation.z, walking ? Math.sin(m.phase * 2) * 0.06 : 0, 10, dt);
     } }
   // the bow is held upright in the left hand: at your side when resting, out in front when shooting
   { const hb = m.held && m.held.L;
