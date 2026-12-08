@@ -1295,7 +1295,7 @@ export function updatePlayer(dt, input) {
   let moving = false;
   const canRun = p.running && p.runEnergy > 0;
 
-  const stunned = G.time < (p.stunUntil || 0) || !!p.agility;
+  const stunned = G.time < (p.stunUntil || 0) || !!p.agility || !!p.ride;
   if (!p.dead && !p.teleporting && !stunned && input && input.mag > 0.12) {
     // Direct (WASD / joystick) movement
     if (p.path.length || p.pending || p.action || p.combatTarget) { p.path = []; p.pending = null; p.action = null; p.combatTarget = null; clearTool(p); }
@@ -1361,9 +1361,10 @@ export function updatePlayer(dt, input) {
     p.targetRot = Math.atan2(a.tx - a.fx, a.tz - a.fz); p.path = []; p.pending = null; moving = true; p.moveSpeed = CONFIG.WALK_SPEED * 0.8;
     if (k >= 1) { p.agility = null; if (a.done) a.done(); }
   }
+  if (p.ride) { p.path = []; p.goal = null; p.pending = null; p.pos.x = p.ride.x; p.pos.z = p.ride.z; moving = false; }   // on a ship: the ship carries you
   p.moving = moving;
   if (moving && (Math.abs(prev.x - p.pos.x) + Math.abs(prev.z - p.pos.z) > 0.0001)) p.movedThisTick = true;
-  p.pos.y = groundY(p.pos.x, p.pos.z);
+  p.pos.y = p.ride ? p.ride.y : groundY(p.pos.x, p.pos.z);
   if (p.agility) { const a = p.agility, k = Math.min(1, a.t / a.dur); p.pos.y += a.h * Math.max(0, Math.min(1, k * 5, (1 - k) * 5)); }
 
   // Facing

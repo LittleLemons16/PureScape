@@ -3858,4 +3858,6 @@ export const WB = {
   W, decks, setDeckInside, clipRoadsFromBox, blockInteriorProps, wheatField, flushFences, settleScenery, building, addFlatZone, addNPC, addTree, addRock, addFishSpot, addFireEntity, lantern, fence,
   registerEntity, blockCircle, blockRect, unblockRect, blockSeg, setRect, occMark, makeWaterMaterial,
   rr: (a, b) => rr(a, b), rng: () => rng(), Batcher,
+  /** Runs fn on its own random stream, so later world generation is not shifted by additions. */
+  withRng: (seed, fn) => { const keep = rng; rng = mulberry32(seed); try { return fn(); } finally { rng = keep; } },
 };

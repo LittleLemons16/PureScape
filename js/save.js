@@ -153,7 +153,7 @@ export function buildSaveData() {
     username: G.profile.username,
     cls: G.profile.cls,
     colors: { ...G.profile.colors },
-    pos: p ? { x: +p.pos.x.toFixed(2), z: +p.pos.z.toFixed(2) } : { ...CONFIG.SPAWN },
+    pos: p ? { x: +(G.sailSafe || p.pos).x.toFixed(2), z: +(G.sailSafe || p.pos).z.toFixed(2) } : { ...CONFIG.SPAWN },   // never saved at sea
     hpv: 1,
     hp: p ? Math.max(1, Math.round(p.hp)) : 10,
     prayer: p ? +p.prayer.toFixed(2) : 1,

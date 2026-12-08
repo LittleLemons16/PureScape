@@ -12,6 +12,7 @@ import { openShop, openBank, registerNpcLines, hasItem, addItem, openModal, clos
 import { ALTARS, OBSTACLES, craftRunes, agilityObstacle, openGraceShop, bindTiara } from './skills2.js';
 import { enterMine } from './essmine.js';
 import { addFarmSite, gardenerActions } from './farming.js';
+import { buildPorts } from './sailing.js';
 import { MASTERS, getTask, checkTask, cancelTask, openSlayerRewards, openAdventureLog } from './slayer.js';
 import { cylGeo, coneGeo } from './player.js';
 import { addSpinner } from './realms.js';
@@ -1432,6 +1433,7 @@ export function buildExtras() {
       for (let r = 1; r <= 16 && !best; r += 1) for (let k = 0; k < 16 && !best; k++) { const x = sp.pos.x + Math.sin(k * 0.3927) * r, z = sp.pos.z + Math.cos(k * 0.3927) * r; if (wet(x, z) && bankNear(x, z)) best = [x, z]; }
       if (best) { sp.pos.x = best[0]; sp.pos.z = best[1]; sp.home = { x: best[0], z: best[1] }; sp.group.position.x = best[0]; sp.group.position.z = best[1]; }
     } }
+  WB.withRng(5150, () => buildPorts({ joinRoad, clearTreesIn, MAP_LABELS, registerNpcLines }));   // the Sailing ports (after every town exists, so their roads never reshape a town)
   WB.blockInteriorProps();   // furniture inside houses is solid (runs after every house is furnished)
   tidySpawns();
   ensureBosses();           // optional world bosses must never be lost to the clean-up passes (runs after every town, market and village exists)

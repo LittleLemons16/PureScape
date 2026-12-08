@@ -32,6 +32,7 @@ import { initGuides } from './guides.js';
 import { initSlayer } from './slayer.js';
 import { initDeathRules } from './deathrules.js';
 import { initFarming } from './farming.js';
+import { initSailing, updateSailing } from './sailing.js';
 import { initAchievements, updatePet } from './achievements.js';
 import { initQuests2 } from './quests2.js';
 import { initCloud, cloudConfigured, cloudSignedIn, cloudEmail, cloudSignUp, cloudSignIn, cloudSignOut, cloudReset, cloudSync } from './cloud.js';
@@ -994,6 +995,7 @@ function startLayout() {
 }
 
 initSkills2();   // the extra skills, items and the rune essence rock
+initSailing();   // the Sailing skill: ports, ships, voyages, salvage
 initFarming();   // the Farming skill: patches, seeds, real-time growth
 initDeathRules(); // gentle or classic deaths (gravestones)
 initSlayer();    // the Slayer skill, masters and rewards
@@ -1440,6 +1442,7 @@ function frame() {
   tickAcc += dt;
   while (tickAcc >= CONFIG.TICK) { tickAcc -= CONFIG.TICK; try { gameTick(); } catch (e) { console.error(e); } }
   try {
+    try { updateSailing(dt); } catch (e) { console.error(e); }
     updatePlayer(dt, getMoveInput());
     dustT += dt;
     const pl = G.player;

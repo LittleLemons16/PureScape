@@ -11,6 +11,7 @@ import { combatLevel, levelsSnapshot, SKILLS, totalLevel } from './skills.js';
 import { ITEMS, promptNumber, getBonuses, openModal, closeModal, refreshModal, modalType, slotHtml, addItem, removeItem, countItem, canAdd, freeSlots, choose, closeDialogue, isStack, itemStats } from './inventory.js';
 import { createHumanoid, setHumanoidGear, setToolOverride, animateModel, playOneShot, setOverheadIcon, gearOf } from './player.js';
 import { makeTextSprite, makeHpBar, registerEntity, unregisterEntity, syncProxy, groundY, regionAt, depleteResource } from './world.js';
+import { shipModel } from './sailing.js';
 import { attackTarget, damagePlayer, hitsplat, spawnGroundItem, activeOverhead, launchProjectile, applyRemoteMobs, applyRemoteMobDead } from './combat.js';
 
 let transport = null;
@@ -437,7 +438,7 @@ Bus.on('levelup', () => { profileTimer = CONFIG.NET_PROFILE_INTERVAL - 0.3; });
 function stateMsg() {
   const p = G.player;
   const reg = regionAt(p.pos.x, p.pos.z);
-  return { t: 'st', x: +p.pos.x.toFixed(2), z: +p.pos.z.toFixed(2), r: +p.rotY.toFixed(2), a: p.model.anim, hp: Math.ceil(p.hp), mhp: p.maxHp, oh: activeOverhead(), w: reg.wild ? reg.wildLevel : 0, d: p.dead ? 1 : 0, tl: p.model.toolOverride || 0 };
+  return { t: 'st', x: +p.pos.x.toFixed(2), z: +p.pos.z.toFixed(2), r: +p.rotY.toFixed(2), a: p.model.anim, hp: Math.ceil(p.hp), mhp: p.maxHp, oh: activeOverhead(), w: reg.wild ? reg.wildLevel : 0, d: p.dead ? 1 : 0, tl: p.model.toolOverride || 0, sh: p.ride ? 1 : 0 };
 }
 
 export function broadcastFx(kind, tp, el) {
@@ -547,7 +548,7 @@ function createRemote(id, msg) {
 function removeRemote(id) {
   const rp = G.remotePlayers.get(id);
   if (!rp) return;
-  G.scene.remove(rp.model.root);
+  G.scene.remove(rp.model.root); rp.ship?.removeFromParent();
   rp.plate?.userData.dispose?.();
   unregisterEntity(rp);
   G.remotePlayers.delete(id);
@@ -566,10 +567,12 @@ function onState(msg) {
   const prev = rp.tgt, dtS = G.time - (rp.tAt || G.time);
   const nx = +msg.x || 0, nz = +msg.z || 0;
   // estimate how fast they are moving so we can glide them forward between updates (hides network jitter)
-  if (prev && dtS > 0.02 && dtS < 0.6 && msg.a !== 'idle') { rp.vx = clamp((nx - prev.x) / dtS, -12, 12); rp.vz = clamp((nz - prev.z) / dtS, -12, 12); } else { rp.vx = 0; rp.vz = 0; }
+  const vmax = msg.sh ? 80 : 12;   // ships are much faster than feet
+  if (prev && dtS > 0.02 && dtS < 0.6 && (msg.a !== 'idle' || msg.sh)) { rp.vx = clamp((nx - prev.x) / dtS, -vmax, vmax); rp.vz = clamp((nz - prev.z) / dtS, -vmax, vmax); } else { rp.vx = 0; rp.vz = 0; }
   rp.tAt = G.time;
   rp.tgt = { x: nx, z: nz, r: +msg.r || 0 };
-  if (first || Math.hypot(rp.pos.x - rp.tgt.x, rp.pos.z - rp.tgt.z) > 18) {
+  rp.sailing = !!msg.sh;
+  if (first || Math.hypot(rp.pos.x - rp.tgt.x, rp.pos.z - rp.tgt.z) > (msg.sh ? 60 : 18)) {
     rp.pos.set(rp.tgt.x, groundY(rp.tgt.x, rp.tgt.z), rp.tgt.z);
     rp.rot = rp.tgt.r;
   }
@@ -920,7 +923,11 @@ export function updateNetwork(dt) {
       rp.speed = damp(rp.speed, d / Math.max(dt, 0.001) * k, 8, dt);
       rp.rot = angleLerp(rp.rot, rp.tgt.r, 1 - Math.exp(-12 * dt));
     }
-    rp.pos.y = groundY(rp.pos.x, rp.pos.z);
+    rp.pos.y = rp.sailing ? -0.15 : groundY(rp.pos.x, rp.pos.z);
+    // a player out sailing stands on their own ship
+    if (rp.sailing && !rp.ship) { rp.ship = shipModel(); rp.model.root.parent?.add(rp.ship); }
+    if (!rp.sailing && rp.ship) { rp.ship.removeFromParent(); rp.ship = null; }
+    if (rp.ship) { rp.ship.position.set(rp.pos.x + Math.sin(rp.rot) * 2.2, -1.1 + Math.sin(G.time * 1.7) * 0.1, rp.pos.z + Math.cos(rp.rot) * 2.2); rp.ship.rotation.set(Math.sin(G.time * 0.9) * 0.03, rp.rot, Math.sin(G.time * 1.3) * 0.05, 'YXZ'); }
     const m = rp.model;
     m.root.position.copy(rp.pos);
     m.root.rotation.y = rp.rot;

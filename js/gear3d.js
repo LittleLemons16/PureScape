@@ -25,7 +25,7 @@ const HEAD = {
   frostfang_crown: { k: 'icecrown' }, pharaoh_crown: { k: 'pharaoh' }, treasure_crown: { k: 'crown', gems: true },
   quest_hood: { k: 'hood', trim: '#d4a017' }, voidwalker_hood: { k: 'hood', eyes: '#c060ff' }, gnarl_hood: { k: 'hood', leaves: true },
   lumberjack_hat: { k: 'lumber' }, adventurer_hat: { k: 'lumber' }, adventurer_hood: { k: 'hood' }, adventurer_wizard: { k: 'wizard', acc: '#e0c050' }, graceful_hood: { k: 'hood', trim: '#d8f0d8' }, prospector_helmet: { k: 'miner' }, delver_helm: { k: 'miner', metal: true },
-  angler_hat: { k: 'angler' }, chef_hat: { k: 'chef' }, farmer_hat: { k: 'straw' }, jester_cap: { k: 'jester' },
+  angler_hat: { k: 'angler' }, chef_hat: { k: 'chef' }, farmer_hat: { k: 'straw' }, jester_cap: { k: 'jester' }, captains_hat: { k: 'tricorn' },
 };
 
 export function buildHead(T, h, id, c, def) {
@@ -138,6 +138,11 @@ export function buildHead(T, h, id, c, def) {
       add(M(cylGeo(0.38, 0.38, 0.025, 12), mat('#d8b860'), 0, 0.3, 0, false));
       add(M(cylGeo(0.18, 0.2, 0.12, 9), mat('#e2c46e'), 0, 0.36, 0, false));
       add(M(cylGeo(0.205, 0.205, 0.035, 9), mat('#b04a3a'), 0, 0.325, 0, false));
+      break;
+    }
+    case 'tricorn': {                                         // a three-cornered captain's hat with gold trim
+      add(M(cylGeo(0.19, 0.2, 0.14, 9), mat('#2a2a3a'), 0, 0.37, 0, false));
+      for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3 + Math.PI; const br = add(M(boxGeo(0.36, 0.1, 0.05), mat('#22222e'), Math.sin(a) * 0.17, 0.36, Math.cos(a) * 0.17, false)); br.rotation.y = a + Math.PI / 2; br.rotation.x = -0.35; add(M(boxGeo(0.36, 0.02, 0.055), mat('#d4a017'), Math.sin(a) * 0.17, 0.41, Math.cos(a) * 0.17, false)).rotation.y = a + Math.PI / 2; }
       break;
     }
     case 'jester': {                                          // two floppy pointed horns with bells
