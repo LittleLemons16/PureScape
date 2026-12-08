@@ -14,6 +14,7 @@ import { G, Bus, log, escapeHtml, sanitizeName } from './config.js';
 import { Audio } from './audio.js';
 import { ITEMS, openModal, closeModal, refreshModal, modalType, addItem, removeItem, countItem, canAdd, choose, closeDialogue, slotHtml } from './inventory.js';
 import { NET_HANDLERS, PLAYER_OPTIONS, CMD_HOOKS, netSend } from './network.js';
+import { cloudGroupStore } from './cloud.js';
 
 const MAX = 5, SHARE_R = 40, GSTORE = 40;
 const ACTS = ['Questing', 'Slayer', 'Bossing', 'Skilling', 'Sailing', 'Group ironman', 'Just chatting'];
@@ -239,9 +240,16 @@ function nearBank() {
   const p = G.player; if (!p) return false;
   return G.entities.some((e) => !e.removed && e.options && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < 7 && (() => { try { return e.options().some((o) => o.label === 'Bank' || o.label === 'Use'); } catch (err) { return false; } })() && /bank/i.test(e.name || ''));
 }
-function changedStore() { const s = gstoreRaw(); s.v++; G.dirty = true; send({ op: 'gs', ...gstore() }); refreshModal(); }
+function changedStore() { const s = gstoreRaw(); s.v++; G.dirty = true; send({ op: 'gs', ...gstore() }); cloudGroupStore(G.profile.group?.name, s); refreshModal(); }
+/** With a cloud account, group storage also lives online, so members never need to be online together. */
+async function pullCloudStore() {
+  if (!G.profile.group) return;
+  const rem = await cloudGroupStore(G.profile.group.name, gstoreRaw());
+  if (rem && Array.isArray(rem.items)) { G.ach.gstore = { v: rem.v | 0, items: rem.items.filter((x) => x && ITEMS[x.id] && x.qty > 0).slice(0, GSTORE) }; G.dirty = true; if (modalType() === 'gstore') refreshModal(); }
+}
 export function openGroupStorage() {
   if (!G.profile.group) return;
+  pullCloudStore();
   if (!nearBank()) return log('Group storage is reached through a bank. Stand by a banker or bank booth.', { color: '#ff9f6a' });
   openModal(`⛓ Group storage: ${G.profile.group.name}`, (body) => {
     const s = gstoreRaw();

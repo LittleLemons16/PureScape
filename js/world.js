@@ -238,6 +238,9 @@ export function blockInteriorProps() {
     if (w * d > 0.3 * (b.x1 - b.x0) * (b.z1 - b.z0)) continue;                            // a floor or platform, not furniture
     const dx = b.door === 'w' ? b.x0 + 1 : b.door === 'e' ? b.x1 - 1 : b.cx, dz = b.door === 'n' ? b.z0 + 1 : b.door === 's' ? b.z1 - 1 : b.cz;
     if (Math.hypot(x - dx, z - dz) < 2.4) continue;                                       // keep the doorway clear
+    const cells = (b.x1 - b.x0 - 1) * (b.z1 - b.z0 - 1), cost = (Math.ceil(w) + 1) * (Math.ceil(d) + 1);   // walk-grid squares it would cover
+    if ((b._blk || 0) + cost > 0.3 * cells) continue;                                     // small houses keep room to walk round: at most 30% of the floor is solid
+    b._blk = (b._blk || 0) + cost;
     const turned = Math.abs(Math.sin(ry * 2)) > 0.2;
     if (turned) blockCircle(x, z, Math.min(w, d) / 2);
     else { const sw = Math.abs(Math.cos(ry)) > 0.7 ? w : d, sd = Math.abs(Math.cos(ry)) > 0.7 ? d : w; blockRect(x - sw / 2, z - sd / 2, x + sw / 2, z + sd / 2); }
@@ -481,6 +484,34 @@ const PLACES = [
 ];
 export const DUNGEON_ZONES = [];
 /** The dungeon / mine zone at a point (or null). Dungeons are built far out at sea and only exist while you are inside one. */
+/** A plank bridge across the River Lum at z = bz (the same build as the four original bridges). */
+function addBridge(bz) {
+  const cx = riverX(bz), x0 = cx - 12, x1 = cx + 12, y = 0.45;
+  for (let x = x0; x <= x1; x += 1.0) B.box(0.95, 0.18, 4.2, '#8a6038', x + 0.5, y - 0.09, bz, 0, 'solid', 0.12);
+  for (let x = x0; x <= x1 + 0.1; x += 3) {
+    B.box(0.2, 1.1, 0.2, '#5e3e22', x, y + 0.45, bz - 2.05); B.box(0.2, 1.1, 0.2, '#5e3e22', x, y + 0.45, bz + 2.05);
+    B.box(0.3, 2.6, 0.3, '#4e3420', x, y - 1.3, bz - 1.6); B.box(0.3, 2.6, 0.3, '#4e3420', x, y - 1.3, bz + 1.6);
+  }
+  B.box(x1 - x0, 0.12, 0.12, '#6b4a2a', (x0 + x1) / 2, y + 0.95, bz - 2.05); B.box(x1 - x0, 0.12, 0.12, '#6b4a2a', (x0 + x1) / 2, y + 0.95, bz + 2.05);
+  decks.push({ x0, x1, z0: bz - 1.9, z1: bz + 1.9, y });
+  setRect(x0, bz - 1.6, x1, bz + 1.6, 1);
+  W.bridges.push({ x0, x1, z0: bz - 2, z1: bz + 2 });
+}
+/** Any road that crosses the river where there is no bridge gets one, so no trail ever runs into the water. */
+function bridgeRoads() {
+  const need = [];
+  for (const s of SEGS) {
+    const [ax, az, bx, bz] = s, L = Math.max(0.001, Math.hypot(bx - ax, bz - az));
+    for (let t = 0; t <= L; t += 1) {
+      const x = ax + (bx - ax) * t / L, z = az + (bz - az) * t / L;
+      if (Math.abs(x - riverX(z)) > 10.5 || Math.abs(z) > 700) continue;
+      if (W.bridges.some((b) => z > b.z0 - 1 && z < b.z1 + 1 && x > b.x0 - 1 && x < b.x1 + 1)) continue;
+      if (!need.some((q) => Math.abs(q - z) < 8)) need.push(Math.round(z));
+    }
+  }
+  for (const z of need) addBridge(z);
+  return need;
+}
 /** A ship sailing over the sea above a hidden area (the dungeons are built far out at sea) must not count as being inside it. */
 const atSea = (x, z) => !!(G.player && G.player.ride && Math.abs(x - G.player.pos.x) < 40 && Math.abs(z - G.player.pos.z) < 40);
 export function dungeonAt(x, z, pad = 0) { if (atSea(x, z)) return null; return DUNGEON_ZONES.find((d) => x > d.x0 - pad && x < d.x1 + pad && z > d.z0 - pad && z < d.z1 + pad) || null; }   // { id, name, x0, z0, x1, z1 } filled by dungeon.js
@@ -1711,6 +1742,12 @@ function building(cx, cz, w, d, h, wall, roof, door, opts = {}) {
     if ((hi - y > 0.2 || y - lo > 0.5) && !wet) addFlatZone(cx, cz, fr, y);   // (never next to water: that would change the banks)
   }
   const x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2;
+  // the floor is level even where the hillside under it is steep: the whole inside (and the doorstep) is walkable before walls and furniture go in
+  if (!opts.noFloorWalk) {
+    setRect(x0 + 0.3, z0 + 0.3, x1 - 0.3, z1 - 0.3, 1);
+    if (door === 'w') setRect(x0 - 1.6, cz - 1.2, x0, cz + 1.2, 1); else if (door === 'e') setRect(x1, cz - 1.2, x1 + 1.6, cz + 1.2, 1);
+    else if (door === 'n') setRect(cx - 1.2, z0 - 1.6, cx + 1.2, z0, 1); else if (door === 's') setRect(cx - 1.2, z1, cx + 1.2, z1 + 1.6, 1);
+  }
   (W.doors = W.doors || []).push({ side: door, x: door === 'w' ? x0 - 1.4 : door === 'e' ? x1 + 1.4 : cx, z: door === 'n' ? z0 - 1.4 : door === 's' ? z1 + 1.4 : cz, bx0: x0, bx1: x1, bz0: z0, bz1: z1 });
   const t = 0.4, dw = 3.4; // wide enough that the wall-blocking circles never close the doorway
   const seg = (ax, az, bx, bz, side) => {
@@ -3859,7 +3896,7 @@ export const WB = {
   get scene() { return scene_; },
   W, decks, setDeckInside, clipRoadsFromBox, blockInteriorProps, wheatField, flushFences, settleScenery, building, addFlatZone, addNPC, addTree, addRock, addFishSpot, addFireEntity, lantern, fence,
   registerEntity, blockCircle, blockRect, unblockRect, blockSeg, setRect, occMark, makeWaterMaterial,
-  rr: (a, b) => rr(a, b), rng: () => rng(), Batcher,
+  rr: (a, b) => rr(a, b), rng: () => rng(), Batcher, bridgeRoads,
   /** Runs fn on its own random stream, so later world generation is not shifted by additions. */
   withRng: (seed, fn) => { const keep = rng; rng = mulberry32(seed); try { return fn(); } finally { rng = keep; } },
 };

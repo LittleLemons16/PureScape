@@ -104,6 +104,20 @@ async function syncFriendsDoc(f, remoteDoc) {
 let frTimer = 0;
 Bus.on('friendsChanged', () => { if (!user) return; clearTimeout(frTimer); frTimer = setTimeout(() => { cloudSync().catch(() => {}); }, 2500); });
 
+/** Group Ironman storage in the cloud (groups/{name}): the newer copy wins. Returns the cloud copy if it is newer,
+ *  null otherwise. Needs a signed-in player and the "groups" Firestore rule (see README); quietly does nothing without them. */
+export async function cloudGroupStore(name, local) {
+  if (!user || !name) return null;
+  try {
+    const f = await load(), ref = f.F.doc(f.db, 'groups', encodeURIComponent(String(name).toLowerCase()));
+    const snap = await f.F.getDoc(ref);
+    let rem = null; if (snap.exists()) { try { rem = JSON.parse(snap.data().json); } catch (e) { rem = null; } }
+    if (rem && (rem.v | 0) > (local.v | 0)) return rem;
+    if (!rem || (local.v | 0) > (rem.v | 0)) await f.F.setDoc(ref, { name: String(name), savedAt: Date.now(), json: JSON.stringify({ v: local.v | 0, items: local.items || [] }) });
+    return null;
+  } catch (e) { return null; }
+}
+
 /** Merges this device with the cloud. Returns how many characters changed on this device. */
 export async function cloudSync() {
   if (!user && fb) user = fb.auth.currentUser || null;
