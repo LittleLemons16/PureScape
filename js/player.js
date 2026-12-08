@@ -477,6 +477,7 @@ export function makeHeldModel(id) {
     default:
       return null;
   }
+  g.userData.baseX = g.rotation.x;
   return g;
 }
 
@@ -684,7 +685,37 @@ export function setOverheadIcon(model, kind) {
 // ---------------------------------------------------------------------------
 // ANIMATION
 // ---------------------------------------------------------------------------
-const ONE_SHOT_DUR = { slash: 0.62, shoot: 0.85, cast: 0.9, bury: 0.9, hit: 0.3, cook: 0.9, smith: 0.6, pickup: 0.5, eat: 1.1, teleport: 3.0, pray: 1.0, flap: 0.6, peck: 0.6 };
+const ONE_SHOT_DUR = { stab: 0.55, crush: 0.7, smash: 0.95, punch: 0.45, slash: 0.62, shoot: 0.85, cast: 0.9, bury: 1.7, hit: 0.3, cook: 0.9, smith: 0.6, pickup: 0.5, eat: 1.1, teleport: 3.0, pray: 1.0, flap: 0.6, peck: 0.6 };
+/** Which attack animation a melee weapon uses: stab (daggers, spears), crush (maces, hammers), smash (two-handers, battleaxes), punch (no weapon), slash (swords, scimitars, axes). */
+export function meleeAnimFor(d) {
+  if (!d || !d.id || !d.icon) return 'punch';
+  const v = d.icon.variant, sh = d.icon.shape;
+  if (v === 'dagger' || v === 'spear' || sh === 'harpoon') return 'stab';
+  if (v === 'mace' || v === 'warhammer' || sh === 'hammer') return 'crush';
+  if (v === 'great' || v === 'battleaxe' || d.twoHanded) return 'smash';
+  return 'slash';
+}
+/** Burying bones: a little hole is scraped, the bones laid in, the earth patted down into a mound, then a glimmer of prayer. */
+Bus.on('buryFx', (big) => {
+  const p = G.player; if (!p || !p.model) return;
+  const r = p.model.root, a = r.rotation.y, x = r.position.x + Math.sin(a) * 0.75, z = r.position.z + Math.cos(a) * 0.75, y = groundY(x, z);
+  const g = new THREE.Group(); g.position.set(x, y, z); G.scene.add(g);
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(0.32, 10), new THREE.MeshBasicMaterial({ color: 0x2a1a0e })); hole.rotation.x = -Math.PI / 2; hole.position.y = 0.02; g.add(hole);
+  const bone = new THREE.Group(); bone.add(M(boxGeo(0.42, 0.06, 0.07), mat('#ece4cc'), 0, 0.05, 0)); bone.add(M(sphGeo(0.05, 5, 4), mat('#ece4cc'), 0.21, 0.05, 0)); bone.add(M(sphGeo(0.05, 5, 4), mat('#ece4cc'), -0.21, 0.05, 0));
+  if (big) bone.scale.setScalar(1.4); bone.visible = false; g.add(bone);
+  const mound = M(sphGeo(0.36, 8, 5), mat('#5a3e22'), 0, 0, 0); mound.scale.set(1, 0.001, 0.85); g.add(mound);
+  let t = 0;
+  const tick = () => {
+    t += 0.05;
+    if (t > 0.85 && t < 1.15) bone.visible = true;
+    if (t >= 1.15) { bone.visible = false; hole.visible = false; mound.scale.y = Math.min(0.35, (t - 1.15) * 1.2); }
+    if (t > 1.5 && !g.userData.glow && G.fx) { g.userData.glow = true; G.fx.burst(x, y + 0.3, z, { count: 14, color: 0xffe590, speed: 0.6, up: 2.6, life: 1.2, size: 0.12, gravity: -0.6 }); }
+    if (t > 6) { mound.scale.multiplyScalar(0.92); }
+    if (t > 8) { G.scene.remove(g); return; }
+    setTimeout(tick, 50);
+  };
+  tick();
+});
 export function playOneShot(model, name, dur) {
   model.oneShot = { name, t: 0, dur: dur || ONE_SHOT_DUR[name] || 0.6 };
 }
@@ -697,7 +728,12 @@ function impactFx(m, kind) {
   if (!G.fx || !m.root) return;
   const r = m.root, a = r.rotation.y, sc = r.scale.y || 1;
   const x = r.position.x + Math.sin(a) * 1.0 * sc, z = r.position.z + Math.cos(a) * 1.0 * sc, y = r.position.y + 1.1 * sc;
-  if (kind === 'wood') G.fx.burst(x, y, z, { count: 5, color: 0xb98a52, speed: 1.8, up: 1.6, life: 0.5, size: 0.14, gravity: 4 });
+  if (kind === 'wood') {
+    G.fx.burst(x, y, z, { count: 5, color: 0xb98a52, speed: 1.8, up: 1.6, life: 0.5, size: 0.14, gravity: 4 });
+    // the tree shudders and drops a few leaves with every blow
+    const tr = G.world && G.world.trees && G.world.trees.find((t) => !t.removed && !t.depleted && Math.abs(t.pos.x - x) < 2.4 && Math.abs(t.pos.z - z) < 2.4);
+    if (tr) { tr.shake = 0.45; G.fx.burst(tr.pos.x, tr.pos.y + 3.2 * (tr.group.scale.y || 1), tr.pos.z, { count: 4, color: 0x3f8a2a, speed: 1.2, up: 0.4, life: 1.4, size: 0.16, gravity: 1.2 }); }
+  }
   else G.fx.burst(x, y - 0.4, z, { count: 7, color: 0xffd080, speed: 2.4, up: 1.6, life: 0.35, size: 0.1, gravity: 3 });
 }
 /** A short-lived bright arc that follows a weapon swing. */
@@ -926,7 +962,58 @@ export function animateModel(m, dt, anim, speed = 0) {
         headX = -0.18 * bite; headY = Math.sin(os.t * 14) * 0.04 * bite; hipsX = 0.04;
         break;
       }
-      case 'bury':
+      case 'stab': {
+        // daggers and spears: draw back, lunge forward on the front foot, recover
+        const back = p < 0.3 ? easeOut(p / 0.3) : 0, lunge = p >= 0.3 && p < 0.55 ? easeOut((p - 0.3) / 0.25) : p >= 0.55 ? 1 - easeOut((p - 0.55) / 0.45) : 0;
+        shR = [-0.9 + back * 0.6 - lunge * 0.75, 0, -0.15]; elR = [-1.5 * back + (-0.1) * lunge - 0.3 * (1 - back - lunge), 0, 0];
+        shL = [-0.4 + lunge * 0.3, 0, 0.35]; elL = [-0.7, 0, 0];
+        hipL = [-0.45 * lunge, 0, 0.05]; knL = [0.35 * lunge, 0, 0]; hipR = [0.35 * lunge, 0, -0.05]; knR = [0.15, 0, 0];
+        hipsX = 0.28 * lunge - 0.08 * back; torsoY = -0.25 * back + 0.15 * lunge; headX = 0.1 * lunge;
+        swingTrail(m, null);
+        break;
+      }
+      case 'crush': {
+        // maces and hammers: one-armed overhead blow straight down
+        const up = p < 0.4 ? easeOut(p / 0.4) : 0, down = p >= 0.4 && p < 0.58 ? easeIn((p - 0.4) / 0.18) : p >= 0.58 ? 1 - easeOut((p - 0.58) / 0.42) * 0.9 : 0;
+        shR = [-0.6 - up * 2.4 + down * 2.0, 0, -0.2]; elR = [-0.3 - up * 0.9 + down * 0.8, 0, 0];
+        shL = [-0.3, 0, 0.45]; elL = [-0.5, 0, 0];
+        hipsX = -0.15 * up + 0.38 * down; hipsY = 0.92 - 0.06 * down; knL = [0.25 * down, 0, 0]; knR = [0.25 * down, 0, 0]; headX = 0.2 * down;
+        swingTrail(m, null);
+        break;
+      }
+      case 'smash': {
+        // two-handed swords and battleaxes: both hands, a big wind-up over the shoulder and a heavy diagonal swing
+        const wind = p < 0.42 ? easeOut(p / 0.42) : 0, cut = p >= 0.42 && p < 0.62 ? easeIn((p - 0.42) / 0.2) : 0, rec = p >= 0.62 ? easeOut((p - 0.62) / 0.38) : 0;
+        const k = p < 0.42 ? wind : p < 0.62 ? 1 - cut : 0;
+        shR = [-0.6 - k * 1.7 + cut * 0.4 + rec * 0.2, -0.45 * k, -0.4 + 0.1 * k]; elR = [-0.6 - k * 1.3, 0, 0];
+        shL = [-0.7 - k * 1.6 + cut * 0.3, 0.3 * k, 0.55 - 0.3 * k]; elL = [-0.9 - k * 0.9, 0, 0];
+        torsoY = 0.55 * k - 0.6 * cut * (1 - rec); hipsX = -0.12 * k + 0.45 * cut * (1 - rec); hipsY = 0.92 - 0.08 * cut * (1 - rec);
+        hipL = [-0.4 * cut, 0, 0.12]; knL = [0.5 * cut * (1 - rec), 0, 0]; hipR = [0.3 * cut, 0, -0.12]; knR = [0.2, 0, 0]; headX = 0.25 * cut;
+        swingTrail(m, p >= 0.42 && p < 0.66 ? (p - 0.42) / 0.24 : null, (p - 0.42) / 0.24, 0xffe0b0);
+        break;
+      }
+      case 'punch': {
+        // bare fists: a quick jab and a cross
+        const j1 = p < 0.5 ? Math.sin((p / 0.5) * Math.PI) : 0, j2 = p >= 0.5 ? Math.sin(((p - 0.5) / 0.5) * Math.PI) : 0;
+        shL = [-1.0 - j1 * 0.6, 0, 0.3]; elL = [-1.6 + j1 * 1.4, 0, 0];
+        shR = [-1.0 - j2 * 0.6, 0, -0.3]; elR = [-1.6 + j2 * 1.4, 0, 0];
+        torsoY = 0.25 * j1 - 0.3 * j2; hipsX = 0.1; knL = [0.25, 0, 0]; knR = [0.25, 0, 0]; hipL = [-0.25, 0, 0.1]; hipR = [0.1, 0, -0.1];
+        break;
+      }
+      case 'bury': {
+        // kneel on one knee, scrape a hole with the hand, lay the bones in, pat the earth down, stand
+        const down = Math.min(1, p / 0.18) * (p < 0.86 ? 1 : 1 - (p - 0.86) / 0.14);
+        const dig = p > 0.18 && p < 0.5 ? Math.sin((p - 0.18) / 0.32 * Math.PI * 4) : 0, place = p >= 0.5 && p < 0.66 ? Math.sin((p - 0.5) / 0.16 * Math.PI) : 0, pat = p >= 0.66 && p < 0.86 ? Math.abs(Math.sin((p - 0.66) / 0.2 * Math.PI * 3)) : 0;
+        hipsY = 0.92 - 0.44 * down; hipsX = 0.18 * down;
+        hipL = [-1.55 * down, 0, 0.06]; knL = [1.5 * down, 0, 0];            // front foot flat, thigh level
+        hipR = [-0.18 * down, 0, -0.06]; knR = [1.6 * down, 0, 0];           // back knee on the ground, shin flat behind
+        shR = [-1.0 * down - 0.25 * dig + 0.25 * pat, 0, -0.15]; elR = [-0.45 - 0.35 * Math.abs(dig) - 0.3 * pat, 0, 0];
+        shL = [-0.9 * down - 0.4 * place, 0, 0.25]; elL = [-0.5 - 0.5 * place, 0, 0];
+        headX = 0.45 * down;
+        if (m.root && G.fx && dig > 0.9 && !m._digFx) { m._digFx = true; const r = m.root, a = r.rotation.y; G.fx.burst(r.position.x + Math.sin(a) * 0.7, r.position.y + 0.15, r.position.z + Math.cos(a) * 0.7, { count: 6, color: 0x6a4a2a, speed: 1.6, up: 2.2, life: 0.6, size: 0.13, gravity: 6 }); }
+        if (dig < 0.5) m._digFx = false;
+        break;
+      }
       case 'pickup':
         hipsX = 0.6 * swing; hipsY = 0.92 - 0.25 * swing;
         knL = [0.8 * swing, 0, 0]; knR = [0.8 * swing, 0, 0]; hipL = [-0.7 * swing, 0, 0]; hipR = [-0.7 * swing, 0, 0];
@@ -952,7 +1039,19 @@ export function animateModel(m, dt, anim, speed = 0) {
     if (os.t >= os.dur) m.oneShot = null;
   }
 
-  if (m.trail && !(m.oneShot && m.oneShot.name === 'slash')) m.trail.visible = false;
+  // Aim the weapon, not just the arm: a thrust points the blade at the target, a wind-up holds it up over the shoulder
+  { const hw = m.held && m.held.R;
+    if (hw && hw.userData.baseX !== undefined && hw.userData.kind !== 'staff') {
+      let aim = null; const os = m.oneShot, q = os ? clamp(os.t / os.dur, 0, 1) : 0;
+      if (os && os.name === 'stab') aim = 0.05;
+      else if (os && os.name === 'smash' && q < 0.5) aim = -2.2;
+      else if (os && os.name === 'crush' && q < 0.45) aim = -2.0;
+      else if (!os && anim === 'chop') { const pc = (t % 1.1) / 1.1; aim = pc < 0.5 ? -1.7 : pc < 0.7 ? lerpN(-1.7, 0.15, (pc - 0.5) / 0.2) : lerpN(0.15, -0.6, (pc - 0.7) / 0.3); }   // the axe bit is raised behind, then driven into the trunk
+      else if (!os && anim === 'mine') { const pc = (t % 1.25) / 1.25; aim = pc < 0.55 ? -1.9 : pc < 0.72 ? lerpN(-1.9, 0.75, (pc - 0.55) / 0.17) : lerpN(0.75, -0.6, (pc - 0.72) / 0.28); }   // the pick comes over the head and down into the rock
+      const want = aim === null ? hw.userData.baseX : aim - (shR[0] + elR[0]);
+      hw.rotation.x = damp(hw.rotation.x, want, 26, dt);
+    } }
+  if (m.trail && !(m.oneShot && ['slash', 'smash'].includes(m.oneShot.name))) m.trail.visible = false;
   const kk = (m.oneShot ? 34 : (anim === 'chop' || anim === 'mine' || anim === 'smith') ? 24 : 14) * snap;
   dampRot(m.armL.sh, shL[0], shL[1], shL[2], kk, dt);
   dampRot(m.armR.sh, shR[0], shR[1], shR[2], kk, dt);

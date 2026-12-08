@@ -9,7 +9,7 @@ import { G, CONFIG, Bus, $, log, clamp, randInt, rand, dist2d, escapeHtml, angle
 import { Audio } from './audio.js';
 import { addXp, getLevel, combatLevel, renderSkillsTab } from './skills.js';
 import { ITEMS, addItem, removeItem, countItem, hasItem, canAdd, backpackFull, getBonuses, weaponDef, consumeAmmo, getIcon, questDropsFor, renderEquipment } from './inventory.js';
-import { createHumanoid, createCreature, setHumanoidGear, animateModel, playOneShot, setOverheadIcon, mat, sphGeo } from './player.js';
+import { createHumanoid, createCreature, setHumanoidGear, animateModel, playOneShot, meleeAnimFor, setOverheadIcon, mat, sphGeo } from './player.js';
 import { ENEMY_SPAWNS, roadDist, registerEntity, unregisterEntity, syncProxy, makeTextSprite, makeHpBar, groundY, isWalkable, regionAt, findPath } from './world.js';
 import { setProjectileLights } from './hdfx.js';
 import { sendPvpHit, canAttackPlayer, notifyDeath, broadcastFx, sendMobs, sendMobDead } from './network.js';
@@ -368,7 +368,7 @@ function enemyTick(e) {
     if (G.time - e.remote.t < 1.6 && e.target !== p) {   // another player is fighting it: mirror their fight
       const dx = e.remote.x - e.pos.x, dz = e.remote.z - e.pos.z, d = Math.hypot(dx, dz);
       if (d > 0.05) { const st = Math.min(d, 6 * 0.6); e.pos.x += dx / d * st; e.pos.z += dz / d * st; e.rot = angleLerp(e.rot, Math.atan2(dx, dz), 0.4); e.model.root.rotation.y = e.rot; }
-      if (G.tickCount % 4 === 0) playOneShot(e.model, e.model.type === 'creature' ? 'peck' : 'slash');
+      if (G.tickCount % 4 === 0) playOneShot(e.model, e.model.type === 'creature' ? 'peck' : meleeAnimFor(ITEMS[e.def.gear && e.def.gear.weapon] || ITEMS[e.def.look && e.def.look.gear && e.def.look.gear.weapon] || { id: 'x', icon: { shape: 'sword' } }));
       return;
     }
     e.remote = null;
@@ -433,7 +433,7 @@ function enemyAttack(e) {
   e.attackTimer = def.speed;
   e.attacks++;
   e.rot = Math.atan2(p.pos.x - e.pos.x, p.pos.z - e.pos.z);
-  playOneShot(e.model, e.model.type === 'creature' ? 'peck' : 'slash');
+  playOneShot(e.model, e.model.type === 'creature' ? 'peck' : meleeAnimFor(ITEMS[e.def.gear && e.def.gear.weapon] || ITEMS[e.def.look && e.def.look.gear && e.def.look.gear.weapon] || { id: 'x', icon: { shape: 'sword' } }));
   const special = def.special && e.attacks % 4 === 0;
   const atkRoll = (def.att + 9) * (def.atkB + 64);
   const b = getBonuses();
@@ -599,9 +599,10 @@ function performAttack(p, t, styleName) {
   const tp = t.pos;
   // Animation + projectile
   if (styleName === 'melee') {
-    p.triggerAnim('slash');
+    const an = meleeAnimFor(w);
+    p.triggerAnim(an);
     Audio.slash();
-    broadcastFx('slash', tp);
+    broadcastFx(an, tp);
     after(0.28, () => landHit(t, dmg, styleName, spell, missed));
   } else if (styleName === 'ranged') {
     const ammo = consumeAmmo();

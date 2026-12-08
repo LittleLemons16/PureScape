@@ -3251,7 +3251,8 @@ export function updateWorld(dt, night) {
       tr.group.updateMatrixWorld(true);
       if (k >= 1) tr.grow = -1;
     } else if (near && !tr.depleted) {
-      tr.canopy.rotation.z = Math.sin(t * 0.9 + tr.sway) * 0.025;
+      if (tr.shake > 0) tr.shake = Math.max(0, tr.shake - 0.016 * 2.2);
+      tr.canopy.rotation.z = Math.sin(t * 0.9 + tr.sway) * 0.025 + (tr.shake || 0) * Math.sin(t * 38) * 0.12;
       tr.canopy.rotation.x = Math.cos(t * 0.7 + tr.sway) * 0.02;
       tr.group.updateMatrixWorld(true);
     }

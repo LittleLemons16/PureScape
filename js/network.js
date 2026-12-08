@@ -589,7 +589,7 @@ function onFx(msg) {
   const rp = G.remotePlayers.get(msg.from);
   if (!rp) return;
   rp.rot = Math.atan2(msg.tx - rp.pos.x, msg.tz - rp.pos.z);
-  if (msg.k === 'slash') playOneShot(rp.model, 'slash');
+  if (['slash', 'stab', 'crush', 'smash', 'punch'].includes(msg.k)) playOneShot(rp.model, msg.k);
   else if (msg.k === 'shoot') { playOneShot(rp.model, 'shoot'); launchProjectile(rp.pos, () => ({ x: msg.tx, y: groundY(msg.tx, msg.tz), z: msg.tz }), 0xd8c8a0, 'arrow', () => {}); }
   else if (msg.k === 'cast') { playOneShot(rp.model, 'cast'); launchProjectile(rp.pos, () => ({ x: msg.tx, y: groundY(msg.tx, msg.tz), z: msg.tz }), { air: 0xe8f4ff, water: 0x3a8ae8, earth: 0x8a6a2a, fire: 0xff6a1a }[msg.el] || 0xffffff, 'magic', () => {}); }
 }

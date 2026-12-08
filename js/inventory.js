@@ -954,6 +954,7 @@ export function buryBones(i) {
   p.buryCooldown = 2;
   p.stopMoving?.();
   p.triggerAnim?.('bury');
+  Bus.emit('buryFx', (d.prayerXp || 0) >= 15);
   Audio.bury();
   log('You dig a hole in the ground... You bury the bones.');
   addXp('prayer', d.prayerXp);
