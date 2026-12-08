@@ -1287,3 +1287,11 @@ body.mobile #pl-box { font-size: 10px; min-width: 96px; top: calc(80px + var(--s
 .ge-market { display: flex; gap: 14px; align-items: center; margin: 6px 0 10px; padding: 8px; background: rgba(0,0,0,.25); border-radius: 6px; }
 .ge-up { color: #6fe08a; } .ge-down { color: #ff7a6a; } .ge-flat { color: #b8b0a0; }
 .ge-spark { background: rgba(0,0,0,.3); border-radius: 4px; }
+/* bank tabs, loadouts, quick-prayers */
+.bank-tabs { display: flex; flex-wrap: wrap; gap: 3px; margin-bottom: 5px; }
+.bank-tab.on { outline: 2px solid #ffb34a; background: #5a4220; }
+.loadouts { margin-top: 8px; display: flex; flex-direction: column; gap: 3px; }
+.lo-row { display: flex; align-items: center; gap: 4px; font-size: 12px; }
+.lo-name { flex: 1; color: var(--yellow); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qp-row { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; }
+.prayer-btn.qp-pick { outline: 2px dashed #7fe0ff; }

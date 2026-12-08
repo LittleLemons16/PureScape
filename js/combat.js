@@ -992,7 +992,20 @@ export function renderPrayerTab() {
   if (!panel || !G.player) return;
   const lvl = getLevel('prayer');
   panel.innerHTML = `<div class="prayer-points">Prayer: ${Math.ceil(G.player.prayer)} / ${lvl}</div><div class="prayer-grid">${PRAYERS.map((pr) => `<button class="prayer-btn ${G.prayers[pr.id] ? 'on' : ''} ${lvl < pr.level ? 'locked' : ''}" data-id="${pr.id}" title="${pr.name} (level ${pr.level}): ${pr.desc}"><span class="pi">${pr.icon}</span><span>${pr.name}</span><span class="muted small">Lv ${pr.level}</span></button>`).join('')}</div><div class="panel-note">Bury bones to train Prayer. Recharge points at the chapel altar.</div>`;
-  panel.querySelectorAll('.prayer-btn').forEach((b) => b.addEventListener('click', () => togglePrayer(b.dataset.id)));
+  panel.insertAdjacentHTML('beforeend', `<div class="qp-row"><button class="btn btn-small ${qpSetup ? 'on' : ''}" id="qp-set">${qpSetup ? '✔ Done choosing' : '⚡ Set quick-prayers'}</button><span class="muted small">${quickPrayers().length ? 'Quick: ' + quickPrayers().map((id) => (PRAYERS.find((x) => x.id === id) || {}).name).join(', ') : 'Click the prayer orb to switch your quick-prayers on and off.'}</span></div>`);
+  panel.querySelectorAll('.prayer-btn').forEach((b) => b.addEventListener('click', () => { if (qpSetup) { const q = quickPrayers(), id = b.dataset.id, k = q.indexOf(id); if (k >= 0) q.splice(k, 1); else q.push(id); G.dirty = true; Audio.click(); renderPrayerTab(); } else togglePrayer(b.dataset.id); }));
+  panel.querySelector('#qp-set').addEventListener('click', () => { qpSetup = !qpSetup; Audio.click(); renderPrayerTab(); });
+  if (qpSetup) panel.querySelectorAll('.prayer-btn').forEach((b) => b.classList.toggle('qp-pick', quickPrayers().includes(b.dataset.id)));
+}
+let qpSetup = false;
+/** Quick-prayers: a saved set you switch on and off with one click on the prayer orb. */
+export function quickPrayers() { G.ach = G.ach || {}; return (G.ach.quickPray = G.ach.quickPray || []); }
+export function toggleQuickPrayers() {
+  const q = quickPrayers();
+  if (!q.length) return false;
+  const anyOn = q.some((id) => G.prayers[id]);
+  for (const id of q) { if (anyOn ? G.prayers[id] : !G.prayers[id]) togglePrayer(id); }
+  return true;
 }
 
 // ============================================================================

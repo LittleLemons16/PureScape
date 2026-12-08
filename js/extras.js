@@ -5,9 +5,10 @@
 // (Grand Exchange, tavern, library, cottages).
 // ============================================================================
 import * as THREE from 'three';
-import { G, Bus, log } from './config.js';
+import { G, Bus, log, escapeHtml } from './config.js';
+import { Audio } from './audio.js';
 import { biomeAt, townLookAt, waterLevelAt, SEGS, WB, ENEMY_SPAWNS, MAP_LABELS, heightAt, isWalkable, regionAt, roadDist, unregisterEntity, addRoadSegment, nearestRoadPoint, recolorChunks, rerouteRoadsAround, removeRoadsThroughWalls, carveRoads, CITY_SITES, inCity } from './world.js';
-import { openShop, openBank, registerNpcLines, hasItem, addItem } from './inventory.js';
+import { openShop, openBank, registerNpcLines, hasItem, addItem, openModal, closeModal } from './inventory.js';
 import { ALTARS, OBSTACLES, craftRunes, agilityObstacle, openGraceShop, bindTiara } from './skills2.js';
 import { enterMine } from './essmine.js';
 import { MASTERS, getTask, checkTask, cancelTask, openSlayerRewards, openAdventureLog } from './slayer.js';
@@ -1039,9 +1040,43 @@ function city(cx, cz, cname) {
   CITIES.push([cx, cz]); SITES.push([cx, cz]);
   return built;
 }
+// ---- fairy rings: a ring of mushrooms in wild places; dial a three-letter code to step out at another ring ------------------
+const FAIRY_SITES = [['Lumhaven Woods', 112, 30], ['Glimmerwood', 350, -140], ['Stormcrown Highlands', 470, -600], ['Verdant Vale', 330, 620], ['Mirefen Swamp', -540, 170], ['Duskhollow Abbey', -440, 410], ['Obsidian Ziggurat', 150, 650], ['Frostspire Peaks', 120, -470], ['Smugglers\' Cove', 600, 240], ['Mount Cinder (PvP)', -430, -420]];
+export const FAIRY_RINGS = [];
+function fairyRings() {
+  const L1 = 'ABCD', L2 = 'IJKL', L3 = 'PQRS', B = WB.B;
+  FAIRY_SITES.forEach(([name, x0, z0], i) => {
+    const at = landmarkSpot(x0, z0, 7, 7, 40); if (!at) return;
+    const [x, z] = at, y = heightAt(x, z), code = L1[i % 4] + L2[Math.floor(i / 4) % 4] + L3[(i * 3) % 4];
+    for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, mx = x + Math.sin(a) * 2.2, mz = z + Math.cos(a) * 2.2, my = heightAt(mx, mz); B.cyl(0.08, 0.1, 0.35, 5, '#e8e0d0', mx, my + 0.17, mz); B.blob(0.22, k % 2 ? '#c8402a' : '#e86a3a', mx, my + 0.38, mz, 1, 0.5, 1); }
+    B.add(new THREE.RingGeometry(1.7, 2.0, 24), '#bff0a0', x, y + 0.04, z, -Math.PI / 2, 0, 0, 1, 1, 1, 'glow', 0);
+    const ring = { name, code, x, z };
+    FAIRY_RINGS.push(ring);
+    WB.registerEntity({ kind: 'object', name: 'Fairy ring', pos: new THREE.Vector3(x, y, z), radius: 2, hitR: 2.4, height: 0.6, range: 3, minimap: '#bff0a0',
+      options: () => [{ label: 'Use', target: 'Fairy ring', color: '#00ffff', fn: () => openFairyDial(ring) }, { label: 'Examine', target: 'Fairy ring', color: '#00ffff', instant: true, fn: () => log(`A ring of mushrooms humming with fae magic. This ring's code is ${code}.`) }] });
+    MAP_LABELS.push({ name: `Fairy ring ${code}`, x, z: z - 3, t: 'svc', min: 1.6 });
+  });
+}
+function openFairyDial(here) {
+  G.ach = G.ach || {}; const known = (G.ach.fairy = G.ach.fairy || {});
+  if (!known[here.code]) { known[here.code] = true; G.dirty = true; log(`You attune to the fairy ring ${here.code} (${here.name}). It is now in your fairy ring log.`, { color: '#bff0a0' }); }
+  openModal('Fairy ring ' + here.code, (body) => {
+    const list = FAIRY_RINGS.filter((r) => r !== here);
+    body.innerHTML = `<p class="small">Dial a code to step out at another fairy ring. Rings you have visited are in your log.</p>
+      <div class="fr-dial"><input id="fr-code" maxlength="3" placeholder="ABC" style="text-transform:uppercase;width:80px"> <button class="btn" id="fr-go">Teleport</button></div>
+      <div class="fr-log">${list.map((r) => `<button class="btn btn-small fr-pick" data-c="${r.code}">${known[r.code] ? `<b>${r.code}</b> ${escapeHtml(r.name)}` : `<b>${r.code}</b> <span class="muted">(unknown)</span>`}</button>`).join('')}</div>`;
+    const inp = body.querySelector('#fr-code'); inp.addEventListener('keydown', (e) => e.stopPropagation());
+    const go = (code) => { const t = FAIRY_RINGS.find((r) => r.code === String(code).toUpperCase()); if (!t) { log('Nothing happens. That code leads nowhere.'); return; } if (t === here) { log('You are already standing in that ring.'); return; }
+      closeModal(); Audio.teleport?.(); if (G.fx && G.player) G.fx.burst(G.player.pos.x, G.player.pos.y + 1, G.player.pos.z, { count: 26, color: 0xbff0a0, speed: 2, up: 2.6, life: 1, size: 0.2, gravity: 0 });
+      setTimeout(() => { G.player.teleport(t.x + 2.6, t.z); known[t.code] = true; G.dirty = true; log(`You step out of the fairy ring at ${t.name}.`, { color: '#bff0a0' }); }, 900); };
+    body.querySelector('#fr-go').onclick = () => go(inp.value);
+    body.querySelectorAll('.fr-pick').forEach((b) => b.addEventListener('click', () => { inp.value = b.dataset.c; }));
+  }, { cls: 'small' });
+}
 function buildMarketAndCastles() {
   for (const [x, z, , name] of CITY_SITES) city(x, z, name);
   osrsLandmarks();
+  fairyRings();
   const hubs = () => [...HUBS, ...CITIES];
   const towns = findSite(4, { spacing: 150, rad: 22, flatTol: 2.4, level: 58, roadMin: 30, roadMax: 95, near: (x, z) => { const g = Math.min(...hubs().map(([hx, hz]) => Math.hypot(hx - x, hz - z))); return g > 130 && g < 240; } });
   for (const t of towns) { clearArea(t.cx, t.cz, 40); marketTown(t); }

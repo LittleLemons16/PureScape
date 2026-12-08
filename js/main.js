@@ -13,7 +13,7 @@ import { listCharacters, loadCharacter, applySave, startAutosave, saveGame, expo
 import { setUnderground, groundY, riverX as riverXNow, setTerrainDetail, updateWaterLighting, buildWorld, updateWorld, drawMinimap, regionAt, preloadChunks } from './world.js';
 import { createLocalPlayer, updatePlayer, playerTick, createHumanoid, setHumanoidGear, animateModel } from './player.js';
 import { skillTick } from './gathering.js';
-import { spawnEnemies, combatTick, updateCombat, renderCombatTab, renderPrayerTab, renderSpellbook } from './combat.js';
+import { toggleQuickPrayers, spawnEnemies, combatTick, updateCombat, renderCombatTab, renderPrayerTab, renderSpellbook } from './combat.js';
 import { initControls, updateControls, getMoveInput, cam, setJoystick } from './controls.js';
 import { initNetwork, updateNetwork, probeWorlds } from './network.js';
 import { initWorldMap } from './map.js';
@@ -1164,7 +1164,8 @@ function wireHud() {
   $('btn-panel-toggle').onclick = () => { document.body.classList.toggle('panel-collapsed'); Audio.click(); if (!document.body.classList.contains('panel-collapsed')) renderTab(activeTab); };
   $('btn-chat-toggle').onclick = () => { document.body.classList.toggle('chat-collapsed'); Audio.click(); const b = $('chat-log'); b.scrollTop = b.scrollHeight; };
   $('orb-run').onclick = () => { const p = G.player; if (p.runEnergy < 1 && !p.running) { log('You don\'t have enough energy to run.'); return; } p.running = !p.running; Audio.click(); };
-  $('orb-prayer').onclick = () => { Audio.click(); setTab('prayer', true); };
+  $('orb-prayer').onclick = () => { Audio.click(); if (!toggleQuickPrayers()) setTab('prayer', true); };   // quick-prayers on/off (or open the prayer tab when none are set)
+  $('orb-prayer').oncontextmenu = (e) => { e.preventDefault(); setTab('prayer', true); };
   $('orb-hp').onclick = () => log(`Hitpoints: ${Math.ceil(G.player.hp)} / ${G.player.maxHp}`);
   // Chat resize: drag the corner grip (top-right of the chat box) to make it wider and taller.
   setupChatResize();

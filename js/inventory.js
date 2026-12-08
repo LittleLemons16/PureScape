@@ -1301,6 +1301,21 @@ export function itemStats(id) {
   { const pr = priceLine(id); if (pr) parts.push(pr); }
   return parts.join(' · ');
 }
+/** Gear loadouts (saved with the character): one click swaps in a whole set from your backpack. */
+function loadouts() { G.ach = G.ach || {}; const L = (G.ach.loadouts = G.ach.loadouts || [null, null, null]); return L; }
+export function wearLoadout(k) {
+  const L = loadouts()[k]; if (!L) return;
+  const missing = [];
+  for (const [sl, id] of Object.entries(L.gear)) {
+    if (G.equipment[sl] && G.equipment[sl].id === id) continue;
+    const i = G.inventory.findIndex((s) => s && s.id === id);
+    if (i < 0) { missing.push(ITEMS[id] ? ITEMS[id].name : id); continue; }
+    equipFromSlot(i);
+  }
+  Audio.click();
+  log(missing.length ? `Loadout worn, but these are not in your backpack: ${missing.join(', ')}.` : 'Loadout worn.', { color: missing.length ? '#ffd24a' : '#9fe0ff' });
+  renderEquipment();
+}
 export function renderEquipment() {
   const panel = $('panel-equipment');
   if (!panel) return;
@@ -1326,7 +1341,10 @@ export function renderEquipment() {
         <span>Magic</span><b>${fmtB(b.mag)}</b><span>Magic dmg</span><b>${fmtB(b.magDmg)}%</b>
       </div>
       <div class="eqb-weapon">Weapon: <b>${escapeHtml(weaponDef().name)}</b> · Speed ${weaponDef().speed} ticks</div>
-    </div>`;
+    </div>
+    <div class="loadouts">${loadouts().map((L, k) => `<div class="lo-row"><span class="lo-name">${L ? escapeHtml(L.name) : 'Empty loadout ' + (k + 1)}</span><button class="btn btn-small" data-lo-wear="${k}" ${L ? '' : 'disabled'}>Wear</button><button class="btn btn-small" data-lo-save="${k}">Save</button></div>`).join('')}</div>`;
+  panel.querySelectorAll('[data-lo-save]').forEach((b) => b.addEventListener('click', () => { const k = +b.dataset.loSave; loadouts()[k] = { name: `${weaponDef().name} set`, gear: Object.fromEntries(EQUIP_SLOTS.filter((sl) => G.equipment[sl]).map((sl) => [sl, G.equipment[sl].id])) }; G.dirty = true; Audio.click(); log(`Loadout ${k + 1} saved: what you are wearing now.`, { color: '#9fe0ff' }); renderEquipment(); }));
+  panel.querySelectorAll('[data-lo-wear]').forEach((b) => b.addEventListener('click', () => wearLoadout(+b.dataset.loWear)));
   panel.querySelectorAll('.eq-slot').forEach((el) => {
     const slot = el.dataset.slot;
     el.addEventListener('click', () => { if (G.equipment[slot]) { Audio.click(); unequip(slot); } });
@@ -1347,7 +1365,7 @@ const fmtB = (v) => (v >= 0 ? '+' + v : String(v));
 // ============================================================================
 // BANK (100 slots)
 // ============================================================================
-export const BANK_SIZE = 100;
+export const BANK_SIZE = 400;   // (a big bank: one of the most-wished-for changes)
 let bankQty = 1;
 Bus.on('modalFresh', () => { bankQty = 1; shopQty = 1; });
 let bankSearch = '';
@@ -1362,6 +1380,9 @@ function bankAdd(id, qty) {
   G.bank.push({ id, qty });
   return true;
 }
+let bankTab = 'all';
+/** Your own bank tabs (saved with the character): right-click an item in the bank to put it in one. */
+function bankTabs() { G.ach = G.ach || {}; return (G.ach.bankTabs = G.ach.bankTabs || { names: ['Tab 1', 'Tab 2', 'Tab 3', 'Tab 4'], map: {} }); }
 function deposit(id, qty) {
   const have = countItem(id);
   const n = Math.min(have, qty);
@@ -1401,8 +1422,13 @@ export function openBank() {
   Audio.click();
   openModal('Bank of Lumhaven', (body) => {
     const qtyBtns = [1, 5, 10, 'X', 'All'].map((q) => `<button class="btn qty-btn ${String(bankQty) === String(q) || (q === 'All' && bankQty === Infinity) ? 'on' : ''}" data-q="${q}">${q}</button>`).join('');
-    const filtered = G.bank.map((s, i) => ({ s, i })).filter(({ s }) => !bankSearch || ITEMS[s.id].name.toLowerCase().includes(bankSearch));
+    const BT = bankTabs();
+    const inTab = (id) => { const d = ITEMS[id]; if (bankTab === 'all') return true; if (bankTab.startsWith('t')) return BT.map[id] === bankTab;
+      return bankTab === 'weapons' ? d.type === 'weapon' || d.type === 'ammo' : bankTab === 'armour' ? d.type === 'armour' : bankTab === 'food' ? d.type === 'food' || d.type === 'raw' : bankTab === 'runes' ? d.type === 'rune' : bankTab === 'skilling' ? ['tool', 'resource', 'misc', 'bones'].includes(d.type) || /_logs$|_ore$|_bar$|^raw_/.test(id) : true; };
+    const filtered = G.bank.map((s, i) => ({ s, i })).filter(({ s }) => (!bankSearch || ITEMS[s.id].name.toLowerCase().includes(bankSearch)) && (bankSearch || inTab(s.id)));
+    const tabBtn = (k, label) => `<button class="btn btn-small bank-tab ${bankTab === k ? 'on' : ''}" data-tab="${k}">${label}</button>`;
     body.innerHTML = `
+      <div class="bank-tabs">${tabBtn('all', '∞ All')}${tabBtn('weapons', '⚔')}${tabBtn('armour', '🛡')}${tabBtn('food', '🍖')}${tabBtn('runes', '✨')}${tabBtn('skilling', '⛏')}${BT.names.map((nm, k) => tabBtn('t' + k, escapeHtml(nm))).join('')}</div>
       <div class="bank-top">
         <input class="bank-search" placeholder="Search bank..." value="${escapeHtml(bankSearch)}">
         <span class="bank-count">${G.bank.length} / ${BANK_SIZE}</span>
@@ -1419,6 +1445,7 @@ export function openBank() {
         <button class="btn" data-act="depinv">Deposit inventory</button>
         <button class="btn" data-act="depworn">Deposit worn items</button>
       </div>`;
+    body.querySelectorAll('.bank-tab').forEach((b) => b.addEventListener('click', () => { bankTab = b.dataset.tab; Audio.click(); refreshModal(); }));
     const search = body.querySelector('.bank-search');
     search.addEventListener('input', () => { bankSearch = search.value.toLowerCase(); const pos = search.selectionStart; refreshModal(); const s2 = $('modal').querySelector('.bank-search'); s2.focus(); s2.setSelectionRange(pos, pos); });
     search.addEventListener('keydown', (e) => e.stopPropagation());
@@ -1433,7 +1460,7 @@ export function openBank() {
       el.addEventListener('contextmenu', (e) => {
         e.preventDefault();
         const s = G.bank[idx];
-        showContextMenu(e.clientX, e.clientY, ITEMS[s.id].name, [1, 5, 10, Infinity].map((q) => ({ label: `Withdraw-${q === Infinity ? 'All' : q}`, target: ITEMS[s.id].name, color: '#ff9040', fn: () => { withdraw(idx, q); refreshModal(); } })));
+        showContextMenu(e.clientX, e.clientY, ITEMS[s.id].name, [...bankTabs().names.map((nm, k) => ({ label: bankTabs().map[s.id] === 't' + k ? `Remove from ${nm}` : `Put in ${nm}`, target: ITEMS[s.id].name, color: '#9fe0ff', fn: () => { const BT = bankTabs(); if (BT.map[s.id] === 't' + k) delete BT.map[s.id]; else BT.map[s.id] = 't' + k; G.dirty = true; refreshModal(); } })), ...[1, 5, 10, Infinity].map((q) => ({ label: `Withdraw-${q === Infinity ? 'All' : q}`, target: ITEMS[s.id].name, color: '#ff9040', fn: () => { withdraw(idx, q); refreshModal(); } }))]);
       });
     });
     body.querySelectorAll('[data-ii]').forEach((el) => {
