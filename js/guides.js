@@ -9,6 +9,7 @@ import { TREE_DEFS, ROCK_DEFS, COOK_DEFS, BAR_DEFS, SMITH_RECIPES, FISH_METHODS,
 import { ALTARS, OBSTACLES, FLETCH, CRAFT } from './skills2.js';
 import { PRAYERS, SPELLS, ENEMY_DEFS } from './combat.js';
 import { MASTERS } from './slayer.js';
+import { CROPS } from './farming.js';
 
 const nm = (id) => (ITEMS[id] ? ITEMS[id].name : id);
 const uniq = (rows) => { const seen = new Set(); return rows.filter(([lv, t]) => { const k = lv + t; if (seen.has(k)) return false; seen.add(k); return true; }); };
@@ -52,6 +53,10 @@ function rowsFor(skill) {
     case 'slayer':
       for (const [mid, m] of Object.entries(MASTERS)) { R.push([m.minCb > 1 ? 1 : 1, `${m.name} (${m.where}) gives tasks from combat level ${m.minCb}`]); for (const [t, lo, hi] of m.tasks) if (ENEMY_DEFS[t]) R.push([Math.max(1, Math.floor((ENEMY_DEFS[t].level || 1) / 2.5)), `Task: ${ENEMY_DEFS[t].name} (${lo}-${hi}) from ${m.name}`]); }
       R.push([10, 'Wear the Slayer helmet (400 Slayer points)']);
+      break;
+    case 'farming':
+      R.push([1, 'Farming plots at Lumhaven (west of Giles\' farm), Highmarch and Qadir: rake, compost, plant, harvest']);
+      for (const c of Object.values(CROPS)) R.push([c.lvl, `Grow ${c.name.toLowerCase()} in ${c.kind === 'herb' ? 'a herb patch' : 'an allotment'} (${c.plantXp} xp to plant, ${c.harvXp} xp each harvested) — ${c.stages * c.min} minutes`]);
       break;
     case 'hitpoints': R.push([10, 'You start with 10 Hitpoints; each level is one more life point. Train by fighting.']); break;
     default: break;

@@ -1295,3 +1295,13 @@ body.mobile #pl-box { font-size: 10px; min-width: 96px; top: calc(80px + var(--s
 .lo-name { flex: 1; color: var(--yellow); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qp-row { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; }
 .prayer-btn.qp-pick { outline: 2px dashed #7fe0ff; }
+
+/* ---- Farming ---- */
+.farm-seeds { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; }
+.farm-seed { display: flex; align-items: center; gap: 8px; text-align: left; padding: 6px 8px; }
+.farm-seed img { width: 32px; height: 32px; image-rendering: pixelated; }
+.farm-seed.off { opacity: 0.45; }
+.farm-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.farm-table th, .farm-table td { padding: 4px 6px; border-bottom: 1px solid rgba(255,255,255,0.08); text-align: left; }
+.farm-bar { display: inline-block; width: 60px; height: 7px; margin-right: 6px; border-radius: 4px; background: rgba(0,0,0,0.45); overflow: hidden; vertical-align: middle; }
+.farm-bar i { display: block; height: 100%; background: linear-gradient(90deg, #4a9a2a, #8aff6a); }

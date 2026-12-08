@@ -608,7 +608,7 @@ function fireTick(p, a) {
 // Thieving (pickpocketing townsfolk)
 // ---------------------------------------------------------------------------
 export const THIEVE = {
-  farmer: { level: 1, xp: 8, coins: [3, 9], stun: 1, loot: [['wheat', 1, 0.2], ['egg', 1, 0.1]] },
+  farmer: { level: 1, xp: 8, coins: [3, 9], stun: 1, loot: [['wheat', 1, 0.2], ['egg', 1, 0.1], ['potato_seed', 3, 0.15], ['onion_seed', 2, 0.1], ['tomato_seed', 2, 0.06], ['guam_seed', 1, 0.05], ['ranarr_seed', 1, 0.008]] },
   vale_farmer: { level: 1, xp: 8, coins: [3, 9], stun: 1, loot: [['wheat', 1, 0.2]] },
   citizen: { level: 10, xp: 18, coins: [8, 24], stun: 2, loot: [['bread', 1, 0]] },
   fisher: { level: 25, xp: 32, coins: [15, 45], stun: 3, loot: [['raw_trout', 1, 0.2], ['fishing_bait', 5, 0.2]] },

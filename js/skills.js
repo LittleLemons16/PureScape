@@ -255,6 +255,7 @@ function skillHint(id) {
     crafting: 'Tan cowhides into leather (Needle + thread), then make boots (7), cowls (9), bodies (14) and chaps (18).',
     runecrafting: 'Wizard Orrin at the Runecrafting Circle teleports you to the Rune Essence Mine. Carry an altar\'s talisman (or wear its tiara) and craft the essence into runes there. Higher levels make more runes per essence.',
     slayer: 'Visit a Slayer master (Turael in Lumhaven, Mazchna in Highmarch) for a monster-hunting task. Every kill gives Slayer XP; finishing a task gives Slayer points to spend on rewards.',
+    farming: 'Grow crops and herbs in the farming plots (Lumhaven, Highmarch, Qadir). They grow in real time, even offline, and never die.',
     agility: 'Run the obstacle course for XP and a lap bonus. Harder obstacles unlock at 5, 10 and 15.',
     attack: 'Increases melee accuracy. Unlocks Iron (1), Steel (5), Mithril (20), Adamant (30) and Rune (40) weapons.',
     strength: 'Increases your melee max hit.',

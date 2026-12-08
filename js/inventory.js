@@ -539,6 +539,26 @@ function drawIconBase(ctx, d, qty) {
       ell(ctx, 32, 34, 15, 20, 0, c);
       ell(ctx, 27, 26, 4, 6, 0, '#fff', null);
       break;
+    case 'seeds':      // a little cloth pouch with seeds spilling out
+      poly(ctx, [20, 22, 44, 22, 50, 52, 14, 52], '#c8b48a'); line(ctx, 22, 22, 42, 22, '#7a5a3a', 3);
+      for (let i = 0; i < 6; i++) ell(ctx, 18 + i * 6, 54 + (i % 2) * 3, 3, 2, i, c);
+      circ(ctx, 32, 36, 6, c);
+      break;
+    case 'herb':       // a sprig of leaves on a stalk
+      line(ctx, 32, 58, 32, 14, shade(c, -0.3), 3);
+      for (let k = 0; k < 4; k++) { ell(ctx, 24, 20 + k * 10, 8, 4, -0.5, c, shade(c, -0.35), 1); ell(ctx, 40, 24 + k * 10, 8, 4, 0.5, c, shade(c, -0.35), 1); }
+      break;
+    case 'rake':
+      line(ctx, 14, 58, 44, 16, '#8a6a3a', 4); line(ctx, 34, 8, 56, 24, '#8a8a90', 4);
+      for (let k = 0; k < 5; k++) line(ctx, 36 + k * 5, 10 + k * 4, 30 + k * 5, 18 + k * 4, '#8a8a90', 2);
+      break;
+    case 'dibber':
+      line(ctx, 20, 14, 44, 14, '#8a6a3a', 5); poly(ctx, [28, 14, 36, 14, 34, 52, 32, 58, 30, 52], '#a07a48');
+      break;
+    case 'compost':
+      poly(ctx, [14, 18, 50, 18, 44, 56, 20, 56], '#9aa0a8');
+      ell(ctx, 32, 18, 18, 5, 0, c); for (let i = 0; i < 5; i++) circ(ctx, 22 + i * 5, 17 + (i % 2) * 2, 2, shade(c, 0.3));
+      break;
     case 'bucket':
       poly(ctx, [14, 18, 50, 18, 44, 56, 20, 56], c);
       ctx.beginPath(); ctx.arc(32, 18, 18, Math.PI, 0); ctx.strokeStyle = '#555'; ctx.lineWidth = 2; ctx.stroke();

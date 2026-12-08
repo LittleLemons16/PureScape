@@ -31,6 +31,7 @@ import { initSkills2 } from './skills2.js';
 import { initGuides } from './guides.js';
 import { initSlayer } from './slayer.js';
 import { initDeathRules } from './deathrules.js';
+import { initFarming } from './farming.js';
 import { initAchievements, updatePet } from './achievements.js';
 import { initQuests2 } from './quests2.js';
 import { initCloud, cloudConfigured, cloudSignedIn, cloudEmail, cloudSignUp, cloudSignIn, cloudSignOut, cloudReset, cloudSync } from './cloud.js';
@@ -993,6 +994,7 @@ function startLayout() {
 }
 
 initSkills2();   // the extra skills, items and the rune essence rock
+initFarming();   // the Farming skill: patches, seeds, real-time growth
 initDeathRules(); // gentle or classic deaths (gravestones)
 initSlayer();    // the Slayer skill, masters and rewards
 initGuides();    // every skill guide lists what each level unlocks

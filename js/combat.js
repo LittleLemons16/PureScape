@@ -13,6 +13,7 @@ import { createHumanoid, createCreature, setHumanoidGear, animateModel, playOneS
 import { ENEMY_SPAWNS, roadDist, registerEntity, unregisterEntity, syncProxy, makeTextSprite, makeHpBar, groundY, isWalkable, regionAt, findPath } from './world.js';
 import { setProjectileLights } from './hdfx.js';
 import { onPveDeath } from './deathrules.js';
+import { seedDropFor } from './farming.js';
 import { sendPvpHit, canAttackPlayer, notifyDeath, broadcastFx, sendMobs, sendMobDead } from './network.js';
 
 // ============================================================================
@@ -720,6 +721,8 @@ function dropLoot(e, x, z) {
   for (const [qid, qq] of questDropsFor(e.type)) {          // quest drops go straight into your pack, with a message, so you never have to hunt for them on the floor
     if (canAdd(qid, qq)) { addItem(qid, qq); log(`The ${e.def.name.toLowerCase()} drops something: you pick up the ${ITEMS[qid].name}.`, { color: '#ffd24a' }); } else out.push([qid, qq]);
   }
+  const seed = seedDropFor(e);
+  if (seed && ITEMS[seed[0]]) out.push(seed);
   const box = scrollBoxFor(e);
   if (box && ITEMS[box]) out.push([box, 1]);
   out.forEach(([id, qty], i) => {

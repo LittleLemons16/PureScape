@@ -11,6 +11,7 @@ import { biomeAt, townLookAt, waterLevelAt, SEGS, WB, ENEMY_SPAWNS, MAP_LABELS, 
 import { openShop, openBank, registerNpcLines, hasItem, addItem, openModal, closeModal } from './inventory.js';
 import { ALTARS, OBSTACLES, craftRunes, agilityObstacle, openGraceShop, bindTiara } from './skills2.js';
 import { enterMine } from './essmine.js';
+import { addFarmSite, gardenerActions } from './farming.js';
 import { MASTERS, getTask, checkTask, cancelTask, openSlayerRewards, openAdventureLog } from './slayer.js';
 import { cylGeo, coneGeo } from './player.js';
 import { addSpinner } from './realms.js';
@@ -1073,10 +1074,25 @@ function openFairyDial(here) {
     body.querySelectorAll('.fr-pick').forEach((b) => b.addEventListener('click', () => { inp.value = b.dataset.c; }));
   }, { cls: 'small' });
 }
+/** Three farming plots (two allotments, a herb patch, a compost bin and a gardener each), near the farms of Lumhaven, Highmarch and Qadir. */
+function farmPlots() {
+  const looks = [{ tunic: '#5a8a3a', legs: '#4a3a28', hair: '#8a5a2a' }, { tunic: '#6a7a3a', legs: '#3a3a4a', hair: '#c8a050' }, { tunic: '#8a7a3a', legs: '#5a4a3a', hair: '#1a1a1a' }];
+  [['Lumhaven', -46, 74, 'Gardener Elsie'], ['Highmarch', 470, 440, 'Gardener Dunstan'], ['Qadir', 288, 640, 'Gardener Samira']].forEach(([site, tx, tz, who], i) => {
+    const at = landmarkSpot(tx, tz, 20, 18, 60); if (!at) return;
+    const [x, z] = at; clearTreesIn(x, z, 12, 11); clearArea(x, z, 14);
+    const g = addFarmSite(site, x, z);
+    PENS.push([x, z, 22, 20]); WB.W.roadAvoid.push({ x0: x - 10, z0: z - 9, x1: x + 10, z1: z + 9 });
+    registerNpcLines({ ['gardener_' + i]: [who, 'Rake the weeds, spread some compost, then plant your seeds. Crops here never catch disease!', 'Your crops keep growing while you are away. Ask me about your patches and I will tell you how they are doing.', 'Fill the compost bin with weeds and you get compost straight away.'] });
+    WB.addNPC('gardener_' + i, who, g.gx, g.gz, looks[i], { wander: 1, extra: gardenerActions() });
+    joinRoad(x, z + 9.5, 90);
+    MAP_LABELS.push({ name: `${site} farming plot`, x, z: z - 11, t: 'lm', min: 0.6 });
+  });
+}
 function buildMarketAndCastles() {
   for (const [x, z, , name] of CITY_SITES) city(x, z, name);
   osrsLandmarks();
   fairyRings();
+  farmPlots();
   const hubs = () => [...HUBS, ...CITIES];
   const towns = findSite(4, { spacing: 150, rad: 22, flatTol: 2.4, level: 58, roadMin: 30, roadMax: 95, near: (x, z) => { const g = Math.min(...hubs().map(([hx, hz]) => Math.hypot(hx - x, hz - z))); return g > 130 && g < 240; } });
   for (const t of towns) { clearArea(t.cx, t.cz, 40); marketTown(t); }
