@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { G, Bus, log } from './config.js';
 import { Audio } from './audio.js';
-import { hasItem, removeItem } from './inventory.js';
+import { hasItem, removeItem, addItem } from './inventory.js';
 import { combatLevel } from './skills.js';
 import { resetDungeonEnemies } from './combat.js';
 import { WB, ENEMY_SPAWNS, DUNGEON_ZONES, MAP_LABELS, heightAt, isWalkable, regionAt } from './world.js';
@@ -24,27 +24,29 @@ const CORRIDOR = 8, CW = 5, WALL_H = 7, WALL_T = 1.2;
 
 const DUNGEONS = [
   {
-    id: 'frostfang', name: 'Frostfang Caverns', dir: 1, ox: 656, oz: 728, key: 'frozen_key', minCb: 50,
+    id: 'frostfang', name: 'Frostfang Caverns', dir: 1, ox: 548, oz: 728, key: 'frozen_key', minCb: 50,
     keyHint: 'A wall of black ice seals the cavern. A Frozen key might open it — ice trolls in the Frostspire Peaks sometimes carry one.',
     entrance: { x: 175, z: -330, label: 'Frostfang Caverns entrance' },
     theme: { floor: '#7f9fb4', floor2: '#98b8cc', wall: '#5a7a90', wall2: '#86a8be', accent: '#bfe8ff', glow: '#9fe8ff', map: '#4a6a80', particle: 0xe8f8ff },
     rooms: [
-      { L: 22, W: 22, mobs: [['frost_wolf', 5]] },
-      { L: 26, W: 26, mobs: [['ice_troll', 3], ['frost_wolf', 2]] },
-      { L: 26, W: 26, mobs: [['frost_wraith', 3], ['crystal_golem', 2]] },
-      { L: 34, W: 32, boss: 'frostfang' },
+      { L: 24, W: 24, mobs: [['frost_wolf', 6]], side: [['frost_wolf', 3]] },
+      { L: 30, W: 28, mobs: [['ice_troll', 3], ['frost_wolf', 3]], side: [['ice_troll', 2]] },
+      { L: 28, W: 30, mobs: [['frost_wraith', 3], ['ice_troll', 2]], side: [['frost_wraith', 2]] },
+      { L: 30, W: 28, mobs: [['frost_wraith', 3], ['crystal_golem', 2]], side: [['crystal_golem', 2]] },
+      { L: 38, W: 34, boss: 'frostfang' },
     ],
   },
   {
-    id: 'abyssal', name: 'The Abyssal Vault', dir: -1, ox: -656, oz: 728, key: 'abyssal_key', minCb: 70,
+    id: 'abyssal', name: 'The Abyssal Vault', dir: -1, ox: -548, oz: 728, key: 'abyssal_key', minCb: 70,
     keyHint: 'The stairs are sealed by a violet ward. An Abyssal key might break it — the Wraith Lord guards one.',
     entrance: { x: -450, z: 446, label: 'Abyssal Vault stairs' },
     theme: { floor: '#2a2236', floor2: '#352a44', wall: '#241c30', wall2: '#3a2e4a', accent: '#c060ff', glow: '#b050ff', map: '#2a1a3a', particle: 0xc890ff },
     rooms: [
-      { L: 22, W: 22, mobs: [['ghost', 5]] },
-      { L: 26, W: 26, mobs: [['lesser_demon', 3], ['fire_elemental', 2]] },
-      { L: 26, W: 26, mobs: [['void_knight', 4]] },
-      { L: 34, W: 32, boss: 'hollow_king' },
+      { L: 24, W: 24, mobs: [['ghost', 6]], side: [['ghost', 3]] },
+      { L: 30, W: 28, mobs: [['lesser_demon', 3], ['ghost', 2]], side: [['lesser_demon', 2]] },
+      { L: 28, W: 30, mobs: [['lesser_demon', 2], ['fire_elemental', 3]], side: [['fire_elemental', 2]] },
+      { L: 30, W: 28, mobs: [['void_knight', 4]], side: [['void_knight', 2]] },
+      { L: 38, W: 34, boss: 'hollow_king' },
     ],
   },
 ];
@@ -118,8 +120,27 @@ function buildDungeon(d) {
     // Entry side (toward previous room) and exit side (toward next room) have openings
     const westOpen = (d.dir === 1 && i > 0) || (d.dir === -1 && i < d.rooms.length - 1);
     const eastOpen = (d.dir === 1 && i < d.rooms.length - 1) || (d.dir === -1 && i > 0);
-    wall(r.x0, r.z0, r.x1, r.z0);
-    wall(r.x0, r.z1, r.x1, r.z1);
+    // side chamber (like the branches of an old-school dungeon): through a passage in the north or south wall
+    const sideDef = d.rooms[i].side, sn = i % 2 ? -1 : 1, rmx = (r.x0 + r.x1) / 2;
+    if (sideDef) {
+      const zEdge = sn < 0 ? r.z0 : r.z1, PL = 7, CL = 18, CWd = 14;
+      const pas = { x0: rmx - CW / 2, x1: rmx + CW / 2, z0: sn < 0 ? zEdge - PL : zEdge, z1: sn < 0 ? zEdge : zEdge + PL };
+      const ch = { x0: rmx - CL / 2, x1: rmx + CL / 2, z0: sn < 0 ? pas.z0 - CWd : pas.z1, z1: sn < 0 ? pas.z0 : pas.z1 + CWd };
+      floorRect(pas, 1); floorRect(ch, 2);
+      wall(pas.x0, pas.z0, pas.x0, pas.z1); wall(pas.x1, pas.z0, pas.x1, pas.z1);
+      const far = sn < 0 ? ch.z0 : ch.z1, near = sn < 0 ? ch.z1 : ch.z0;
+      wall(ch.x0, far, ch.x1, far); wall(ch.x0, ch.z0, ch.x0, ch.z1); wall(ch.x1, ch.z0, ch.x1, ch.z1);
+      wall(ch.x0, near, pas.x0, near); wall(pas.x1, near, ch.x1, near);
+      for (const tx of [ch.x0 + 3, ch.x1 - 3]) torch(tx, sn < 0 ? ch.z0 + WALL_T / 2 + 0.05 : ch.z1 - WALL_T / 2 - 0.05, sn < 0 ? 1 : -1);
+      d.sideRooms = d.sideRooms || []; d.sideRooms.push({ room: i, rect: ch, mobs: sideDef });
+      // a treasure chest at the back of the chamber
+      const chx = rmx, chz = sn < 0 ? ch.z0 + 2.2 : ch.z1 - 2.2;
+      Bd.box(1.6, 0.9, 1, '#6a4422', chx, fy + 0.45, chz); Bd.box(1.7, 0.3, 1.1, '#8a5a2a', chx, fy + 1.0, chz); Bd.box(1.7, 0.12, 0.12, '#c8a030', chx, fy + 0.8, chz + 0.5);
+      WB.blockRect(chx - 0.85, chz - 0.55, chx + 0.85, chz + 0.55);
+      d.chests = d.chests || []; d.chests.push({ x: chx, z: chz, room: i });
+    }
+    if (sideDef && sn < 0) { wall(r.x0, r.z0, rmx - CW / 2, r.z0); wall(rmx + CW / 2, r.z0, r.x1, r.z0); } else wall(r.x0, r.z0, r.x1, r.z0);
+    if (sideDef && sn > 0) { wall(r.x0, r.z1, rmx - CW / 2, r.z1); wall(rmx + CW / 2, r.z1, r.x1, r.z1); } else wall(r.x0, r.z1, r.x1, r.z1);
     if (westOpen) { wall(r.x0, r.z0, r.x0, doorLo); wall(r.x0, doorHi, r.x0, r.z1); } else wall(r.x0, r.z0, r.x0, r.z1);
     if (eastOpen) { wall(r.x1, r.z0, r.x1, doorLo); wall(r.x1, doorHi, r.x1, r.z1); } else wall(r.x1, r.z0, r.x1, r.z1);
     // Pillars, wall torches (that really light the room), cobwebs, bones and rubble: an old-school dungeon
@@ -129,12 +150,12 @@ function buildDungeon(d) {
       Bd.box(1.5, 0.35, 1.5, mixHex(t.wall2, '#ffffff', 0.08), px, fy + WALL_H + 0.7, pz);
       WB.blockCircle(px, pz, 1.1);
     }
-    const torch = (tx, tz, side) => {   // side: +1 = torch on the north wall (faces south), -1 = south wall
+    function torch(tx, tz, side) {   // side: +1 = torch on the north wall (faces south), -1 = south wall
       Bd.box(0.12, 0.12, 0.5, '#2a2622', tx, fy + 3.6, tz + side * 0.2);                        // iron bracket
       Bd.box(0.14, 0.7, 0.14, '#5e3e22', tx, fy + 3.85, tz + side * 0.45);                       // the torch
       Bd.add(coneGeo(0.17, 0.5, 6), d.id === 'abyssal' ? '#c060ff' : d.id === 'frostfang' ? '#9fe8ff' : '#ffb040', tx, fy + 4.4, tz + side * 0.45, 0, 0, 0, 1, 1, 1, 'glow', 0);
       LAMPS.push([d.id, tx, fy + 4.5, tz + side * 1.4, d.id === 'abyssal' ? 0xb050ff : d.id === 'frostfang' ? 0x9fe8ff : 0xffa040]);
-    };
+    }
     for (let k = 0; k < 4; k++) { const tx = r.x0 + (k + 0.5) * (r.x1 - r.x0) / 4; torch(tx, r.z0 + WALL_T / 2 + 0.05, 1); torch(tx, r.z1 - WALL_T / 2 - 0.05, -1); }
     const H = (k) => hsh(r.x0 + k * 3.1, r.z0 + k * 1.7);
     // cobwebs strung across the corners
@@ -212,6 +233,16 @@ function buildDungeon(d) {
     }
     d.quotas[i] = n;
   });
+  // side chambers: their own monsters (not needed to open the gates) and a chest
+  for (const sr of d.sideRooms || []) {
+    const c = sr.rect, mx = (c.x0 + c.x1) / 2, mz = (c.z0 + c.z1) / 2; let n = 0;
+    for (const [type, count] of sr.mobs) for (let k = 0; k < count; k++) { ENEMY_SPAWNS.push({ type, x: mx - 5 + (n % 4) * 3.3, z: mz + (n % 2 ? 2 : -2), dg: d.id, room: -1 }); n++; }
+  }
+  for (const ch of d.chests || []) {
+    const ent = { kind: 'object', name: 'Old chest', pos: new THREE.Vector3(ch.x, FLOOR_Y, ch.z), radius: 0.9, hitR: 1.2, height: 1.1, range: 2.2,
+      options: () => [{ label: 'Search', target: 'Old chest', color: '#00ffff', fn: () => searchChest(d, ch) }, { label: 'Examine', target: 'Old chest', color: '#00ffff', instant: true, fn: () => log('A heavy old chest, half buried in dust.') }] };
+    WB.registerEntity(ent);
+  }
   // Start point, portals, zone
   const first = d.roomRects[0], last = d.roomRects[d.roomRects.length - 1];
   const entryX = d.dir === 1 ? first.x0 + 2.5 : first.x1 - 2.5;
@@ -220,7 +251,8 @@ function buildDungeon(d) {
   portal(d, (last.x0 + last.x1) / 2 + d.dir * 12, d.oz + 10, 'Leave');
   const zx0 = Math.min(...d.roomRects.map((r) => r.x0)) - 2, zx1 = Math.max(...d.roomRects.map((r) => r.x1)) + 2;
   const zw = Math.max(...d.rooms.map((r) => r.W)) / 2 + 2;
-  DUNGEON_ZONES.push({ id: d.id, name: d.name, dark: 0.6, x0: zx0, x1: zx1, z0: d.oz - zw, z1: d.oz + zw });
+  const zz0 = Math.min(d.oz - zw, ...(d.sideRooms || []).map((q) => q.rect.z0 - 2)), zz1 = Math.max(d.oz + zw, ...(d.sideRooms || []).map((q) => q.rect.z1 + 2));
+  DUNGEON_ZONES.push({ id: d.id, name: d.name, dark: 0.6, x0: zx0, x1: zx1, z0: zz0, z1: zz1 });
   MAP_LABELS.push({ name: `${d.name} (Dungeon)`, x: (zx0 + zx1) / 2, z: d.oz - zw - 6, t: 'danger', min: 0 });
   // Entrance in the open world
   entrance(d);
@@ -294,6 +326,18 @@ function leave(d) {
   p.teleport(x, z);
   log(`You leave ${d.name}.`);
 }
+/** Side-chamber chests: one search per visit, a handful of loot fitting the dungeon. */
+function searchChest(d, ch) {
+  const run = runs[d.id];
+  if (run && run.searched && run.searched.has(ch)) { log('The chest is empty.'); return; }
+  if (run) (run.searched = run.searched || new Set()).add(ch);
+  const coins = 800 + Math.floor(Math.random() * 2400) * (d.id === 'abyssal' ? 2 : 1);
+  addItem('coins', coins);
+  const extras = d.id === 'abyssal' ? [['death_rune', 25], ['law_rune', 15], ['rune_arrow', 40], ['shark', 3]] : [['chaos_rune', 40], ['nature_rune', 15], ['adamant_arrow', 50], ['lobster', 4]];
+  const [id, n] = extras[Math.floor(Math.random() * extras.length)];
+  addItem(id, n);
+  log(`You search the chest and find ${coins} coins and ${n} x ${id.replace(/_/g, ' ')}.`, { color: '#ffd24a' });
+}
 function setGate(g, open, instant) {
   g.open = open;
   if (open) WB.setRect(g.rect.x0, g.rect.z0, g.rect.x1, g.rect.z1, 1);
@@ -304,7 +348,7 @@ Bus.on('enemyKilled', (e) => {
   if (!e.dg) return;
   const d = DUNGEONS.find((x) => x.id === e.dg);
   const run = runs[e.dg];
-  if (!d || !run) return;
+  if (!d || !run || e.room === undefined || e.room < 0) return;   // side-chamber monsters do not hold the gates shut
   run.kills[e.room]++;
   const quota = d.quotas[e.room];
   const left = quota - run.kills[e.room];
