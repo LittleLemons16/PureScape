@@ -66,6 +66,14 @@ const on = (k) => G.settings.weather !== false && G.settings[k] !== false;
 /** Called every frame from main.js with the camera focus point. */
 export function updateWeather(dt, cx, cy, cz) {
   if (!rain) return;
+  if (G.settings.weather === false) {        // weather effects switched off: always clear, straight away (no fading out, no chat notes)
+    if (WEATHER.k || wet || accum || rain.visible || snow.visible) {
+      WEATHER.k = 0; WEATHER.target = 0; WEATHER.type = 'clear'; wet = 0; accum = 0; setTerrainWeather(0, 0);
+      rain.visible = false; snow.visible = false; for (const sp of splashes) sp.m.visible = false;
+    }
+    G.weather = { type: 'clear', k: 0 }; last = 'clear';
+    return;
+  }
   const wa = G.weatherForce || weatherAt();
   let want = wa.type === 'rain' && on('rain') ? wa.i : wa.type === 'snow' && on('snow') && (isWinter() || G.weatherForce) ? wa.i : 0;
   const reg = regionAt(cx, cz);

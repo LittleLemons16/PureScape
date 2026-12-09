@@ -1283,9 +1283,9 @@ function renderSettings() {
       ${sec('effects', '✨', 'Graphics & effects', [
         row('HD graphics', tog('set-hd', G.settings.hd !== false, 'HD graphics'), 'Detailed ground & lighting'),
         row('Auto-optimize', tog('set-auto', G.settings.autoOptimize, 'Auto optimize'), 'Lowers detail if the game stutters'),
-        row('Weather', tog('set-wx', G.settings.weather !== false, 'Weather')),
-        row('Rain', tog('set-rain', G.settings.rain !== false, 'Rain')),
-        row('Snow', tog('set-snow', G.settings.snow !== false, 'Snow'), 'Winter only (Dec–Feb)'),
+        row('Weather effects', tog('set-wx', G.settings.weather !== false, 'Weather effects'), 'Rain, snow, wet or snowy ground and stormy skies. Off = always clear weather.'),
+        G.settings.weather !== false ? row('Rain', tog('set-rain', G.settings.rain !== false, 'Rain')) : '',
+        G.settings.weather !== false ? row('Snow', tog('set-snow', G.settings.snow !== false, 'Snow'), 'Winter only (Dec–Feb)') : '',
         row('Loot beams', tog('set-beams', G.settings.lootBeams !== false, 'Loot beams'), 'Light on valuable drops'),
         row('Tile indicators', tog('set-tiles', G.settings.tiles === true, 'Tile indicators')),
         row('More options', '<button class="btn btn-small" id="set-gfx2">🎨 Graphics…</button>'),
@@ -1365,7 +1365,7 @@ function renderSettings() {
   panel.querySelectorAll('[data-tsz]').forEach((b) => b.addEventListener('click', () => { G.settings.textSize = b.dataset.tsz; saveSettings(); applyA11y(); Audio.click(); renderSettings(); }));
   panel.querySelector('#set-revents').onclick = () => { G.settings.randomEvents = G.settings.randomEvents === false; saveSettings(); renderSettings(); };
   panel.querySelector('#set-hd').onclick = () => { G.settings.hd = G.settings.hd === false; applyGraphics(); saveSettings(); renderSettings(); };
-  for (const [id, key] of [['set-wx', 'weather'], ['set-rain', 'rain'], ['set-snow', 'snow']]) panel.querySelector('#' + id).onclick = () => { G.settings[key] = G.settings[key] === false; saveSettings(); renderSettings(); };
+  for (const [id, key] of [['set-wx', 'weather'], ['set-rain', 'rain'], ['set-snow', 'snow']]) if (panel.querySelector('#' + id)) panel.querySelector('#' + id).onclick = () => { G.settings[key] = G.settings[key] === false; saveSettings(); renderSettings(); };
   panel.querySelector('#set-gfx2').onclick = () => { Audio.click(); openGraphicsSettings(); };
   panel.querySelector('#set-tiles').onclick = () => { const on = G.settings.tiles === true; G.settings.tiles = !on; saveSettings(); renderSettings(); };
   panel.querySelectorAll('[data-death]').forEach((b) => b.addEventListener('click', () => { G.settings.deathRule = b.dataset.death; saveSettings(); Audio.click(); renderSettings(); }));

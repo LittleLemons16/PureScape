@@ -397,10 +397,19 @@ export function makeHeldModel(id) {
     case 'axe': {
       const tier = Math.max(0, METALS.findIndex((m) => m.id === d.metal)), sc = 1 + tier * 0.07;
       if (d.icon.variant === 'battleaxe') {
-        g.add(M(cylGeo(0.03, 0.03, 1.0, 5), wood, 0, 0.35, 0));
-        for (const sz of [1, -1]) { g.add(M(boxGeo(0.05, 0.3 * sc, 0.28 * sc), metal, 0, 0.78, sz * 0.2 * sc)); const edge = M(boxGeo(0.04, 0.38 * sc, 0.06), metal, 0, 0.78, sz * 0.36 * sc, false); g.add(edge); }
-        g.add(M(coneGeo(0.04, 0.16, 4), metal, 0, 0.98 + tier * 0.01, 0, false));                       // a spike on top
-        g.add(M(boxGeo(0.08, 0.05, 0.1), mat(['#8a5a2a', '#55555e', '#9ab0c8', '#3a4a9a', '#2f7a44', '#2fb0c8'][tier] || '#5a4a2a'), 0, 0.62, 0, false));   // collar
+        // a double-bitted battleaxe: a long haft with a leather grip, an iron socket, two crescent blades that flare out
+        // into curved edges, and a spike on top
+        g.add(M(cylGeo(0.03, 0.034, 1.1, 6), wood, 0, 0.32, 0));
+        g.add(M(cylGeo(0.036, 0.036, 0.22, 6), mat('#3a2a1a'), 0, -0.05, 0, false));                     // leather grip
+        g.add(M(cylGeo(0.05, 0.05, 0.2 * sc, 6), metal, 0, 0.8, 0));                                     // the socket round the haft
+        const bitMat = metal, edgeMat = mat(new THREE.Color(c).offsetHSL(0, 0, 0.14).getStyle());
+        for (const side of [1, -1]) {
+          const bit = new THREE.Mesh(axeBitGeo(), bitMat); bit.scale.setScalar(sc); bit.position.set(0, 0.8, 0); bit.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2; bit.castShadow = true; g.add(bit);
+          const edge = new THREE.Mesh(axeEdgeGeo(), edgeMat); edge.scale.setScalar(sc); edge.position.set(0, 0.8, 0); edge.rotation.y = bit.rotation.y; g.add(edge);   // a bright honed edge
+        }
+        g.add(M(coneGeo(0.035, 0.18, 5), metal, 0, 0.98 + 0.06 * sc, 0, false));                       // a spike on top
+        g.add(M(cylGeo(0.042, 0.042, 0.04, 6), mat(['#8a5a2a', '#55555e', '#9ab0c8', '#3a4a9a', '#2f7a44', '#2fb0c8'][tier] || '#5a4a2a'), 0, 0.67, 0, false));   // a tier-coloured collar
+        g.userData.blade = true;   // carried upright like a sword, not sticking straight out
         break;
       }
       if (d.tool && d.tool.felling) {   // felling axe: a much longer, bound handle and a broad bearded blade
@@ -777,6 +786,24 @@ export function setOverheadIcon(model, kind) {
 // ANIMATION
 // ---------------------------------------------------------------------------
 const ONE_SHOT_DUR = { stab: 0.55, crush: 0.7, smash: 0.95, punch: 0.45, slash: 0.62, shoot: 0.85, cast: 0.9, bury: 1.7, hit: 0.3, cook: 0.9, smith: 0.6, pickup: 0.5, eat: 1.1, teleport: 3.0, pray: 1.0, flap: 0.6, peck: 0.6, breath: 1.2 };
+let _axeBit = null, _axeEdge = null;
+/** One crescent axe blade in its own plane (x = out from the haft, y = up), 0.04 thick: narrow at the socket, flaring to a curved edge. */
+function axeBitGeo() {
+  if (_axeBit) return _axeBit;
+  const sh = new THREE.Shape();
+  sh.moveTo(0.03, 0.06); sh.lineTo(0.1, 0.075); sh.quadraticCurveTo(0.17, 0.1, 0.21, 0.19);
+  sh.quadraticCurveTo(0.29, 0.0, 0.21, -0.19); sh.quadraticCurveTo(0.17, -0.1, 0.1, -0.075); sh.lineTo(0.03, -0.06); sh.closePath();
+  _axeBit = new THREE.ExtrudeGeometry(sh, { depth: 0.036, bevelEnabled: false, curveSegments: 6 }); _axeBit.translate(0, 0, -0.018);
+  return _axeBit;
+}
+/** The honed strip along the curved edge of a blade (slightly proud of it, so it catches the light). */
+function axeEdgeGeo() {
+  if (_axeEdge) return _axeEdge;
+  const sh = new THREE.Shape();
+  sh.moveTo(0.205, 0.19); sh.quadraticCurveTo(0.285, 0.0, 0.205, -0.19); sh.lineTo(0.19, -0.175); sh.quadraticCurveTo(0.262, 0.0, 0.19, 0.175); sh.closePath();
+  _axeEdge = new THREE.ExtrudeGeometry(sh, { depth: 0.042, bevelEnabled: false, curveSegments: 6 }); _axeEdge.translate(0, 0, -0.021);
+  return _axeEdge;
+}
 /** Which attack animation a melee weapon uses: stab (daggers, spears), crush (maces, hammers), smash (two-handers, battleaxes), punch (no weapon), slash (swords, scimitars, axes). */
 export function meleeAnimFor(d) {
   if (!d || !d.id || !d.icon) return 'punch';
