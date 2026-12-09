@@ -186,6 +186,7 @@ export function clipRoadsFromBox(x0, z0, x1, z1) {
   roadBuckets.clear(); for (const sg of SEGS) bucketSeg(sg);
 }
 /** Re-routes every road that runs through a fenced area (pen, field) round it instead: the road leaves its line just before the area, follows the shorter way round the outside and rejoins it. Roads that merely end at a gate are left alone. */
+const Wld = () => W;   // (inside rerouteRoadsAround the name W is the ring width)
 export function rerouteRoadsAround(x0, z0, x1, z1, margin = 3.5) {
   const E = [x0 - margin, z0 - margin, x1 + margin, z1 + margin], R = [E[0] - 0.8, E[1] - 0.8, E[2] + 0.8, E[3] + 0.8];
   const W = R[2] - R[0], H = R[3] - R[1], per = 2 * (W + H);
@@ -204,11 +205,18 @@ export function rerouteRoadsAround(x0, z0, x1, z1, margin = 3.5) {
     for (let i = 0; i <= n; i++) { const [x, z] = at(i / n); if (inside(x, z, [x0 + 0.5, z0 + 0.5, x1 - 0.5, z1 - 0.5])) through = true; if (inside(x, z, E)) { if (i0 < 0) i0 = i; i1 = i; } }
     if (!through || i0 <= 0 || i1 >= n) { if (through) { changed = true; continue; } out.push(sg); continue; }   // a road that starts or ends inside the area just stops at its edge
     const [px, pz] = at((i0 - 1) / n), [qx, qz] = at((i1 + 1) / n);
-    const up = uOf(px, pz), uq = uOf(qx, qz); let fw = ((uq - up) % per + per) % per; const dir = fw <= per - fw ? 1 : -1; fw = dir === 1 ? fw : per - fw;
-    const pts = [[px, pz]]; const a0 = ptOf(up); pts.push(a0);
-    for (const c of [0, W, W + H, 2 * W + H]) { const rel = dir === 1 ? ((c - up) % per + per) % per : ((up - c) % per + per) % per; if (rel > 0.01 && rel < fw - 0.01) pts.push({ rel, p: ptOf(c) }); }
-    const mids = pts.slice(2).sort((p, q) => p.rel - q.rel).map((o) => o.p);
-    const path = [[px, pz], a0, ...mids, ptOf(uq), [qx, qz]];
+    const up = uOf(px, pz), uq = uOf(qx, qz), fw0 = ((uq - up) % per + per) % per;
+    const a0 = ptOf(up);
+    const route = (dir) => {
+      const fw = dir === 1 ? fw0 : per - fw0, pts = [];
+      for (const c of [0, W, W + H, 2 * W + H]) { const rel = dir === 1 ? ((c - up) % per + per) % per : ((up - c) % per + per) % per; if (rel > 0.01 && rel < fw - 0.01) pts.push({ rel, p: ptOf(c) }); }
+      return [[px, pz], a0, ...pts.sort((p, q) => p.rel - q.rel).map((o) => o.p), ptOf(uq), [qx, qz]];
+    };
+    // the shorter way round, unless it would cut through another building (then the other way, if that one is clear)
+    const hitsBuilding = (path) => { for (let k = 0; k + 1 < path.length; k++) { const [sx, sz] = path[k], [ex, ez] = path[k + 1], m = Math.max(1, Math.ceil(Math.hypot(ex - sx, ez - sz) / 0.5)); for (let i = 0; i <= m; i++) { const x = sx + (ex - sx) * i / m, z = sz + (ez - sz) * i / m; if (Wld().buildingsMap.some((b) => x > b.x0 + 0.2 && x < b.x1 - 0.2 && z > b.z0 + 0.2 && z < b.z1 - 0.2 && !(b.x0 >= x0 - 0.01 && b.x1 <= x1 + 0.01 && b.z0 >= z0 - 0.01 && b.z1 <= z1 + 0.01))) return true; } } return false; };
+    const short = fw0 <= per - fw0 ? 1 : -1;
+    let path = route(short);
+    if (hitsBuilding(path)) { const alt = route(-short); if (!hitsBuilding(alt)) path = alt; }
     out.push([ax, az, px, pz]);
     for (let k = 0; k + 1 < path.length; k++) out.push([path[k][0], path[k][1], path[k + 1][0], path[k + 1][1]]);
     out.push([qx, qz, bx, bz]); changed = true;

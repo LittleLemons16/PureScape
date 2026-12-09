@@ -23,6 +23,8 @@ import { sendPvpHit, canAttackPlayer, notifyDeath, broadcastFx, sendMobs, sendMo
 export const ENEMY_DEFS = {
   chicken: { name: 'Chicken', level: 2, hp: 10, att: 1, str: 1, def: 1, atkB: 0, defB: -20, maxHit: 1, speed: 4, aggro: 0, respawn: 15, model: 'chicken', wander: 4, examine: 'Yep, definitely a chicken.',
     drops: { always: [['bones', 1], ['raw_chicken', 1]], table: [['feather', 5, 15, 0.75], ['egg', 1, 1, 0.2]] } },
+  sheep: { name: 'Sheep', level: 2, hp: 10, att: 1, str: 1, def: 1, atkB: 0, defB: -20, maxHit: 1, speed: 4, aggro: 0, respawn: 15, model: 'sheep', wander: 4, examine: 'Baa. A fluffy sheep from Giles\' farm.',
+    drops: { always: [['bones', 1]], table: [['wool', 1, 2, 1]] } },
   cow: { name: 'Cow', level: 4, hp: 20, att: 2, str: 2, def: 2, atkB: 0, defB: -10, maxHit: 2, speed: 4, aggro: 0, respawn: 18, model: 'cow', wander: 5, examine: 'Converts grass to beef.',
     drops: { always: [['bones', 1], ['raw_beef', 1], ['cowhide', 1]], table: [] } },
   goblin: { name: 'Goblin', level: 5, hp: 25, att: 5, str: 5, def: 4, atkB: 0, defB: 0, maxHit: 4, speed: 4, aggro: 5, aggroCb: 20, respawn: 20, wander: 5, examine: 'An ugly green creature.',

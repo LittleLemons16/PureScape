@@ -67,7 +67,7 @@ function placePen(wx, wz, w, d, type, n) {
       if (hi - lo < 2.4 && !inPen(x, z, ww / 2, dd / 2, 8) && clearSpot(x, z, ww, dd, true) && roadFree(x, z, ww, dd, 3) && !WB.W.buildingsMap.some((b) => b.x1 > x - ww * 0.8 - 6 && b.x0 < x + ww * 0.8 + 6 && b.z1 > z - dd * 0.8 - 6 && b.z0 < z + dd * 0.8 + 6)) {
         WB.addFlatZone(x, z, Math.hypot(ww / 2, dd / 2) / 0.65 + 2, Math.max(0.35, sum / cnt));
         for (const t of WB.W.trees) if (!t.removed && Math.abs(t.pos.x - x) < ww / 2 + 2 && Math.abs(t.pos.z - z) < dd / 2 + 2) dropTree(t);   // level the paddock, so no fence post or animal sinks into a slope
-        PENS.push([x, z, ww, dd]); WB.W.roadAvoid.push({ x0: x - ww / 2, z0: z - dd / 2, x1: x + ww / 2, z1: z + dd / 2 }); pen(x, z, ww, dd, type, Math.max(6, Math.round(n * k0))); return true; }
+        PENS.push([x, z, ww, dd]); WB.W.roadAvoid.push({ x0: x - ww / 2, z0: z - dd / 2, x1: x + ww / 2, z1: z + dd / 2 }); pen(x, z, ww, dd, type, Math.max(6, Math.round(n * k0))); if (Math.hypot(x, z) < 260) MAP_LABELS.push({ name: { cow: 'Cow field', chicken: 'Chicken farm', sheep: 'Sheep pen' }[type] || 'Pen', x, z: z - dd / 2 - 3, t: 'lm', min: 1.2 }); return true; }
     }
   }
   return false;
@@ -109,6 +109,15 @@ function pen(cx, cz, w, d, type, n) {
     const tx = x0 + 1.4, tz = cz + 2, ty = H(tx, tz);
     B.box(0.9, 0.55, 2.6, '#6e4a28', tx, ty + 0.28, tz); B.box(0.7, 0.05, 2.4, '#3a7aa8', tx, ty + 0.5, tz);
     WB.blockRect(x0 + 0.5, z0 + 0.5, x0 + 3.6, z0 + 3); WB.blockRect(tx - 0.5, tz - 1.4, tx + 0.5, tz + 1.4);
+  } else if (type === 'sheep') {
+    // an open-fronted sheep shelter, a hay rack, a water trough and a stack of fleeces waiting to be spun
+    const sx = x1 - 3, sz = z0 + 2.4, sy = H(sx, sz);
+    for (const [px, pz] of [[-2, -1.4], [2, -1.4], [-2, 1.4], [2, 1.4]]) B.box(0.2, 2.2, 0.2, '#5e3e22', sx + px, sy + 1.1, sz + pz);
+    B.boxR(4.6, 0.14, 3.4, '#7a5a34', sx, sy + 2.35, sz, 0.18, 0, 0); B.box(4.2, 1.4, 0.1, '#8a6a42', sx, sy + 0.8, sz - 1.4);
+    B.box(1.6, 0.9, 0.6, '#c8a84a', x0 + 1.4, H(x0 + 1.4, z0 + 1.2) + 0.45, z0 + 1.2); B.box(1.8, 0.1, 0.7, '#5e3e22', x0 + 1.4, H(x0 + 1.4, z0 + 1.2) + 0.95, z0 + 1.2);
+    const tx = x0 + 1.4, tz = cz + 2.5, ty = H(tx, tz); B.box(0.9, 0.5, 2.4, '#6e4a28', tx, ty + 0.25, tz); B.box(0.7, 0.05, 2.2, '#3a7aa8', tx, ty + 0.46, tz);
+    for (let k = 0; k < 3; k++) B.box(0.8, 0.22, 0.6, '#eeebe2', x1 - 1.4, H(x1 - 1.4, z1 - 1.4) + 0.11 + k * 0.22, z1 - 1.4);
+    WB.blockRect(sx - 2.2, sz - 1.6, sx + 2.2, sz - 1.2); WB.blockRect(tx - 0.5, tz - 1.3, tx + 0.5, tz + 1.3); WB.blockRect(x0 + 0.5, z0 + 0.8, x0 + 2.3, z0 + 1.6);
   } else {
     // chicken coop on legs with a ramp, nest boxes, a feed trough
     const hx = x1 - 2.8, hz = z0 + 2.4, hy = H(hx, hz);
@@ -350,13 +359,15 @@ function populateWorld() {
     packs++;
   };
   // 1) the starter ring just outside Lumhaven, like the rats, goblins and spiders round Lumbridge: always there, never far
-  { const ring = ['rat', 'goblin', 'rat', 'giant_spider', 'rat', 'goblin', 'rat', 'giant_spider'];
-    ring.forEach((type, i) => {
+  // (each in its own place now, like Lumbridge: goblins across the river past the cow field, rats out in the southern fields,
+  // spiders in the woods; they used to land at random round the town, e.g. goblins right beside the chapel graveyard)
+  { const ring = [['goblin', 205, -30], ['goblin', 280, 60], ['rat', -18, 158], ['rat', 104, 168], ['rat', -122, 150], ['giant_spider', 152, -78], ['giant_spider', 40, 196]];
+    for (const [type, tx, tz] of ring) {
       for (let t = 0; t < 160; t++) {
-        const a = (i / ring.length) * Math.PI * 2 + R(-0.4, 0.4), r = R(95, 95 + t * 0.6), cx = Math.sin(a) * r, cz = Math.cos(a) * r;
+        const a = R(0, Math.PI * 2), r = t * 0.5, cx = tx + Math.sin(a) * r, cz = tz + Math.cos(a) * r;
         if (siteOk(cx, cz, 95, 11)) { makeLair(cx, cz, type); break; }
       }
-    }); }
+    } }
   // quest lairs: the monsters a quest sends you after live where the quest says (Bram's spiders, the chapel's zombies, Tamsin's wolves)
   for (const [type, ax, az] of [['giant_spider', 136, -40], ['zombie', 52, 52], ['wolf', 336, 516]]) {
     for (let t = 0; t < 80; t++) {
@@ -391,7 +402,7 @@ function tidySpawns() {
   for (let i = ENEMY_SPAWNS.length - 1; i >= 0; i--) {
     const sp = ENEMY_SPAWNS[i];
     if (!sp.dg && !sp.keep && regionAt(sp.x, sp.z).safe) { ENEMY_SPAWNS.splice(i, 1); continue; }
-    if (!sp.dg && !sp.keep && sp.type !== 'cow' && sp.type !== 'chicken' && WB.W.roadAvoid.some((b) => sp.x > b.x0 - 3 && sp.x < b.x1 + 3 && sp.z > b.z0 - 3 && sp.z < b.z1 + 3)) { ENEMY_SPAWNS.splice(i, 1); continue; }   // no monsters in the fields     // no animals, mobs or enemies inside towns and bases
+    if (!sp.dg && !sp.keep && sp.type !== 'cow' && sp.type !== 'chicken' && sp.type !== 'sheep' && WB.W.roadAvoid.some((b) => sp.x > b.x0 - 3 && sp.x < b.x1 + 3 && sp.z > b.z0 - 3 && sp.z < b.z1 + 3)) { ENEMY_SPAWNS.splice(i, 1); continue; }   // no monsters in the fields     // no animals, mobs or enemies inside towns and bases
     if (sp.dg || good(sp.x, sp.z, sp.keep)) continue;      // keep: bosses that stand inside ruins (e.g. the Wraith Lord)
     let fixed = false;
     for (let r = 1; r <= 9 && !fixed; r += 1) for (let k = 0; k < 12 && !fixed; k++) {
@@ -1387,12 +1398,16 @@ export function buildExtras() {
   }
   buildTown();                                  // the town's own buildings first, so the paddocks and fields fit round them
   buildSkillSites();                            // then the Runecrafting Circle and Agility Course: a short walk from Lumhaven, before the paddocks and villages take the space
-  // big paddocks full of animals, like the cow fields and chicken farms round Lumbridge
-  placePen(-20, 78, 58, 40, 'cow', 26);         // Lumhaven cow field
-  placePen(36, 82, 40, 28, 'chicken', 22);      // Lumhaven chicken farm
-  placePen(-6, 128, 56, 40, 'chicken', 32);     // the big chicken field out in front of the castle
-  placeWheat(-58, 100, 44, 30);                 // Lumhaven's big wheat field
-  placePen(64, 118, 52, 36, 'cow', 22);         // the east pasture
+  // Lumhaven laid out like Lumbridge: west of the castle, Giles' farmstead (his hen coop, dairy cows) with a sheep pen and his
+  // cow field beyond it, then the big wheat field; across the river bridge to the east, the big cow field with a chicken farm
+  // to its south (and the goblins camped just past them). The pens have their own random stream: the rest of the world stays put.
+  WB.withRng(5160, () => {
+    placePen(-75, 118, 36, 26, 'sheep', 14);      // Giles' sheep pen
+    placePen(-70, 160, 50, 34, 'cow', 18);        // Giles' cow field
+    placeWheat(-95, 198, 44, 30);                 // the big wheat field
+    placePen(168, 40, 42, 30, 'cow', 20);         // the cow field across the river bridge
+    placePen(160, 105, 38, 26, 'chicken', 16);    // the chicken farm
+  });
   placePen(430, 490, 56, 38, 'cow', 22);        // Highmarch
   placePen(488, 436, 40, 28, 'chicken', 20);
   placePen(312, 612, 52, 36, 'cow', 20);        // Qadir farmland

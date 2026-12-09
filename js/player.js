@@ -729,6 +729,21 @@ export function createCreature(kind, opts = {}) {
       const tip = M(coneGeo(0.12, 0.35, 4), dark, 0, 0, -0.55, false); tip.rotation.x = -Math.PI / 2; par.add(tip); }
     c.tail = tail;
     c.height = 2.6;
+  } else if (kind === 'sheep') {
+    // a woolly sheep: a lumpy cream fleece, a black face with ears sticking out sideways, thin black legs
+    const wool = mat(opts.color || '#eeebe2'), face = mat('#2a2622'), woolG = new THREE.DodecahedronGeometry(1, 0);
+    for (const [x, y, z, s] of [[0, 0.72, 0, 0.42], [0.16, 0.78, 0.22, 0.3], [-0.16, 0.78, 0.22, 0.3], [0.15, 0.76, -0.22, 0.3], [-0.15, 0.76, -0.22, 0.3], [0, 0.92, 0, 0.3]]) { const m = new THREE.Mesh(woolG, wool); m.position.set(x, y, z); m.scale.set(s, s * 0.85, s * 1.05); m.rotation.set(x * 3, z * 4, y); m.castShadow = true; body.add(m); }
+    const head = new THREE.Group(); head.position.set(0, 0.86, 0.5); body.add(head);
+    head.add(M(boxGeo(0.24, 0.26, 0.32), face, 0, 0, 0.06));
+    head.add(M(sphGeo(0.16, 6, 5), wool, 0, 0.14, -0.04, false));                     // a woolly topknot
+    for (const s of [1, -1]) { const ear = M(boxGeo(0.16, 0.05, 0.08), face, s * 0.17, 0.06, 0, false); ear.rotation.z = s * -0.3; head.add(ear); head.add(M(boxGeo(0.04, 0.04, 0.02), mat('#d8c060'), s * 0.08, 0.05, 0.22, false)); }
+    c.head = head;
+    for (const [x, z] of [[0.17, 0.26], [-0.17, 0.26], [0.17, -0.26], [-0.17, -0.26]]) {
+      const leg = new THREE.Group(); leg.position.set(x, 0.5, z);
+      leg.add(M(boxGeo(0.08, 0.5, 0.08), face, 0, -0.25, 0));
+      body.add(leg); c.legs.push(leg);
+    }
+    c.height = 1.15;
   } else if (kind === 'wisp') {
     const core = M(sphGeo(0.28, 10, 8), mat(opts.color || '#8affee', { basic: true }), 0, 1.3, 0, false);
     const halo = M(sphGeo(0.55, 10, 8), mat(opts.color || '#8affee', { basic: true, opacity: 0.25 }), 0, 1.3, 0, false);
@@ -740,7 +755,7 @@ export function createCreature(kind, opts = {}) {
   }
   root.scale.setScalar(opts.scale || 1);
   c.height *= opts.scale || 1;
-  if (kind !== 'wisp') addBlobShadow(root, { chicken: 0.3, cow: 0.95, wolf: 0.7, scorpion: 0.75, drake: 1.3 }[kind] || 0.6);
+  if (kind !== 'wisp') addBlobShadow(root, { chicken: 0.3, cow: 0.95, wolf: 0.7, scorpion: 0.75, drake: 1.3, sheep: 0.6 }[kind] || 0.6);
   return c;
 }
 
@@ -1237,7 +1252,7 @@ function animateCreature(c, dt, anim, speed) {
   const t = c.t;
   let legA = 0, headX = 0, bodyY = 0, bodyRotX = 0, wing = 0, lunge = 0, sway = 0, jaw = 0, fang = 0, frontLeg = 0, tailX = null, neckX = 0;
   if (anim === 'walk' || anim === 'run') {
-    const cyc = ({ chicken: 0.45, cow: 2.0, wolf: 1.9, scorpion: 0.9, drake: 2.4 }[c.kind] || 1.5) * (c.root.scale.y || 1);
+    const cyc = ({ chicken: 0.45, cow: 2.0, wolf: 1.9, scorpion: 0.9, drake: 2.4, sheep: 1.2 }[c.kind] || 1.5) * (c.root.scale.y || 1);
     c.phase += dt * Math.max(0.6, speed) / cyc * Math.PI * 2;
     legA = Math.sin(c.phase) * (c.kind === 'chicken' ? 0.7 : 0.45);
     bodyY = Math.abs(Math.sin(c.phase)) * 0.03;
@@ -1251,7 +1266,7 @@ function animateCreature(c, dt, anim, speed) {
   } else {
     // idle: graze / peck occasionally
     const cyc = (t + c.root.id * 0.7) % 6;
-    headX = cyc > 4 ? (c.kind === 'chicken' ? 0.9 : 0.6) * Math.sin((cyc - 4) / 2 * Math.PI) : 0;
+    headX = cyc > 4 ? (c.kind === 'chicken' ? 0.9 : c.kind === 'sheep' ? 0.8 : 0.6) * Math.sin((cyc - 4) / 2 * Math.PI) : 0;   // grazing
     bodyY = Math.sin(t * 2 + c.root.id) * 0.012;      // breathing
   }
   if (c.oneShot) {

@@ -157,6 +157,7 @@ def('ancient_bones', { name: 'Ancient bones', value: 800, type: 'bones', prayerX
 def('leather_cowl', { name: 'Leather cowl', value: 24, type: 'armour', slot: 'head', bonus: { def: 2, rng: 1 }, icon: { shape: 'coif', color: '#8a5a2b' }, color3d: '#8a5a2b', examine: 'Better than no armour!' });
 def('leather_body', { name: 'Leather body', value: 21, type: 'armour', slot: 'body', bonus: { def: 8, rng: 4 }, icon: { shape: 'body', color: '#8a5a2b' }, color3d: '#7a4f26', examine: 'Better than no armour!' });
 def('leather_chaps', { name: 'Leather chaps', value: 20, type: 'armour', slot: 'legs', bonus: { def: 4, rng: 2 }, icon: { shape: 'legs', color: '#8a5a2b' }, color3d: '#6e4520', examine: 'Better than no armour!' });
+def('wool', { name: 'Wool', value: 2, type: 'misc', icon: { shape: 'hide', color: '#eeebe2' }, examine: 'A tuft of soft wool from a sheep.' });
 def('leather_boots', { name: 'Leather boots', value: 6, type: 'armour', slot: 'boots', bonus: { def: 1 }, icon: { shape: 'boots', color: '#6b4422' }, color3d: '#5a3a1c', examine: 'Comfortable leather boots.' });
 def('wizard_hat', { name: 'Wizard hat', value: 15, type: 'armour', slot: 'head', bonus: { mag: 2 }, icon: { shape: 'hat', color: '#2a3a9a' }, color3d: '#2a3a9a', examine: 'A silly pointed hat.' });
 def('wizard_robe', { name: 'Wizard robe top', value: 15, type: 'armour', slot: 'body', bonus: { mag: 3, def: 1 }, icon: { shape: 'robe', color: '#2a3a9a' }, color3d: '#2a3a9a', examine: 'I can do magic better in this.' });
