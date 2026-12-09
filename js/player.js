@@ -426,6 +426,11 @@ export function makeHeldModel(id) {
       g.add(bow);
       g.add(M(boxGeo(0.008, r * 2, 0.008), mat('#eeeeee'), 0, 0, 0, false));
       g.position.z = 0.02;
+      { const ar = new THREE.Group();                                  // an arrow nocked on the string while drawing
+        const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.62, 4), mat('#c8a46a')); sh.rotation.x = Math.PI / 2; sh.position.z = 0.28; ar.add(sh);
+        const hd = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.07, 4), mat('#d0d0d8')); hd.rotation.x = Math.PI / 2; hd.position.z = 0.62; ar.add(hd);
+        const ft = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.002, 0.08), mat('#f4f4f4')); ft.position.z = -0.01; ar.add(ft);
+        ar.visible = false; g.add(ar); g.userData.arrow = ar; }
       g.userData.kind = 'bow';
       break;
     }
@@ -924,6 +929,13 @@ export function animateModel(m, dt, anim, speed = 0) {
     if (hs.userData.orb) { const pulse = 1 + Math.sin(t * 3.2) * 0.12; hs.userData.orb.scale.setScalar(pulse); hs.userData.halo.scale.setScalar(1 + Math.sin(t * 3.2 + 1) * 0.2); }
   }
 
+  // A bow is carried at the side, low and relaxed, the arm swinging gently; the string hand stays near the hip
+  { const hb0 = m.held && m.held.L;
+    if (hb0 && hb0.userData.kind === 'bow' && !m.oneShot && (anim === 'idle' || anim === 'walk' || anim === 'run')) {
+      const wal = anim !== 'idle', sw = wal ? Math.sin(m.phase) * (anim === 'run' ? 0.3 : 0.18) : Math.sin(t * 1.8) * 0.02;
+      shL = [-0.35 + sw, 0, 0.12]; elL = [-0.45 - (wal ? Math.max(0, -Math.sin(m.phase)) * 0.15 : 0), 0, 0];
+    } }
+
   // One-shot overrides
   if (m.oneShot) {
     const os = m.oneShot;
@@ -947,14 +959,16 @@ export function animateModel(m, dt, anim, speed = 0) {
         break;
       }
       case 'shoot': {
-        // draw the string back, hold, release with a recoil
-        const draw = easeOut(p / 0.55), rel = p >= 0.62 ? easeOut((p - 0.62) / 0.3) : 0;
-        shL = [-1.5 - (p >= 0.62 ? 0.05 * (1 - rel) : 0), 0.15, 0.1]; elL = [0, 0, 0];
-        shR = [-1.45, -0.35 - draw * 0.35 * (p < 0.62 ? 1 : 1 - rel), -0.25 + (p < 0.62 ? 0 : 0.3 * (1 - rel))];
-        elR = [-0.2 - (p < 0.62 ? draw * 2.3 : 2.5 * (1 - rel) + 0.2), 0, 0];
-        torsoY = 0.55 + draw * 0.05; hipsX = -0.05 - draw * 0.06 + (p >= 0.62 ? 0.1 * (1 - rel) : 0);
-        hipL = [-0.2, 0, 0.12]; hipR = [0.2, 0, -0.12]; knL = [0.1, 0, 0]; knR = [0.2, 0, 0];
-        headY = -0.35; headX = -0.05;
+        // an archer's stance: turn side-on, bow arm straight out at the target, nock and draw to the cheek, hold, loose with a recoil
+        const aim = easeOut(p / 0.2), draw = p < 0.2 ? 0 : easeOut((p - 0.2) / 0.4), rel = p >= 0.62 ? easeOut((p - 0.62) / 0.25) : 0, back = 1 - rel;
+        const loosed = p >= 0.62;
+        torsoY = -0.75 * aim * (loosed ? 1 - rel * 0.3 : 1);
+        shL = [-1.5 * aim - (loosed ? 0.06 * back : 0), 0.7 * aim, 0.05]; elL = [-0.05 * aim, 0, 0];                   // bow arm: straight, a hair high, toward the target
+        shR = [-1.35 * aim, 0.75 * aim - draw * 0.5 * (loosed ? back : 1) - rel * 0.35, -0.2 + rel * 0.3];           // string arm: elbow comes back and out
+        elR = [-0.3 - draw * 2.0 * (loosed ? back : 1) - (loosed ? 0 : 0), 0, 0];
+        hipsX = -0.04 - draw * 0.05 * (loosed ? back : 1) + (loosed ? 0.08 * back : 0); hipsY = 0.9;
+        hipL = [-0.28 * aim, 0, 0.14 * aim]; hipR = [0.28 * aim, 0, -0.14 * aim]; knL = [0.08, 0, 0]; knR = [0.16, 0, 0];   // a braced stance
+        headY = 0.6 * aim; headX = -0.04;                                                                                 // eyes down the arrow
         break;
       }
       case 'cast': {
@@ -1079,7 +1093,8 @@ export function animateModel(m, dt, anim, speed = 0) {
     } }
   // the bow is held upright in the left hand: at your side when resting, out in front when shooting
   { const hb = m.held && m.held.L;
-    if (hb && hb.userData.kind === 'bow') hb.rotation.x = damp(hb.rotation.x, -1.55 - (shL[0] + elL[0]), 22, dt); }
+    if (hb && hb.userData.kind === 'bow') hb.rotation.x = damp(hb.rotation.x, -1.55 - (shL[0] + elL[0]), 22, dt);
+    if (hb && hb.userData.arrow) { const os = m.oneShot, q = os && os.name === 'shoot' ? os.t / os.dur : -1; hb.userData.arrow.visible = q >= 0.12 && q < 0.62; if (hb.userData.arrow.visible) hb.userData.arrow.position.z = -0.08 - Math.min(1, (q - 0.12) / 0.4) * 0.25; } }
   if (m.trail && !(m.oneShot && ['slash', 'smash'].includes(m.oneShot.name))) m.trail.visible = false;
   const kk = (m.oneShot ? 34 : (anim === 'chop' || anim === 'mine' || anim === 'smith') ? 24 : 14) * snap;
   dampRot(m.armL.sh, shL[0], shL[1], shL[2], kk, dt);
