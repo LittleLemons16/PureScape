@@ -1645,8 +1645,8 @@ export const QUESTS = [
     journal: (st) => [
       [st >= 1, 'Father Aldous told me a spirit haunts the chapel graveyard.'],
       [st >= 2, 'Find <b>Hermit Bram</b> in Lumhaven Woods (east, past the river bridge).'],
-      [st >= 3, 'Wear the <b>Spirit charm</b> and speak to the restless spirit by the coffin.'],
-      [st >= 4 || hasItem('ancestral_skull'), 'Recover the <b>Ancestral skull</b> from the skeletons of Hollowmere Crypt (far west).'],
+      [st >= 4, 'Wear the <b>Spirit charm</b> and speak to the restless spirit by the coffin.'],
+      [st >= 5 || hasItem('ancestral_skull'), 'Kill a <b>skeleton</b> at Hollowmere Crypt (west, past the Goblin Village) to recover the <b>Ancestral skull</b>. The ★ marks the skeletons.'],   // done only once you actually hold the skull
       [st >= 5, 'Return the skull to the spirit\'s <b>coffin</b> in the graveyard.'],
     ],
     rewards: ['1 Quest Point', '5,625 Prayer XP'],
@@ -2121,3 +2121,4 @@ Bus.on('inventory', () => { renderInventory(); if (modalState && (modalState.typ
 Bus.on('equipment', () => renderEquipment());
 Bus.on('levelup', () => renderEquipment());
 Bus.on('quest', () => updateQuestTracker());
+Bus.on('inventory', () => updateQuestTracker());   // some steps depend on what you carry (e.g. the skull in Whispers in the Crypt)

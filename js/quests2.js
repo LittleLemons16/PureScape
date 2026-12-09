@@ -576,7 +576,7 @@ export function questObjective() {
   if (!G.player || !G.quests) return null;
   const { q } = currentQuest();
   if (!q) return null;
-  const st = G.quests[q.id].stage, key = q.id + ':' + st;
+  const st = G.quests[q.id].stage, key = q.id + ':' + st + (q.id === 'whispers' && hasItem('ancestral_skull') ? ':skull' : '');   // the star moves to the coffin the moment the skull drops
   if (key === objCache.key && G.time - objCache.t < 1.0) return objCache.v;
   let v = null;
   const d = q.def;
