@@ -120,7 +120,7 @@ function tick() {
     const best = pool.reduce((a, c) => (c.lvl > a.lvl ? c : a)), c = Math.random() < 0.25 && pool.length > 1 ? pool[Math.floor(Math.random() * pool.length)] : best;
     const chance = Math.min(0.32, 0.1 + (lvl - c.lvl) * 0.006);
     if (Math.random() < chance) {
-      t.state = 'caught'; t.c = c; draw(t);
+      t.state = 'caught'; t.c = c; draw(t); if (Math.hypot(p.pos.x - t.x, p.pos.z - t.z) < 30) Audio.snap?.();
       G.fx?.burst?.(t.x, t.y + 0.4, t.z, { count: 10, color: new THREE.Color(c.col).getHex(), speed: 1.6, up: 2, life: 0.6, size: 0.15, gravity: 4 });
       if (Math.hypot(p.pos.x - t.x, p.pos.z - t.z) < 25) log(`Something is caught in your ${t.kind === 'snare' ? 'snare' : 'box trap'}!`, { color: '#ffd24a' });
     }

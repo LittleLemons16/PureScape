@@ -1414,3 +1414,8 @@ body.mobile #pl-box { font-size: 10px; min-width: 96px; top: calc(80px + var(--s
 .drop-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .drop-table td { padding: 3px 6px; border-bottom: 1px solid rgba(255,255,255,0.07); }
 .drop-table img { width: 26px; height: 26px; vertical-align: middle; }
+
+/* ---- accessibility: bigger text ---- */
+body.txt-l #chat-log, body.txt-l .modal-body, body.txt-l #dialogue, body.txt-l:not(.mobile) #quest-tracker { zoom: 1.18; }
+body.txt-xl #chat-log, body.txt-xl .modal-body, body.txt-xl #dialogue, body.txt-xl:not(.mobile) #quest-tracker { zoom: 1.36; }
+body.cb-mode .farm-bar i { background: linear-gradient(90deg, #2a6acc, #7ab8ff); }

@@ -5,7 +5,7 @@
 
 import { TURN_SERVERS } from './turn-config.js';
 export const CONFIG = {
-  VERSION: '3.119.0',
+  VERSION: '3.120.0',
   GAME_NAME: 'PureScape',
 
   // OSRS-style game tick (seconds)
@@ -272,3 +272,8 @@ export function log(text, opts = {}) {
 }
 // your own relay servers (js/turn-config.js) are tried first, then the built-in ones
 try { if (Array.isArray(TURN_SERVERS) && TURN_SERVERS.length) CONFIG.PEER_OPTIONS.config.iceServers.unshift(...TURN_SERVERS); } catch (e) { /* ignore */ }
+
+/** Colour-blind friendly colours (Settings > Accessibility): red-green pairs become orange-blue. */
+const CB = { '#ff2020': '#ff9a00', '#1fbf3a': '#3a8cff', '#2ecc40': '#3a8cff', '#ff5a3a': '#ff60ff', '#6fe08a': '#5ab0ff', '#ff4040': '#ff9a00', '#4080ff': '#4080ff' };
+export const cbColor = (c) => (G.settings && G.settings.cb && CB[String(c).toLowerCase()]) || c;
+

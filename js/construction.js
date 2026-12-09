@@ -265,7 +265,7 @@ function openBuild(kind, key, k) {
       if (!Object.entries(f.planks).every(([id, n]) => countItem(id) >= n)) return log(`You need ${Object.entries(f.planks).map(([id, n]) => `${n} ${ITEMS[id].name.toLowerCase()}s`).join(' and ')}.`, { color: '#ff6060' });
       for (const [id, n] of Object.entries(f.planks)) removeItem(id, n);
       ST().furn[`${key}:${k}`] = f.id; G.dirty = true;
-      const xp = Math.round(plankXp(f.planks) * (diaryDone('desert', 2) ? 1.1 : 1)); addXp('construction', xp); G.player?.triggerAnim?.('smash'); Audio.click?.();
+      const xp = Math.round(plankXp(f.planks) * (diaryDone('desert', 2) ? 1.1 : 1)); addXp('construction', xp); G.player?.triggerAnim?.('smash'); Audio.saw?.(); setTimeout(() => Audio.anvil?.(), 450);
       log(`You build ${/^[aeiou]/i.test(f.name) ? 'an' : 'a'} ${f.name.toLowerCase()}. (+${xp} Construction XP)`, { color: '#6fe08a' });
       closeModal(); build();
     }));

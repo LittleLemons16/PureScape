@@ -1002,6 +1002,13 @@ function openImport() {
   }, { cls: 'small' });
 }
 
+/** Accessibility: text size classes on the page (colour-blind colours are read where things are drawn). */
+function applyA11y() {
+  document.body.classList.toggle('txt-l', G.settings.textSize === 'l');
+  document.body.classList.toggle('txt-xl', G.settings.textSize === 'xl');
+  document.body.classList.toggle('cb-mode', !!G.settings.cb);
+}
+applyA11y();
 /** A one-time "What's new" window for returning players: every new thing to try and where to find it. */
 function showNews() {
   if (!G.started || G.settings.seenNews === 'n5') return;
@@ -1280,6 +1287,10 @@ function renderSettings() {
         row('Deaths', ['gentle', 'classic'].map((k) => `<button class="btn btn-small ${on((G.settings.deathRule || 'gentle') === k)}" data-death="${k}">${k === 'gentle' ? 'Gentle' : 'Classic'}</button>`).join(''), 'Gentle: keep everything. Classic: keep 3 items, the rest wait in a gravestone for 15 minutes. (World 2 always uses Classic.)', true),
         row('Random events', tog('set-revents', G.settings.randomEvents !== false, 'Random events'), 'Friendly visitors with gifts every so often. Never harmful.'),
       ])}
+      ${sec('access', '♿', 'Accessibility', [
+        row('Colour-blind friendly', tog('set-cb', !!G.settings.cb, 'Colour-blind friendly'), 'Red/green become orange/blue: monsters on the map, health bars and party markers.'),
+        row('Text size', ['n', 'l', 'xl'].map((k) => `<button class="btn btn-small ${on((G.settings.textSize || 'n') === k)}" data-tsz="${k}">${{ n: 'Normal', l: 'Large', xl: 'Extra large' }[k]}</button>`).join(''), 'Bigger chat, windows and quest text (handy on phones).', true),
+      ])}
       ${sec('interface', '🧩', 'Interface', [
         row('On-screen alerts', tog('set-toasts', G.settings.toasts, 'On-screen alerts'), 'e.g. backpack full'),
         row('XP gain numbers', tog('set-xpdrops', G.settings.xpDrops !== false, 'XP gain numbers')),
@@ -1329,6 +1340,8 @@ function renderSettings() {
   const afs = panel.querySelector('#set-autofs'); if (afs) afs.onclick = () => { G.settings.autoFullscreen = G.settings.autoFullscreen === false; saveSettings(); renderSettings(); };
   panel.querySelector('#set-pickup').onclick = () => { G.settings.pickupText = G.settings.pickupText === false; saveSettings(); renderSettings(); };
   panel.querySelector('#set-toasts').onclick = () => { G.settings.toasts = !G.settings.toasts; saveSettings(); renderSettings(); };
+  panel.querySelector('#set-cb').onclick = () => { G.settings.cb = !G.settings.cb; saveSettings(); applyA11y(); renderSettings(); log(G.settings.cb ? 'Colour-blind friendly colours on (health bars change as monsters appear).' : 'Colour-blind friendly colours off.'); };
+  panel.querySelectorAll('[data-tsz]').forEach((b) => b.addEventListener('click', () => { G.settings.textSize = b.dataset.tsz; saveSettings(); applyA11y(); Audio.click(); renderSettings(); }));
   panel.querySelector('#set-revents').onclick = () => { G.settings.randomEvents = G.settings.randomEvents === false; saveSettings(); renderSettings(); };
   panel.querySelector('#set-hd').onclick = () => { G.settings.hd = G.settings.hd === false; applyGraphics(); saveSettings(); renderSettings(); };
   for (const [id, key] of [['set-wx', 'weather'], ['set-rain', 'rain'], ['set-snow', 'snow']]) panel.querySelector('#' + id).onclick = () => { G.settings[key] = G.settings[key] === false; saveSettings(); renderSettings(); };

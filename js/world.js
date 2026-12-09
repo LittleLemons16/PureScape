@@ -5,7 +5,7 @@
 // walkability grid, nameplates, HP bars and the minimap.
 // ============================================================================
 import * as THREE from 'three';
-import { G, Bus, gfx, clamp, lerp, smoothstep, dist2d, log } from './config.js';
+import { G, Bus, gfx, clamp, lerp, smoothstep, dist2d, log, cbColor } from './config.js';
 import { createHumanoid, createCreature, animateModel, setHumanoidGear, mat, boxGeo, cylGeo, coneGeo, sphGeo } from './player.js';
 import { talkTo, openBank, openShop, openQuestBoard, farmAction, coffinAction } from './inventory.js';
 import { TREE_DEFS, ROCK_DEFS, startChop, startMine, startFish, startCook, openFurnace, openAnvil, prospect, pickpocket, THIEVE } from './gathering.js';
@@ -1319,8 +1319,9 @@ export function makeTextSprite(text, opts = {}) {
 }
 
 export function makeHpBar(width = 1.0) {
-  const bg = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xcc1010, depthTest: false }));
-  const fg = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x10d010, depthTest: false }));
+  const cb = !!(G.settings && G.settings.cb);   // colour-blind friendly: orange / blue instead of red / green
+  const bg = new THREE.Sprite(new THREE.SpriteMaterial({ color: cb ? 0xd06010 : 0xcc1010, depthTest: false }));
+  const fg = new THREE.Sprite(new THREE.SpriteMaterial({ color: cb ? 0x2a8cff : 0x10d010, depthTest: false }));
   bg.scale.set(width, 0.13, 1);
   fg.scale.set(width, 0.13, 1);
   bg.renderOrder = 8; fg.renderOrder = 9;
@@ -3681,7 +3682,7 @@ export function drawMinimap(ctx, size, yaw) {
   const dot = (x, z, color, s = 3) => {
     const dx = x - p.pos.x, dz = z - p.pos.z;
     if (Math.abs(dx) > range || Math.abs(dz) > range) return;
-    ctx.fillStyle = color;
+    ctx.fillStyle = cbColor(color);
     ctx.fillRect(dx * MM_SCALE - s / 2, dz * MM_SCALE - s / 2, s, s);
   };
   for (const tr of W.trees) if (!tr.depleted) dot(tr.pos.x, tr.pos.z, '#1fbf3a', 4);

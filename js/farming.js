@@ -158,7 +158,7 @@ function finishWork(pt, kind, arg) {
   const s = stateOf(pt);
   if (kind === 'rake') {
     const n = 2 + Math.floor(Math.random() * 3);
-    s.clean = true; addItem('weeds', n); addXp('farming', 4 * n);
+    s.clean = true; addItem('weeds', n); addXp('farming', 4 * n); Audio.dig?.();
     log(`You rake the patch clear and collect ${n} weeds.`);
   } else if (kind === 'compost') {
     const sup = hasItem('supercompost');
@@ -168,7 +168,7 @@ function finishWork(pt, kind, arg) {
     const c = CROPS[arg];
     if (!c || countItem(c.seed) < c.seeds) return;
     removeItem(c.seed, c.seeds); s.c = c.id; s.t = Date.now(); s.n = false; s.left = 0;
-    addXp('farming', c.plantXp); Audio.click?.();
+    addXp('farming', c.plantXp); Audio.dig?.();
     log(`You plant ${c.seeds > 1 ? c.seeds + ' ' : 'a '}${ITEMS[c.seed].name.toLowerCase()}${c.seeds > 1 ? 's' : ''}. Ready in ${fmtLeft(c.stages * c.min * 60000)}.`, { color: '#6fe08a' });
   } else if (kind === 'dig') {
     s.c = null; s.t = 0; s.comp = 0; s.left = 0; log('You dig up the patch. It is clear for new seeds.');
@@ -177,7 +177,7 @@ function finishWork(pt, kind, arg) {
     if (!s.left) s.left = (c.kind === 'herb' ? 3 + Math.floor(Math.random() * (2 + getLevel('farming') / 30)) : 3 + Math.floor(Math.random() * (3 + getLevel('farming') / 20))) + (s.comp || 0) * (c.kind === 'herb' ? 1 : 2) + (diaryDone('lumhaven', 2) ? 1 : 0);
     let got = 0;
     while (s.left > 0 && canAdd(c.out)) { addItem(c.out, 1); s.left--; got++; }
-    if (got) { addXp('farming', c.harvXp * got); popText(`+${got} ${c.name}`); }
+    if (got) { addXp('farming', c.harvXp * got); popText(`+${got} ${c.name}`); Audio.harvest?.(); }
     if (s.left > 0) log(`You harvest ${got} ${plural(c, got)}. Your backpack is full: ${s.left} more are waiting in the patch.`, { color: '#ffd24a' });
     else { log(`You harvest ${got} ${plural(c, got)}. The patch is clear for new seeds.`, { color: '#6fe08a' }); s.c = null; s.t = 0; s.comp = 0; s.left = 0; Bus.emit('farmHarvest', c.id, got); }
   }

@@ -103,7 +103,7 @@ function drink(p, n) {
   for (const [sk, [a, f]] of Object.entries(p.fx.boost || {})) { const amt = a + Math.floor(getLevel(sk) * f); G.boosts[sk] = Math.max(boostOf(sk), amt); }
   if (p.fx.prayer) pl.prayer = Math.min(getLevel('prayer'), pl.prayer + p.fx.prayer[0] + Math.floor(getLevel('prayer') * p.fx.prayer[1]));
   if (p.fx.heal) { const h = p.fx.heal[0] + Math.floor(pl.maxHp * p.fx.heal[1]); pl.hp = Math.min(pl.maxHp, pl.hp + h); }
-  pl.triggerAnim?.('eat'); Audio.eat?.();
+  pl.triggerAnim?.('eat'); Audio.gulp?.();
   log(`You drink some of your ${p.name.toLowerCase()}.${n > 1 ? ` You have ${n - 1} dose${n - 1 > 1 ? 's' : ''} left.` : ' You have finished it.'}`);
   if (p.fx.boost) popText(Object.keys(p.fx.boost).map((sk) => `${SKILL_BY_ID[sk]?.name} +${G.boosts[sk]}`).join(' · '));
   Bus.emit('stats'); try { renderSkillsTab(); } catch (e) { /* tab not open */ }

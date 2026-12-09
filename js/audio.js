@@ -122,6 +122,52 @@ export const Audio = {
     if (!ready()) return;
     noise({ dur: 0.4, vol: 0.3, filter: 'lowpass', freq: 600, freqEnd: 150 });
   },
+  // ---- sounds for the newer skills and minigames -----------------------------------------------------------
+  dig() {           // a spade or rake in soft earth
+    if (!ready()) return;
+    noise({ dur: 0.22, vol: 0.3, filter: 'lowpass', freq: 700, freqEnd: 300, q: 0.7 });
+    noise({ start: 0.12, dur: 0.18, vol: 0.18, filter: 'bandpass', freq: 1400, q: 1.2 });
+  },
+  harvest() {       // a cheerful pop as the crop comes out
+    if (!ready()) return;
+    tone({ type: 'sine', freq: 420, freqEnd: 880, dur: 0.12, vol: 0.18 });
+    tone({ type: 'triangle', freq: 990, dur: 0.1, vol: 0.08, start: 0.1 });
+  },
+  gulp() {          // drinking a potion
+    if (!ready()) return;
+    for (let i = 0; i < 2; i++) tone({ type: 'sine', freq: 260 - i * 40, freqEnd: 140, dur: 0.12, vol: 0.2, start: i * 0.18 });
+    tone({ type: 'triangle', freq: 1200, freqEnd: 1800, dur: 0.15, vol: 0.05, start: 0.4 });
+  },
+  saw() {           // Construction
+    if (!ready()) return;
+    for (let i = 0; i < 3; i++) noise({ start: i * 0.16, dur: 0.12, vol: 0.18, filter: 'bandpass', freq: 3000 + (i % 2) * 900, q: 3 });
+  },
+  cannon() {        // a ship's cannon
+    if (!ready()) return;
+    noise({ dur: 0.7, vol: 0.55, filter: 'lowpass', freq: 900, freqEnd: 80, q: 0.6 });
+    tone({ type: 'sine', freq: 90, freqEnd: 40, dur: 0.5, vol: 0.4 });
+  },
+  waves() {         // water against the hull while you sail
+    if (!ready()) return;
+    noise({ dur: 1.6, vol: 0.09, filter: 'lowpass', freq: 600, freqEnd: 1200, q: 0.5, attack: 0.6 });
+  },
+  creak() {         // the ship's timbers
+    if (!ready()) return;
+    tone({ type: 'sawtooth', freq: 140, freqEnd: 110, dur: 0.35, vol: 0.035, attack: 0.08 });
+  },
+  snap() {          // a trap springs shut
+    if (!ready()) return;
+    noise({ dur: 0.06, vol: 0.4, filter: 'highpass', freq: 2500, q: 0.8 });
+    tone({ type: 'square', freq: 1800, freqEnd: 600, dur: 0.08, vol: 0.06 });
+  },
+  horn() {          // Banner Wars capture / start
+    if (!ready()) return;
+    for (const [f, s] of [[294, 0], [392, 0.22], [440, 0.44]]) tone({ type: 'sawtooth', freq: f, dur: 0.32, vol: 0.09, start: s, attack: 0.03 });
+  },
+  bell() {          // a new wave in the Lantern Siege
+    if (!ready()) return;
+    tone({ type: 'sine', freq: 660, dur: 1.2, vol: 0.18 }); tone({ type: 'sine', freq: 1320, dur: 0.8, vol: 0.06 }); tone({ type: 'sine', freq: 1985, dur: 0.5, vol: 0.03 });
+  },
   splash() {
     if (!ready()) return;
     noise({ dur: 0.45, vol: 0.35, filter: 'bandpass', freq: 2500, freqEnd: 500, q: 0.8 });

@@ -103,7 +103,7 @@ function onMsg(m, rp) {
   if (!S || m.gid !== S.gid) return;
   if (m.op === 'take') { S.flags[m.team] = { state: 'carried', by: nm }; paintFlags(); log(`${rp.name} has taken the ${m.team} banner!`, { color: '#ffd24a' }); }
   if (m.op === 'drop') { S.flags[m.team] = { state: 'home' }; paintFlags(); log(`The ${m.team} banner is back at its base.`, { color: '#9fe0ff' }); }
-  if (m.op === 'cap') { S.flags[m.team] = { state: 'home' }; S.score[m.by] = (S.score[m.by] || 0) + 1; paintFlags(); log(`${rp.name} captures the ${m.team} banner for ${m.by === 'red' ? 'Red' : 'Blue'}!`, { color: '#ffd24a' }); Audio.levelUp?.(); }
+  if (m.op === 'cap') { S.flags[m.team] = { state: 'home' }; S.score[m.by] = (S.score[m.by] || 0) + 1; paintFlags(); log(`${rp.name} captures the ${m.team} banner for ${m.by === 'red' ? 'Red' : 'Blue'}!`, { color: '#ffd24a' }); Audio.horn?.(); }
 }
 function maybeStart() {
   // the waiting player whose name comes first alphabetically starts the game for everyone
@@ -124,7 +124,7 @@ function begin(gid, teams, t0) {
   joined = false; queue.clear(); startAt = 0;
   toBase();
   log(`Banner Wars! You are on the ${S.team === 'red' ? 'RED' : 'BLUE'} team. Take the other banner and bring it home!`, { color: S.team === 'red' ? '#ff7070' : '#70a0ff' });
-  Audio.levelUp?.(); paintFlags();
+  Audio.horn?.(); paintFlags();
 }
 function toBase() { const b = BASE[S.team], p = G.player; let x = b.x + (S.team === 'red' ? 3 : -3), z = b.z + (Math.random() - 0.5) * 4; for (let r = 0; r < 8 && !isWalkable(x, z); r++) x += S.team === 'red' ? 0.8 : -0.8; p.teleport(x, z); }
 function take(t) {
@@ -159,7 +159,7 @@ function tick() {
   const enemy = S.team === 'red' ? 'blue' : 'red', f = S.flags[enemy], b = BASE[S.team];
   if (f.state === 'carried' && f.by === me().toLowerCase() && Math.hypot(p.pos.x - b.x, p.pos.z - b.z) < 3) {
     if (S.flags[S.team].state !== 'home') { if (!S.waitMsg) { S.waitMsg = true; log('Your own banner has been taken: get it back before you can score!', { color: '#ff9f6a' }); } }
-    else { S.flags[enemy] = { state: 'home' }; S.score[S.team]++; S.caps++; S.waitMsg = false; netSend({ t: 'bw', op: 'cap', gid: S.gid, team: enemy, by: S.team }); log(`You capture the ${enemy} banner!`, { color: '#6fe08a' }); popText('Capture!'); Audio.levelUp?.(); paintFlags(); }
+    else { S.flags[enemy] = { state: 'home' }; S.score[S.team]++; S.caps++; S.waitMsg = false; netSend({ t: 'bw', op: 'cap', gid: S.gid, team: enemy, by: S.team }); log(`You capture the ${enemy} banner!`, { color: '#6fe08a' }); popText('Capture!'); Audio.horn?.(); paintFlags(); }
   }
   if (S.score.red >= WIN || S.score.blue >= WIN || Date.now() > S.ends) return end();
   showHud();

@@ -4,7 +4,7 @@
 // services, resources, monsters, NPCs and players. Open with the 🗺️ button or M.
 // ============================================================================
 import { matches } from './keybinds.js';
-import { G, $, clamp } from './config.js';
+import { G, $, clamp, cbColor } from './config.js';
 import { HALF, MAP_LABELS, regionAt, dungeonAt, drawDungeonMap } from './world.js';
 import { QUESTS } from './inventory.js';
 
@@ -325,7 +325,7 @@ function draw() {
 
 function dot(x, y, r, color, outline) {
   ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fillStyle = color; ctx.fill();
+  ctx.fillStyle = cbColor(color); ctx.fill();
   ctx.lineWidth = outline ? 1.5 : 1; ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.stroke();
 }
 

@@ -246,7 +246,7 @@ function endDanger(v, quiet) {
 function fireCannons() {
   const v = voy, d = v && v.danger; if (!d || d.kind !== 'pirates' || performance.now() < d.cd) return;
   d.cd = performance.now() + 1400; d.hp--;
-  Audio.magicImpact?.(); addXp('sailing', 6);
+  Audio.cannon?.(); addXp('sailing', 6);
   const m = d.mesh.position; G.fx?.burst?.(m.x, WATER_LEVEL + 1.5, m.z, { count: 22, color: 0xff9a3a, speed: 3.5, up: 2.5, life: 0.6, size: 0.3, gravity: 3 });
   G.fx?.burst?.(G.player.pos.x, G.player.pos.y + 1, G.player.pos.z, { count: 10, color: 0xdddddd, speed: 2, up: 1.5, life: 0.8, size: 0.35, gravity: -0.3 });
 }
@@ -351,6 +351,7 @@ export function updateSailing(dt) {
   // stand at the helm, a little aft of the mast
   p.ride = { x: v.x - Math.sin(v.rot) * 2.2, z: v.z - Math.cos(v.rot) * 2.2, y: WATER_LEVEL - 0.1 + bob + 0.95 };
   p.targetRot = v.rot;
+  v.sfx = (v.sfx || 0) - dt; if (v.sfx <= 0) { v.sfx = 1.4 + Math.random() * 1.2; Audio.waves?.(); if (Math.random() < 0.35) Audio.creak?.(); }
   if (G.fx && Math.random() < dt * 14) { const bx = v.x - Math.sin(v.rot) * 5.5, bz = v.z - Math.cos(v.rot) * 5.5; G.fx.burst(bx + (Math.random() - 0.5) * 2, WATER_LEVEL + 0.05, bz + (Math.random() - 0.5) * 2, { count: 2, color: 0xeef8ff, speed: 0.8, up: 0.6, life: 0.9, size: 0.3, gravity: 0.5 }); }
   // wreckage
   v.nextSalvage -= dt;

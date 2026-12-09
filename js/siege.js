@@ -117,7 +117,7 @@ function spawnWave() {
     e.spawn = { x: A.cx, z: A.cz }; e.returning = true; e.moveTarget = { x: A.cx, z: A.cz };   // they rush the lantern and ignore you unless you hit them
     S.mobs.push(e);
   }
-  Audio.error?.(); popText(`Wave ${w}!`);
+  Audio.bell?.(); popText(`Wave ${w}!`);
   log(w === WAVES ? 'The Lantern Eater comes through the portals! Final wave!' : `Wave ${w} of ${WAVES}: ${S.mobs.filter((m) => !m.dead).length} shades pour out of the portals!`, { color: '#ff9f6a' });
 }
 function clearMobs() {
