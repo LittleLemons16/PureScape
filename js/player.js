@@ -933,7 +933,7 @@ export function animateModel(m, dt, anim, speed = 0) {
   { const hb0 = m.held && m.held.L;
     if (hb0 && hb0.userData.kind === 'bow' && !m.oneShot && (anim === 'idle' || anim === 'walk' || anim === 'run')) {
       const wal = anim !== 'idle', sw = wal ? Math.sin(m.phase) * (anim === 'run' ? 0.3 : 0.18) : Math.sin(t * 1.8) * 0.02;
-      shL = [-0.35 + sw, 0, 0.12]; elL = [-0.45 - (wal ? Math.max(0, -Math.sin(m.phase)) * 0.15 : 0), 0, 0];
+      shL = [-0.55 + sw * 0.5, 0.12, 0.1]; elL = [-1.0 - (wal ? Math.max(0, -Math.sin(m.phase)) * 0.1 : 0), 0, 0];   // elbow bent, the hand held out in front at the waist, gripping the bow
     } }
 
   // One-shot overrides
