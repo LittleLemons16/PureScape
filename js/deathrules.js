@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { G, CONFIG, Bus, log } from './config.js';
 import { ITEMS, addItem, canAdd } from './inventory.js';
 import { WB, groundY, registerEntity, unregisterEntity, regionAt } from './world.js';
-const regionAtSafe = (x, z) => ['siege', 'raid'].includes(regionAt(x, z).dungeonId);
+const regionAtSafe = (x, z) => ['siege', 'raid', 'banner'].includes(regionAt(x, z).dungeonId);
 
 const GRAVE_MS = 15 * 60 * 1000;
 export function deathRule() {

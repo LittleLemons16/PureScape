@@ -17,6 +17,7 @@ import { buildHouseArea } from './construction.js';
 import { buildSiegeArena, buildSiegeLobby } from './siege.js';
 import { buildRaid, buildRaidEntrance } from './raid.js';
 import { NEW_BOSSES } from './bosses.js';
+import { buildBannerArena, buildBannerLobby } from './bannerwars.js';
 import { MASTERS, getTask, checkTask, cancelTask, openSlayerRewards, openAdventureLog } from './slayer.js';
 import { cylGeo, coneGeo } from './player.js';
 import { addSpinner } from './realms.js';
@@ -1457,6 +1458,13 @@ export function buildExtras() {
     clearTreesIn(at[0], at[1], 9, 9);
     buildRaidEntrance(at, { registerNpcLines, joinRoad, heightAt });
     MAP_LABELS.push({ name: '🌊 Sunken Vault (raid)', x: at[0], z: at[1] - 6, t: 'lm', min: 0.6 });
+  });
+  WB.withRng(5155, () => {      // Banner Wars: the arena far out at sea and the Banner Marshal near the Siege Sergeant
+    buildBannerArena();
+    const at = landmarkSpot(66, -62, 10, 8, 70); if (!at) return;
+    clearTreesIn(at[0], at[1], 6, 6);
+    buildBannerLobby(at, { registerNpcLines, heightAt });
+    MAP_LABELS.push({ name: '🚩 Banner Wars', x: at[0], z: at[1] - 4, t: 'lm', min: 0.6 });
   });
   WB.withRng(5154, () => {      // Huntsman Rowan, at the edge of Lumhaven's fields: traps for sale, furs bought
     const at = landmarkSpot(70, 30, 8, 8, 60); if (!at) return;

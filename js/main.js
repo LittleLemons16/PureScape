@@ -41,6 +41,7 @@ import { initClues } from './clues.js';
 import { startCoach } from './coach.js';
 import { initHunter } from './hunter.js';
 import { initBosses } from './bosses.js';
+import { initBannerWars } from './bannerwars.js';
 import { initSailing, updateSailing } from './sailing.js';
 import { initParty } from './party.js';
 import { initEvents, updateEvents } from './events.js';
@@ -1003,8 +1004,8 @@ function openImport() {
 
 /** A one-time "What's new" window for returning players: every new thing to try and where to find it. */
 function showNews() {
-  if (!G.started || G.settings.seenNews === 'n4') return;
-  G.settings.seenNews = 'n4'; saveSettings();
+  if (!G.started || G.settings.seenNews === 'n5') return;
+  G.settings.seenNews = 'n5'; saveSettings();
   const R = [
     ['🌱', 'Farming', 'Farming plots west of Lumhaven, by Highmarch and by Qadir. Crops grow while you are away and never die.'],
     ['⚗️', 'Herblore', 'Herbs + vials of water + an ingredient make potions. Apothecaries stand by every farming plot.'],
@@ -1015,6 +1016,9 @@ function showNews() {
     ['👥', 'Parties', 'Right-click a player to invite them, or use Friends → Party Finder. Quest and Slayer kills are shared.'],
     ['📒', 'Diaries & trails', 'Achievement diaries in the Quests tab. Scroll boxes can start treasure trails.'],
     ['🪤', 'Hunter', 'Buy snares and box traps from Huntsman Rowan by Lumhaven\'s fields. Catch birds, kebbits, lizards and chinchompas.'],
+    ['🐉', 'New bosses', 'The Mire Hydra, Queen Skadi and the Stormcaller, and every boss now has mechanics: step out of red rings! Boss log in the Adventure log.'],
+    ['🚩', 'Banner Wars', 'Team capture-the-flag by the Banner Marshal, east of Lumhaven. Nothing is lost if you are knocked out.'],
+    ['📜', 'Story quests', 'The Drowned Crown, Roots of the Mire and A Home of One\'s Own.'],
     ['🎉', 'Events', 'Friendly random visitors bring gifts, and seasonal events come and go (Winterfest in December!).'],
   ];
   openModal("✨ What's new in PureScape", (body) => {
@@ -1035,6 +1039,7 @@ initEvents();    // kind random events and seasonal events
 initParty();     // parties, party finder, shared quest credit, group ironman
 initSailing();   // the Sailing skill: ports, ships, voyages, salvage
 initFarming();   // the Farming skill: patches, seeds, real-time growth
+initBannerWars(); // the Banner Wars team PvP minigame
 initBosses();    // boss mechanics and three new bosses
 initHunter();    // the Hunter skill
 initClues();     // treasure trails from scroll boxes
@@ -1127,7 +1132,7 @@ async function enter(mode) {
     } else log(`Your progress was loaded. Total play time: ${Math.floor(G.playTime / 60)} minutes.`, { color: '#bfe0ff' });
   });
   safe('Coach', () => { if (!data) startCoach(); });
-  safe('What\'s new', () => { if (data && G.settings.seenNews !== 'n4') setTimeout(showNews, 2500); });
+  safe('What\'s new', () => { if (data && G.settings.seenNews !== 'n5') setTimeout(showNews, 2500); });
   safe('Save', () => saveGame('event'));
   try { (await import('./gathering.js')).registerToolActs(); } catch (e) { console.error('[start-up] tool actions failed', e); }
   try { initFriends(); } catch (e) { console.error('[start-up] friends failed', e); }

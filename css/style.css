@@ -1396,3 +1396,10 @@ body.mobile #pl-box { font-size: 10px; min-width: 96px; top: calc(80px + var(--s
 #coach .co-btns { display: flex; justify-content: flex-end; gap: 6px; }
 #coach-ring { position: absolute; z-index: 65; pointer-events: none; border: 3px solid #ffd24a; border-radius: 12px; box-shadow: 0 0 0 4px rgba(255, 210, 74, 0.25), 0 0 18px rgba(255, 210, 74, 0.6); animation: coachpulse 1s infinite alternate; }
 @keyframes coachpulse { from { opacity: 0.6; } to { opacity: 1; } }
+
+/* ---- Banner Wars ---- */
+#bw-hud { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); z-index: 40; padding: 6px 14px; border-radius: 10px; background: rgba(20, 18, 28, 0.88); border: 1px solid rgba(216, 176, 64, 0.5); color: #f4ead0; font-size: 15px; font-weight: bold; text-align: center; }
+#bw-hud.hidden { display: none; }
+#bw-hud .bw-red { color: #ff7070; } #bw-hud .bw-blue { color: #70a0ff; }
+#bw-hud .small { font-weight: normal; font-size: 11px; }
+@media (max-height: 520px) { #bw-hud { top: 46px; } }

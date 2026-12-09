@@ -619,9 +619,14 @@ function onFx(msg) {
 // ---------------------------------------------------------------------------
 // PvP & duels
 // ---------------------------------------------------------------------------
+/** Minigames can decide who may fight whom (return true, a reason string, or undefined to use the normal rules). */
+export const PVP_HOOKS = [];
+/** Minigames where a PvP death costs nothing (return true to make it safe). */
+export const SAFE_PVP = [];
 export function canAttackPlayer(rp) {
   if (!rp || !G.remotePlayers.has(rp.id)) return 'That player is no longer here.';
   if (rp.dead) return 'That player is already dead.';
+  for (const h of PVP_HOOKS) { const r = h(rp); if (r !== undefined) return r; }
   if (duelWith === rp.id) return true;
   const me = regionAt(G.player.pos.x, G.player.pos.z);
   if (!me.wild) return 'You can only attack players in the Ashlands, or by challenging them to a duel.';
@@ -646,6 +651,7 @@ function onHit(msg) {
 export function notifyDeath(src, opts = {}) {
   if (!src || src.kind !== 'player') return;
   send({ t: 'died', killer: src.id, duel: opts.duel ? 1 : 0 });
+  if (!opts.duel && SAFE_PVP.some((f) => f())) { log(`${src.name} knocks you out! (No items are lost in minigames.)`, { color: '#ff8080' }); return; }
   if (opts.duel) {
     log(`You have been defeated in your duel by ${src.name}.`, { color: '#ff8080' });
     duelWith = null;
