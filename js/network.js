@@ -441,7 +441,7 @@ function myProfile() {
   const b = getBonuses();
   return {
     t: 'hello', name: G.profile.username, cls: G.profile.cls, colors: G.profile.colors, gear: gearOf(G.equipment),
-    ver: CONFIG.VERSION, mode: G.profile.mode || 'normal', grp: (G.profile.group && G.profile.group.name) || '', cb: combatLevel(), total: totalLevel(), levels: levelsSnapshot(), defB: b.def, maxHp: G.player?.maxHp || 10,
+    ver: CONFIG.VERSION, ed: G.profile.edited ? 1 : 0, mode: G.profile.mode || 'normal', grp: (G.profile.group && G.profile.group.name) || '', cb: combatLevel(), total: totalLevel(), levels: levelsSnapshot(), defB: b.def, maxHp: G.player?.maxHp || 10,
   };
 }
 function sendHello(to) {
@@ -514,7 +514,7 @@ function onHello(msg) {
     else log(`${name} is on an older version (${msg.ver}). Ask them to press Reload on the update banner, or refresh the page.`, { channel: 'system', color: '#ff9f6a' });
     Bus.emit('checkUpdate');
   }
-  rp.profile = { mode: ['ironman', 'group'].includes(msg.mode) ? msg.mode : 'normal', grp: typeof msg.grp === 'string' ? msg.grp.slice(0, 20) : '', levels: msg.levels || {}, cb: msg.cb | 0, total: msg.total | 0, defB: msg.defB | 0, cls: msg.cls, gear: msg.gear || {} };
+  rp.profile = { ed: !!msg.ed, mode: ['ironman', 'group'].includes(msg.mode) ? msg.mode : 'normal', grp: typeof msg.grp === 'string' ? msg.grp.slice(0, 20) : '', levels: msg.levels || {}, cb: msg.cb | 0, total: msg.total | 0, defB: msg.defB | 0, cls: msg.cls, gear: msg.gear || {} };
   rp.maxHp = msg.maxHp || 10;
   const isFriend = (G.friends || []).some((f) => f.toLowerCase() === name.toLowerCase());
   if (rp.name !== name || rp.cbShown !== rp.profile.cb || rp.friendShown !== isFriend) {
@@ -725,7 +725,7 @@ function inspect(rp) {
   openModal(`Inspect: ${rp.name}`, (body) => {
     const lv = rp.profile.levels || {};
     const gear = Object.values(rp.profile.gear || {}).filter(Boolean);
-    body.innerHTML = `<div class="inspect-head"><span>Combat level ${rp.profile.cb || 3}</span><span>Total level ${rp.profile.total || '?'}</span></div>
+    body.innerHTML = `<div class="inspect-head"><span>Combat level ${rp.profile.cb || 3}</span><span>Total level ${rp.profile.total || '?'}</span>${rp.profile.ed ? '<span style="color:#ff9f6a" title="This character\'s save was changed outside the game">✎ edited save</span>' : ''}</div>
       <div class="inspect-grid">${SKILLS.map((s) => `<div>${s.icon} ${s.name}: <b style="color:#ff0">${lv[s.id] || 1}</b></div>`).join('')}</div>
       <div class="side-title" style="margin-top:8px">Equipment</div>
       <div class="inspect-gear">${gear.length ? gear.map((id) => ITEMS[id] ? `<div class="slot filled" title="${escapeHtml(ITEMS[id].name)}">${slotHtml(id, 1)}</div>` : '').join('') : '<span class="muted">Nothing worn.</span>'}</div>

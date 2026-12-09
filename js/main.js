@@ -9,7 +9,7 @@ import { G, CONFIG, GFX, GFX_LEVELS, gfx, Bus, $, log, clamp, lerp, smoothstep, 
 import { Audio } from './audio.js';
 import { renderSkillsTab, updateXpTracker, combatLevel, levelForXp, combatLevelFrom, SKILLS } from './skills.js';
 import { renderInventory, renderEquipment, renderQuests, updateQuestTracker, openModal, closeModal, isDialogueOpen, closeDialogue, dialogueAnchor, hideContextMenu, getIcon } from './inventory.js';
-import { listCharacters, loadCharacter, applySave, startAutosave, saveGame, exportSave, importSave, loadSettings, saveSettings, deleteCharacter } from './save.js';
+import { listCharacters, loadCharacter, applySave, startAutosave, saveGame, exportSave, importSave, loadSettings, saveSettings, deleteCharacter, listBackups, restoreBackup } from './save.js';
 import { setUnderground, groundY, riverX as riverXNow, setTerrainDetail, updateWaterLighting, buildWorld, updateWorld, drawMinimap, regionAt, preloadChunks } from './world.js';
 import { createLocalPlayer, updatePlayer, playerTick, createHumanoid, setHumanoidGear, animateModel } from './player.js';
 import { skillTick } from './gathering.js';
@@ -1139,6 +1139,7 @@ async function enter(mode) {
     } else log(`Your progress was loaded. Total play time: ${Math.floor(G.playTime / 60)} minutes.`, { color: '#bfe0ff' });
   });
   safe('Coach', () => { if (!data) startCoach(); });
+  safe('Cloud tip', () => { if (data && cloudConfigured() && !cloudSignedIn() && (G.playTime || 0) > 3600) setTimeout(() => log('💾 Tip: sign in with ☁️ Account on the start menu to keep your characters safe online, on every device.', { color: '#9fe0ff' }), 9000); });
   safe('What\'s new', () => { if (data && G.settings.seenNews !== 'n5') setTimeout(showNews, 2500); });
   safe('Save', () => saveGame('event'));
   try { (await import('./gathering.js')).registerToolActs(); } catch (e) { console.error('[start-up] tool actions failed', e); }
@@ -1287,6 +1288,10 @@ function renderSettings() {
         row('Deaths', ['gentle', 'classic'].map((k) => `<button class="btn btn-small ${on((G.settings.deathRule || 'gentle') === k)}" data-death="${k}">${k === 'gentle' ? 'Gentle' : 'Classic'}</button>`).join(''), 'Gentle: keep everything. Classic: keep 3 items, the rest wait in a gravestone for 15 minutes. (World 2 always uses Classic.)', true),
         row('Random events', tog('set-revents', G.settings.randomEvents !== false, 'Random events'), 'Friendly visitors with gifts every so often. Never harmful.'),
       ])}
+      ${sec('backups', '💾', 'Saves & backups', [
+        `<div class="set-row"><div class="muted small">The game keeps your last 3 saves of this character (at least 10 minutes apart). Restoring one reloads the game.${cloudSignedIn() ? ' You are signed in, so your character is also kept online.' : ' Sign in with ☁️ Account on the start menu to keep your characters online too.'}</div></div>`,
+        ...listBackups(G.profile.username).map((b, i) => row(`${new Date(b.savedAt || 0).toLocaleString()}`, `<button class="btn btn-small" data-bak="${i}">Restore</button>`, `Total level ${Object.values(b.skills || {}).reduce((a, s) => a + (s.level || 1), 0)} · ${Math.floor((b.playTime || 0) / 60)} min played`)),
+      ])}
       ${sec('access', '♿', 'Accessibility', [
         row('Colour-blind friendly', tog('set-cb', !!G.settings.cb, 'Colour-blind friendly'), 'Red/green become orange/blue: monsters on the map, health bars and party markers.'),
         row('Text size', ['n', 'l', 'xl'].map((k) => `<button class="btn btn-small ${on((G.settings.textSize || 'n') === k)}" data-tsz="${k}">${{ n: 'Normal', l: 'Large', xl: 'Extra large' }[k]}</button>`).join(''), 'Bigger chat, windows and quest text (handy on phones).', true),
@@ -1340,6 +1345,11 @@ function renderSettings() {
   const afs = panel.querySelector('#set-autofs'); if (afs) afs.onclick = () => { G.settings.autoFullscreen = G.settings.autoFullscreen === false; saveSettings(); renderSettings(); };
   panel.querySelector('#set-pickup').onclick = () => { G.settings.pickupText = G.settings.pickupText === false; saveSettings(); renderSettings(); };
   panel.querySelector('#set-toasts').onclick = () => { G.settings.toasts = !G.settings.toasts; saveSettings(); renderSettings(); };
+  panel.querySelectorAll('[data-bak]').forEach((b) => b.addEventListener('click', () => {
+    if (!confirm('Go back to this older save? Progress since then will be lost (your current save is kept as a backup).')) return;
+    G.noSave = true;
+    if (restoreBackup(G.profile.username, +b.dataset.bak)) location.reload();
+  }));
   panel.querySelector('#set-cb').onclick = () => { G.settings.cb = !G.settings.cb; saveSettings(); applyA11y(); renderSettings(); log(G.settings.cb ? 'Colour-blind friendly colours on (health bars change as monsters appear).' : 'Colour-blind friendly colours off.'); };
   panel.querySelectorAll('[data-tsz]').forEach((b) => b.addEventListener('click', () => { G.settings.textSize = b.dataset.tsz; saveSettings(); applyA11y(); Audio.click(); renderSettings(); }));
   panel.querySelector('#set-revents').onclick = () => { G.settings.randomEvents = G.settings.randomEvents === false; saveSettings(); renderSettings(); };

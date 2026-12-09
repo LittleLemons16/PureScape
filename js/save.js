@@ -15,6 +15,32 @@ let autosaveTimer = null;
 let pendingSave = null;
 
 function keyFor(name) { return CONFIG.SAVE_PREFIX + name.toLowerCase(); }
+// ---- save signature: a save edited by hand is noticed (a deterrent only: there is no game server) ----------
+function signOf(data) {
+  const { sig, ...rest } = data; void sig;
+  const str = 'ps1|' + JSON.stringify(rest);
+  let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return (h >>> 0).toString(36);
+}
+const signed = (data) => { data.sig = signOf(data); return data; };
+// ---- automatic backups: the last 3 saves of each character, at least 10 minutes apart ------------------------
+const bakKey = (name) => keyFor(name) + '_bak';
+export function listBackups(name) { try { return JSON.parse(localStorage.getItem(bakKey(name)) || '[]'); } catch (e) { return []; } }
+function keepBackup(name) {
+  try {
+    const raw = localStorage.getItem(keyFor(name)); if (!raw) return;
+    const cur = JSON.parse(raw), list = listBackups(name);
+    if (list.length && (cur.savedAt || 0) - (list[0].savedAt || 0) < 10 * 60 * 1000) return;
+    list.unshift(cur); localStorage.setItem(bakKey(name), JSON.stringify(list.slice(0, 3)));
+  } catch (e) { /* storage full: backups are a bonus */ }
+}
+/** Puts an older save back (the current one becomes a backup first). */
+export function restoreBackup(name, i) {
+  const b = listBackups(name)[i]; if (!b) return false;
+  keepBackup(name);
+  b.savedAt = Date.now(); localStorage.setItem(keyFor(name), JSON.stringify(signed(b)));
+  return true;
+}
 
 function storageOk() {
   try {
@@ -152,7 +178,7 @@ export function buildSaveData() {
     game: CONFIG.GAME_NAME,
     username: G.profile.username,
     cls: G.profile.cls,
-    mode: G.profile.mode || 'normal', group: G.profile.group || null,
+    mode: G.profile.mode || 'normal', group: G.profile.group || null, edited: !!G.profile.edited,
     colors: { ...G.profile.colors },
     pos: p ? { x: +(G.sailSafe || p.pos).x.toFixed(2), z: +(G.sailSafe || p.pos).z.toFixed(2) } : { ...CONFIG.SPAWN },   // never saved at sea
     hpv: 1,
@@ -184,9 +210,10 @@ export function buildSaveData() {
 
 export function saveGame(reason = 'auto') {
   writeDeviceFriends();
-  if (!G.started || !HAS_STORAGE) return false;
+  if (!G.started || !HAS_STORAGE || G.noSave) return false;   // (noSave: an older save is being restored)
   try {
-    const data = buildSaveData();
+    const data = signed(buildSaveData());
+    keepBackup(data.username);
     localStorage.setItem(keyFor(data.username), JSON.stringify(data));
     addToIndex(data.username);
     G.dirty = false;
@@ -231,6 +258,8 @@ export function startAutosave() {
 export function applySave(data, fresh) {
   if (data) {
     G.profile.username = sanitizeName(data.username) || 'Adventurer';
+    G.profile.edited = !!data.edited || (!!data.sig && data.sig !== signOf(data));   // a save changed by hand outside the game
+    if (G.profile.edited && !data.edited) log('This save was changed outside the game. It still works, but it is marked as edited.', { color: '#ff9f6a' });
     G.profile.cls = data.cls || 'warrior';
     G.profile.mode = ['ironman', 'group'].includes(data.mode) ? data.mode : 'normal';
     G.profile.group = data.group && Array.isArray(data.group.members) ? data.group : null;
@@ -298,8 +327,9 @@ export function importSave(code) {
     if (!validate(data)) return { ok: false, error: 'That save code is not valid.' };
     data.username = sanitizeName(data.username) || 'Adventurer';
     if (!HAS_STORAGE) return { ok: false, error: 'Browser storage is unavailable.' };
+    if (data.sig && data.sig !== signOf(data)) data.edited = true;   // a save code changed by hand stays marked as edited
     data.born = Date.now(); data.savedAt = Date.now();     // importing is a deliberate restore: it counts as newer than any earlier delete
-    localStorage.setItem(keyFor(data.username), JSON.stringify(data));
+    localStorage.setItem(keyFor(data.username), JSON.stringify(signed(data)));
     addToIndex(data.username);
     return { ok: true, data };
   } catch (e) {
