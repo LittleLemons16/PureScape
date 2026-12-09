@@ -327,6 +327,7 @@ class Particles {
       const a = Math.random() * Math.PI * 2, r = Math.random() * sp;
       this.pos[i * 3] = x; this.pos[i * 3 + 1] = y; this.pos[i * 3 + 2] = z;
       this.vel[i * 3] = Math.cos(a) * r; this.vel[i * 3 + 1] = up * (0.5 + Math.random() * 0.7); this.vel[i * 3 + 2] = Math.sin(a) * r;
+      if (o.dir) { const j = 0.75 + Math.random() * 0.5; this.vel[i * 3] += o.dir[0] * j; this.vel[i * 3 + 1] += o.dir[1] * j; this.vel[i * 3 + 2] += o.dir[2] * j; }   // a directed stream (breath, sprays)
       const cc = o.colors ? tmpC.set(o.colors[k % o.colors.length]) : this.c;
       this.col[i * 3] = cc.r; this.col[i * 3 + 1] = cc.g; this.col[i * 3 + 2] = cc.b;
       this.life[i] = this.maxLife[i] = (o.life ?? 1) * (0.7 + Math.random() * 0.6);

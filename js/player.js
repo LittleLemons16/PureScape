@@ -589,8 +589,13 @@ export function createCreature(kind, opts = {}) {
     const head = new THREE.Group();
     head.position.set(0, 0.98, 0.62);
     head.add(M(boxGeo(0.36, 0.34, 0.36), fur, 0, 0, 0.1));
-    head.add(M(boxGeo(0.2, 0.18, 0.3), fur, 0, -0.06, 0.38));
-    head.add(M(boxGeo(0.08, 0.06, 0.05), mat('#111'), 0, -0.02, 0.54, false));
+    head.add(M(boxGeo(0.2, 0.11, 0.3), fur, 0, -0.025, 0.38));                       // upper muzzle
+    head.add(M(boxGeo(0.08, 0.06, 0.05), mat('#111'), 0, 0.0, 0.54, false));
+    { const jaw = new THREE.Group(); jaw.position.set(0, -0.09, 0.24); head.add(jaw);   // the lower jaw opens and snaps shut when it bites
+      jaw.add(M(boxGeo(0.17, 0.06, 0.28), fur, 0, -0.02, 0.14, false));
+      for (const s2 of [1, -1]) { const f2 = M(coneGeo(0.018, 0.06, 4), mat('#f4f0e0'), s2 * 0.06, 0.03, 0.25, false); jaw.add(f2);
+        const f3 = M(coneGeo(0.018, 0.06, 4), mat('#f4f0e0'), s2 * 0.06, -0.075, 0.4, false); f3.rotation.x = Math.PI; head.add(f3); }
+      c.jaw = jaw; }
     head.add(M(coneGeo(0.07, 0.2, 4), fur, 0.11, 0.24, 0.05, false));
     head.add(M(coneGeo(0.07, 0.2, 4), fur, -0.11, 0.24, 0.05, false));
     head.add(M(boxGeo(0.05, 0.05, 0.02), mat('#7fd0ff', { basic: true }), 0.09, 0.06, 0.29, false));
@@ -617,6 +622,8 @@ export function createCreature(kind, opts = {}) {
     const head = new THREE.Group();
     head.position.set(0, 0.45, 0.55);
     for (const s2 of [1, -1]) head.add(M(boxGeo(0.08, 0.08, 0.06), mat('#ff3030', { basic: true }), s2 * 0.12, 0.1, 0.12, false));
+    c.fangs = [];
+    for (const s2 of [1, -1]) { const fg = new THREE.Group(); fg.position.set(s2 * 0.08, 0.02, 0.18); const fm = M(coneGeo(0.035, 0.16, 4), mat('#d8d0b8'), 0, -0.08, 0, false); fm.rotation.x = Math.PI; fg.add(fm); head.add(fg); c.fangs.push(fg); }
     body.add(head);
     c.head = head;
     for (let i = 0; i < 8; i++) {
@@ -658,7 +665,7 @@ export function createCreature(kind, opts = {}) {
     for (let i = 0; i < 4; i++) {
       const seg = new THREE.Group();
       seg.position.set(0, i === 0 ? 0 : 0.3, i === 0 ? 0 : -0.05);
-      seg.rotation.x = -0.6;
+      seg.rotation.x = i === 0 ? 0 : 0.6;                                   // each segment bends further forward: the tail arches up and over the back
       seg.add(M(boxGeo(0.2 - i * 0.03, 0.32, 0.2 - i * 0.03), shell, 0, 0.15, 0, false));
       parent.add(seg);
       parent = seg;
@@ -667,6 +674,52 @@ export function createCreature(kind, opts = {}) {
     body.add(tail);
     c.tail = tail;
     c.height = 1.2;
+  } else if (kind === 'drake') {
+    // A wyvern-like drake: long neck, horned head with a hinged jaw, bat wings, a spiked tail
+    const hide = mat(opts.color || '#7a1a10'), belly = mat('#c8642a'), dark = mat('#2a0806'), horn = mat('#e8dcc0');
+    body.add(M(boxGeo(0.95, 0.8, 1.7), hide, 0, 1.25, 0));
+    body.add(M(boxGeo(0.8, 0.2, 1.4), belly, 0, 0.86, 0.05, false));
+    for (let i = 0; i < 4; i++) { const sp = M(coneGeo(0.08, 0.28, 4), dark, 0, 1.74, 0.6 - i * 0.4, false); body.add(sp); }
+    const neck = new THREE.Group(); neck.position.set(0, 1.45, 0.8); body.add(neck);
+    { const n1 = M(boxGeo(0.42, 0.42, 0.8), hide, 0, 0.3, 0.3); n1.rotation.x = -0.75; neck.add(n1);
+      const n2 = M(boxGeo(0.32, 0.12, 0.7), belly, 0, 0.18, 0.4, false); n2.rotation.x = -0.75; neck.add(n2); }
+    const head = new THREE.Group(); head.position.set(0, 0.68, 0.62); neck.add(head);
+    head.add(M(boxGeo(0.5, 0.4, 0.55), hide, 0, 0, 0.05));
+    head.add(M(boxGeo(0.36, 0.18, 0.5), hide, 0, 0.02, 0.5));
+    for (const s2 of [1, -1]) {
+      const h1 = M(coneGeo(0.06, 0.45, 4), horn, s2 * 0.17, 0.24, -0.25, false); h1.rotation.x = -1.1; head.add(h1);
+      head.add(M(boxGeo(0.08, 0.06, 0.03), mat('#ffd000', { basic: true }), s2 * 0.18, 0.1, 0.3, false));
+      const tooth = M(coneGeo(0.022, 0.08, 4), horn, s2 * 0.12, -0.1, 0.68, false); tooth.rotation.x = Math.PI; head.add(tooth);
+    }
+    { const jaw = new THREE.Group(); jaw.position.set(0, -0.12, 0.15); head.add(jaw);
+      jaw.add(M(boxGeo(0.32, 0.1, 0.62), hide, 0, -0.04, 0.3, false));
+      jaw.add(M(boxGeo(0.24, 0.04, 0.5), mat('#ff6a2a', { basic: true }), 0, 0.02, 0.28, false));   // the glowing throat, seen when it opens
+      c.jaw = jaw; }
+    const mouth = new THREE.Object3D(); mouth.position.set(0, -0.08, 0.8); head.add(mouth); c.mouth = mouth;
+    c.head = head; c.neck = neck;
+    for (const [x, z] of [[0.36, 0.55], [-0.36, 0.55], [0.36, -0.55], [-0.36, -0.55]]) {
+      const leg = new THREE.Group(); leg.position.set(x, 0.95, z);
+      leg.add(M(boxGeo(0.26, 0.95, 0.3), hide, 0, -0.45, 0));
+      leg.add(M(boxGeo(0.3, 0.1, 0.4), dark, 0, -0.9, 0.06, false));
+      body.add(leg); c.legs.push(leg);
+    }
+    const wingM = mat('#5a1008', { side: THREE.DoubleSide });
+    c.wings = [];
+    for (const s2 of [1, -1]) {
+      const w = new THREE.Group(); w.position.set(s2 * 0.45, 1.58, 0.4); body.add(w);
+      const inner = new THREE.Group(); inner.rotation.set(0, s2 * 0.55, -s2 * 1.15); w.add(inner);   // at rest: folded down along the flank and swept back
+      inner.add(M(boxGeo(1.4, 0.07, 0.1), dark, s2 * 0.7, 0, 0, false));                              // the leading arm bone
+      const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(s2 * 1.45, 0); sh.lineTo(s2 * 1.05, 0.75); sh.lineTo(s2 * 0.55, 0.95); sh.lineTo(0, 0.7); sh.closePath();
+      const mg = new THREE.ShapeGeometry(sh); mg.rotateX(-Math.PI / 2);
+      const memb = new THREE.Mesh(mg, wingM); memb.castShadow = true; inner.add(memb);               // a ragged triangular membrane trailing behind the arm
+      for (const k of [0.55, 1.05]) { const fgr = M(boxGeo(0.04, 0.04, 0.85), dark, s2 * k, 0.01, -0.38, false); fgr.rotation.y = -s2 * 0.35; inner.add(fgr); }
+      c.wings.push(w);
+    }
+    const tail = new THREE.Group(); tail.position.set(0, 1.25, -0.85); body.add(tail);
+    { let par = tail; for (let i = 0; i < 4; i++) { const seg = new THREE.Group(); seg.position.set(0, 0, i === 0 ? 0 : -0.45); seg.rotation.x = 0.12; seg.add(M(boxGeo(0.4 - i * 0.08, 0.34 - i * 0.06, 0.5), hide, 0, 0, -0.22, false)); par.add(seg); par = seg; }
+      const tip = M(coneGeo(0.12, 0.35, 4), dark, 0, 0, -0.55, false); tip.rotation.x = -Math.PI / 2; par.add(tip); }
+    c.tail = tail;
+    c.height = 2.6;
   } else if (kind === 'wisp') {
     const core = M(sphGeo(0.28, 10, 8), mat(opts.color || '#8affee', { basic: true }), 0, 1.3, 0, false);
     const halo = M(sphGeo(0.55, 10, 8), mat(opts.color || '#8affee', { basic: true, opacity: 0.25 }), 0, 1.3, 0, false);
@@ -678,7 +731,7 @@ export function createCreature(kind, opts = {}) {
   }
   root.scale.setScalar(opts.scale || 1);
   c.height *= opts.scale || 1;
-  if (kind !== 'wisp') addBlobShadow(root, { chicken: 0.3, cow: 0.95, wolf: 0.7, scorpion: 0.75 }[kind] || 0.6);
+  if (kind !== 'wisp') addBlobShadow(root, { chicken: 0.3, cow: 0.95, wolf: 0.7, scorpion: 0.75, drake: 1.3 }[kind] || 0.6);
   return c;
 }
 
@@ -723,7 +776,7 @@ export function setOverheadIcon(model, kind) {
 // ---------------------------------------------------------------------------
 // ANIMATION
 // ---------------------------------------------------------------------------
-const ONE_SHOT_DUR = { stab: 0.55, crush: 0.7, smash: 0.95, punch: 0.45, slash: 0.62, shoot: 0.85, cast: 0.9, bury: 1.7, hit: 0.3, cook: 0.9, smith: 0.6, pickup: 0.5, eat: 1.1, teleport: 3.0, pray: 1.0, flap: 0.6, peck: 0.6 };
+const ONE_SHOT_DUR = { stab: 0.55, crush: 0.7, smash: 0.95, punch: 0.45, slash: 0.62, shoot: 0.85, cast: 0.9, bury: 1.7, hit: 0.3, cook: 0.9, smith: 0.6, pickup: 0.5, eat: 1.1, teleport: 3.0, pray: 1.0, flap: 0.6, peck: 0.6, breath: 1.2 };
 /** Which attack animation a melee weapon uses: stab (daggers, spears), crush (maces, hammers), smash (two-handers, battleaxes), punch (no weapon), slash (swords, scimitars, axes). */
 export function meleeAnimFor(d) {
   if (!d || !d.id || !d.icon) return 'punch';
@@ -1013,41 +1066,56 @@ export function animateModel(m, dt, anim, speed = 0) {
         break;
       }
       case 'stab': {
-        // daggers and spears: draw back, lunge forward on the front foot, recover
-        const back = p < 0.3 ? easeOut(p / 0.3) : 0, lunge = p >= 0.3 && p < 0.55 ? easeOut((p - 0.3) / 0.25) : p >= 0.55 ? 1 - easeOut((p - 0.55) / 0.45) : 0;
-        shR = [-0.9 + back * 0.6 - lunge * 0.75, 0, -0.15]; elR = [-1.5 * back + (-0.1) * lunge - 0.3 * (1 - back - lunge), 0, 0];
-        shL = [-0.4 + lunge * 0.3, 0, 0.35]; elL = [-0.7, 0, 0];
-        hipL = [-0.45 * lunge, 0, 0.05]; knL = [0.35 * lunge, 0, 0]; hipR = [0.35 * lunge, 0, -0.05]; knR = [0.15, 0, 0];
-        hipsX = 0.28 * lunge - 0.08 * back; torsoY = -0.25 * back + 0.15 * lunge; headX = 0.1 * lunge;
+        // daggers and spears: pull the hand back to the ribs (point still on the target), then drive it straight out on a lunge, and recover
+        const ch = p < 0.3 ? easeOut(p / 0.3) : 0, th = p >= 0.3 && p < 0.46 ? easeOut((p - 0.3) / 0.16) : 0, rec = p >= 0.46 ? easeOut((p - 0.46) / 0.54) : 0;
+        const out = p < 0.3 ? 0 : p < 0.46 ? th : 1 - rec, cock = p < 0.3 ? ch : p < 0.46 ? 1 - th : 0;
+        shR = [lerpN(-0.6, -0.15, cock) - out * 0.95, -0.1 * cock, -0.2 + 0.12 * out]; elR = [-0.6 - cock * 1.3 + out * 0.55, 0, 0];
+        shL = [-0.5 + 0.35 * cock - 0.2 * out, 0, 0.4]; elL = [-0.8, 0, 0];
+        torsoY = -0.45 * cock + 0.35 * out; hipsX = -0.06 * cock + 0.3 * out;
+        hipL = [-0.55 * out, 0, 0.06]; knL = [0.1 + 0.45 * out, 0, 0]; hipR = [0.4 * out + 0.1 * cock, 0, -0.06]; knR = [0.12, 0, 0];
+        headX = 0.12 * out; headY = 0.15 * cock - 0.2 * out;
         swingTrail(m, null);
         break;
       }
       case 'crush': {
-        // maces and hammers: one-armed overhead blow straight down
-        const up = p < 0.4 ? easeOut(p / 0.4) : 0, down = p >= 0.4 && p < 0.58 ? easeIn((p - 0.4) / 0.18) : p >= 0.58 ? 1 - easeOut((p - 0.58) / 0.42) * 0.9 : 0;
-        shR = [-0.6 - up * 2.4 + down * 2.0, 0, -0.2]; elR = [-0.3 - up * 0.9 + down * 0.8, 0, 0];
-        shL = [-0.3, 0, 0.45]; elL = [-0.5, 0, 0];
-        hipsX = -0.15 * up + 0.38 * down; hipsY = 0.92 - 0.06 * down; knL = [0.25 * down, 0, 0]; knR = [0.25 * down, 0, 0]; headX = 0.2 * down;
+        // maces and hammers: the head is swung back behind the shoulder, then brought over the top and down onto the target
+        const up = p < 0.38 ? easeOut(p / 0.38) : 0, hit = p >= 0.38 && p < 0.54 ? easeIn((p - 0.38) / 0.16) : 0, rec = p >= 0.54 ? easeOut((p - 0.54) / 0.46) : 0;
+        if (p < 0.38) { shR = [lerpN(-0.6, -2.75, up), -0.2 * up, lerpN(-0.2, -0.3, up)]; elR = [lerpN(-0.4, -1.3, up), 0, 0]; }
+        else if (p < 0.54) { shR = [lerpN(-2.75, -0.95, hit), -0.2 * (1 - hit), -0.3 + 0.12 * hit]; elR = [lerpN(-1.3, -0.1, hit), 0, 0]; }
+        else { shR = [lerpN(-0.95, -0.6, rec), 0, -0.18]; elR = [lerpN(-0.1, -0.4, rec), 0, 0]; }
+        const dn = p < 0.38 ? 0 : p < 0.54 ? hit : 1 - rec;
+        shL = [-0.35 - 0.3 * up + 0.2 * dn, 0, 0.5]; elL = [-0.6, 0, 0];
+        torsoY = -0.35 * up + 0.3 * dn; hipsX = -0.14 * up + 0.4 * dn; hipsY = 0.92 - 0.07 * dn;
+        hipL = [-0.35 * dn, 0, 0.08]; knL = [0.1 + 0.4 * dn, 0, 0]; hipR = [0.2 * dn, 0, -0.08]; knR = [0.1 + 0.25 * dn, 0, 0];
+        headX = -0.1 * up + 0.25 * dn;
         swingTrail(m, null);
         break;
       }
       case 'smash': {
-        // two-handed swords and battleaxes: both hands, a big wind-up over the shoulder and a heavy diagonal swing
-        const wind = p < 0.42 ? easeOut(p / 0.42) : 0, cut = p >= 0.42 && p < 0.62 ? easeIn((p - 0.42) / 0.2) : 0, rec = p >= 0.62 ? easeOut((p - 0.62) / 0.38) : 0;
-        const k = p < 0.42 ? wind : p < 0.62 ? 1 - cut : 0;
-        shR = [-0.6 - k * 1.7 + cut * 0.4 + rec * 0.2, -0.45 * k, -0.4 + 0.1 * k]; elR = [-0.6 - k * 1.3, 0, 0];
-        shL = [-0.7 - k * 1.6 + cut * 0.3, 0.3 * k, 0.55 - 0.3 * k]; elL = [-0.9 - k * 0.9, 0, 0];
-        torsoY = 0.55 * k - 0.6 * cut * (1 - rec); hipsX = -0.12 * k + 0.45 * cut * (1 - rec); hipsY = 0.92 - 0.08 * cut * (1 - rec);
-        hipL = [-0.4 * cut, 0, 0.12]; knL = [0.5 * cut * (1 - rec), 0, 0]; hipR = [0.3 * cut, 0, -0.12]; knR = [0.2, 0, 0]; headX = 0.25 * cut;
-        swingTrail(m, p >= 0.42 && p < 0.66 ? (p - 0.42) / 0.24 : null, (p - 0.42) / 0.24, 0xffe0b0);
+        // two-handed swords and battleaxes: both hands on the grip, raised high behind the head, then a heavy chop straight down
+        const wind = p < 0.4 ? easeOut(p / 0.4) : 0, cut = p >= 0.4 && p < 0.58 ? easeIn((p - 0.4) / 0.18) : 0, rec = p >= 0.58 ? easeOut((p - 0.58) / 0.42) : 0;
+        const dn = p < 0.4 ? 0 : p < 0.58 ? cut : 1 - rec;
+        if (p < 0.4) { shR = [lerpN(-0.7, -2.7, wind), -0.25 * wind, lerpN(-0.25, -0.05, wind)]; elR = [lerpN(-0.6, -0.7, wind), 0, 0];
+                       shL = [lerpN(-0.7, -2.7, wind), 0.3 * wind, lerpN(0.35, 0.12, wind)]; elL = [lerpN(-0.8, -0.75, wind), 0, 0]; }
+        else if (p < 0.58) { shR = [lerpN(-2.7, -0.8, cut), lerpN(-0.25, -0.1, cut), -0.05]; elR = [lerpN(-0.7, -0.1, cut), 0, 0];
+                             shL = [lerpN(-2.7, -0.85, cut), lerpN(0.3, 0.45, cut), 0.12]; elL = [lerpN(-0.75, -0.15, cut), 0, 0]; }
+        else { shR = [lerpN(-0.8, -0.65, rec), -0.1 * (1 - rec), lerpN(-0.05, -0.2, rec)]; elR = [lerpN(-0.1, -0.5, rec), 0, 0];
+               shL = [lerpN(-0.85, -0.6, rec), 0.45 * (1 - rec), lerpN(0.12, 0.35, rec)]; elL = [lerpN(-0.15, -0.7, rec), 0, 0]; }
+        torsoY = -0.2 * wind - 0.2 * dn; hipsX = -0.16 * wind + 0.5 * dn; hipsY = 0.92 - 0.1 * dn;
+        hipL = [0.1 * wind - 0.55 * dn, 0, 0.12]; knL = [0.1 + 0.6 * dn, 0, 0]; hipR = [0.35 * dn, 0, -0.12]; knR = [0.1 + 0.3 * dn, 0, 0];
+        headX = -0.2 * wind + 0.3 * dn;
+        swingTrail(m, p >= 0.4 && p < 0.62 ? (p - 0.4) / 0.22 : null, (p - 0.4) / 0.22, 0xffe0b0);
         break;
       }
       case 'punch': {
-        // bare fists: a quick jab and a cross
-        const j1 = p < 0.5 ? Math.sin((p / 0.5) * Math.PI) : 0, j2 = p >= 0.5 ? Math.sin(((p - 0.5) / 0.5) * Math.PI) : 0;
-        shL = [-1.0 - j1 * 0.6, 0, 0.3]; elL = [-1.6 + j1 * 1.4, 0, 0];
-        shR = [-1.0 - j2 * 0.6, 0, -0.3]; elR = [-1.6 + j2 * 1.4, 0, 0];
-        torsoY = 0.25 * j1 - 0.3 * j2; hipsX = 0.1; knL = [0.25, 0, 0]; knR = [0.25, 0, 0]; hipL = [-0.25, 0, 0.1]; hipR = [0.1, 0, -0.1];
+        // bare fists: hands up in a guard, a snapping left jab, then a right cross thrown with the hips
+        const jab = p < 0.14 ? easeOut(p / 0.14) : p < 0.22 ? 1 : p < 0.36 ? 1 - easeOut((p - 0.22) / 0.14) : 0;
+        const crs = p < 0.42 ? 0 : p < 0.56 ? easeOut((p - 0.42) / 0.14) : p < 0.64 ? 1 : p < 0.82 ? 1 - easeOut((p - 0.64) / 0.18) : 0;
+        shL = [lerpN(-0.85, -1.55, jab), 0.25 * jab, lerpN(0.35, 0.05, jab)]; elL = [lerpN(-2.0, -0.08, jab), 0, 0];
+        shR = [lerpN(-0.85, -1.55, crs), 0.4 * crs, lerpN(-0.35, -0.02, crs)]; elR = [lerpN(-2.0, -0.08, crs), 0, 0];
+        torsoY = 0.3 * jab - 0.6 * crs; hipsY = 0.9; hipsX = 0.08 + 0.12 * crs;
+        hipL = [-0.3, 0, 0.1]; knL = [0.25, 0, 0]; hipR = [0.15, 0, -0.1]; knR = [0.3 + 0.15 * crs, 0, 0];
+        headX = 0.12; headY = -0.15 * jab + 0.3 * crs;
         break;
       }
       case 'bury': {
@@ -1093,10 +1161,10 @@ export function animateModel(m, dt, anim, speed = 0) {
   { const hw = m.held && m.held.R;
     if (hw && hw.userData.baseX !== undefined && hw.userData.kind !== 'staff') {
       let aim = null; const os = m.oneShot, q = os ? clamp(os.t / os.dur, 0, 1) : 0;
-      if (os && os.name === 'stab') aim = 0.05;
+      if (os && os.name === 'stab') aim = 0.02;   // the point stays on the target through the whole thrust
       else if (os && os.name === 'slash') aim = q < 0.28 ? lerpN(-1.2, -2.25, easeOut(q / 0.28)) : q < 0.48 ? lerpN(-2.25, 0.35, easeOut((q - 0.28) / 0.2)) : lerpN(0.35, -1.15, easeOut((q - 0.48) / 0.52));   // blade back over the shoulder, then whipped down through the target
-      else if (os && os.name === 'smash' && q < 0.5) aim = -2.2;
-      else if (os && os.name === 'crush' && q < 0.45) aim = -2.0;
+      else if (os && os.name === 'smash') aim = q < 0.4 ? lerpN(-1.3, -2.5, easeOut(q / 0.4)) : q < 0.58 ? lerpN(-2.5, 0.4, easeIn((q - 0.4) / 0.18)) : lerpN(0.4, -1.15, easeOut((q - 0.58) / 0.42));   // blade back behind the head, then chopped down in front
+      else if (os && os.name === 'crush') aim = q < 0.38 ? lerpN(-1.0, -2.5, easeOut(q / 0.38)) : q < 0.54 ? lerpN(-2.5, 0.55, easeIn((q - 0.38) / 0.16)) : lerpN(0.55, -0.9, easeOut((q - 0.54) / 0.46));   // the mace head drops behind the shoulder, then comes over onto the target
       else if (!os && (anim === 'idle' || anim === 'walk' || anim === 'run') && hw.userData.blade) aim = -1.15;   // swords are carried blade-up, leaning a little forward (not sticking straight out)
       else if (!os && anim === 'chop') { const pc = (t % 1.1) / 1.1; aim = pc < 0.5 ? -1.7 : pc < 0.7 ? lerpN(-1.7, 0.15, (pc - 0.5) / 0.2) : lerpN(0.15, -0.6, (pc - 0.7) / 0.3); }   // the axe bit is raised behind, then driven into the trunk
       else if (!os && anim === 'mine') { const pc = (t % 1.25) / 1.25; aim = pc < 0.55 ? -1.9 : pc < 0.72 ? lerpN(-1.9, 0.75, (pc - 0.55) / 0.17) : lerpN(0.75, -0.6, (pc - 0.72) / 0.28); }   // the pick comes over the head and down into the rock
@@ -1140,9 +1208,9 @@ export function animateModel(m, dt, anim, speed = 0) {
 
 function animateCreature(c, dt, anim, speed) {
   const t = c.t;
-  let legA = 0, headX = 0, bodyY = 0, bodyRotX = 0, wing = 0, lunge = 0, sway = 0;
+  let legA = 0, headX = 0, bodyY = 0, bodyRotX = 0, wing = 0, lunge = 0, sway = 0, jaw = 0, fang = 0, frontLeg = 0, tailX = null, neckX = 0;
   if (anim === 'walk' || anim === 'run') {
-    const cyc = ({ chicken: 0.45, cow: 2.0, wolf: 1.9, scorpion: 0.9 }[c.kind] || 1.5) * (c.root.scale.y || 1);
+    const cyc = ({ chicken: 0.45, cow: 2.0, wolf: 1.9, scorpion: 0.9, drake: 2.4 }[c.kind] || 1.5) * (c.root.scale.y || 1);
     c.phase += dt * Math.max(0.6, speed) / cyc * Math.PI * 2;
     legA = Math.sin(c.phase) * (c.kind === 'chicken' ? 0.7 : 0.45);
     bodyY = Math.abs(Math.sin(c.phase)) * 0.03;
@@ -1163,10 +1231,35 @@ function animateCreature(c, dt, anim, speed) {
     c.oneShot.t += dt;
     const p = c.oneShot.t / c.oneShot.dur;
     if (c.oneShot.name === 'flap' || c.oneShot.name === 'hit') wing = Math.sin(p * Math.PI * 6) * 0.8;
-    if (c.oneShot.name === 'slash' || c.oneShot.name === 'peck') {
+    const nm = c.oneShot.name;
+    if ((nm === 'slash' || nm === 'peck') && (c.kind === 'wolf' || c.kind === 'drake')) {
+      // crouch with a snarl, spring forward with the jaws wide, snap them shut on the target, settle back
+      const crouch = p < 0.35 ? easeOut(p / 0.35) : 0, spring = p >= 0.35 && p < 0.7 ? Math.sin((p - 0.35) / 0.35 * Math.PI) : 0;
+      lunge = -0.18 * crouch + (c.kind === 'drake' ? 0.35 : 0.6) * spring; bodyY = -0.08 * crouch + 0.1 * spring; bodyRotX = 0.1 * crouch - 0.08 * spring;
+      headX = -0.35 * crouch + 0.3 * spring; neckX = -0.3 * crouch + 0.45 * spring;
+      jaw = p < 0.2 ? 0 : p < 0.45 ? 0.7 * easeOut((p - 0.2) / 0.25) : p < 0.52 ? 0.7 * (1 - (p - 0.45) / 0.07) : 0;
+      if (c.kind === 'drake') wing = 0.6 * crouch + 0.4 * spring;
+    } else if ((nm === 'slash' || nm === 'peck') && c.kind === 'scorpion' && c.fangs) {
+      // the spider rears up on its back legs, front legs raised, then pounces and sinks its fangs in
+      const rear = p < 0.4 ? easeOut(p / 0.4) : 0, pounce = p >= 0.4 && p < 0.75 ? Math.sin((p - 0.4) / 0.35 * Math.PI) : 0;
+      bodyRotX = -0.4 * rear + 0.12 * pounce; bodyY = 0.08 * rear; lunge = -0.1 * rear + 0.65 * pounce;
+      frontLeg = 0.9 * rear + 0.3 * pounce; fang = p < 0.4 ? -0.6 * rear : p < 0.55 ? lerpN(-0.6, 0.5, (p - 0.4) / 0.15) : 0.5 * (1 - (p - 0.55) / 0.45);
+    } else if ((nm === 'slash' || nm === 'peck') && c.kind === 'scorpion') {
+      // the scorpion cocks its tail back, then whips the sting over its head into the target, pincers snapping forward
+      tailX = p < 0.35 ? lerpN(-0.55, -1.0, easeOut(p / 0.35)) : p < 0.5 ? lerpN(-1.0, 0.5, easeIn((p - 0.35) / 0.15)) : lerpN(0.5, -0.55, easeOut((p - 0.5) / 0.5));
+      lunge = p >= 0.35 && p < 0.7 ? Math.sin((p - 0.35) / 0.35 * Math.PI) * 0.3 : 0; bodyRotX = 0.08 * (lunge > 0 ? 1 : 0);
+      headX = p >= 0.3 && p < 0.6 ? -0.25 : 0;
+    } else if (nm === 'slash' || nm === 'peck') {
       headX = Math.sin(p * Math.PI) * 1.0;
       lunge = (p < 0.4 ? -0.12 * (p / 0.4) : Math.sin(Math.min(1, (p - 0.4) / 0.35) * Math.PI) * 0.5);   // wind back, then lunge at the target
       bodyRotX = p > 0.35 && p < 0.75 ? 0.18 : 0;
+    }
+    if (nm === 'breath') {
+      // rear back drawing breath (wings flared), then thrust the head forward with the jaws wide open while the fire pours out
+      const rear = p < 0.3 ? easeOut(p / 0.3) : 0, blast = p >= 0.3 && p < 0.85 ? 1 : p >= 0.85 ? 1 - (p - 0.85) / 0.15 : 0;
+      bodyRotX = -0.22 * rear + 0.06 * blast; lunge = -0.15 * rear + 0.15 * blast;
+      headX = -0.5 * rear + 0.2 * blast + Math.sin(p * 40) * 0.03 * blast; neckX = -0.4 * rear + 0.35 * blast;
+      jaw = 0.25 * rear + 0.85 * blast; wing = c.kind === 'drake' ? 1.6 * rear + 1.1 * blast * (p < 0.85 ? 1 : 1 - (p - 0.85) / 0.15) : 0;   // wings flared wide
     }
     if (c.oneShot.name === 'hit' || c.oneShot.name === 'flap') { lunge = -Math.sin(Math.min(1, p) * Math.PI) * 0.22; sway = Math.sin(p * Math.PI * 8) * 0.12; }
     if (c.oneShot.t >= c.oneShot.dur) c.oneShot = null;
@@ -1180,13 +1273,19 @@ function animateCreature(c, dt, anim, speed) {
     if (c.oneShot) { c.oneShot.t += dt; if (c.oneShot.t >= c.oneShot.dur) c.oneShot = null; }
     return;
   }
-  if (c.tail) c.tail.rotation.x = Math.sin(t * 2) * 0.15 + (c.oneShot ? -0.5 : 0);
+  if (c.tail) c.tail.rotation.x = tailX !== null ? damp(c.tail.rotation.x, tailX, 22, dt) : Math.sin(t * 2) * 0.15 + (c.kind === 'scorpion' ? -0.55 : 0) + (c.oneShot && c.kind !== 'drake' ? -0.3 : 0);
+  if (c.tail && c.kind === 'drake') c.tail.rotation.y = Math.sin(t * 1.3) * 0.25;
+  if (c.jaw) c.jaw.rotation.x = damp(c.jaw.rotation.x, jaw, 28, dt);
+  if (c.neck) c.neck.rotation.x = damp(c.neck.rotation.x, neckX, 12, dt);
+  if (c.fangs) for (const fg of c.fangs) fg.rotation.x = damp(fg.rotation.x, fang, 24, dt);
   c.legs.forEach((l, i) => {
     if (c.kind === 'scorpion') { l.rotation.y = damp(l.rotation.y, Math.sin(c.phase + i) * legA, 20, dt); return; }
     l.rotation.x = damp(l.rotation.x, (i % 2 === 0 ? 1 : -1) * legA * (i >= 2 ? -1 : 1), 20, dt);
   });
+  if (c.fangs) for (const i of [6, 7]) { const l = c.legs[i]; if (l) l.rotation.z = damp(l.rotation.z, (i % 2 ? 1 : -1) * frontLeg, 20, dt); }   // front legs lift as it rears
   if (c.head) c.head.rotation.x = damp(c.head.rotation.x, headX, 10, dt);
-  if (c.wings) { c.wings[0].rotation.z = damp(c.wings[0].rotation.z, -wing, 30, dt); c.wings[1].rotation.z = damp(c.wings[1].rotation.z, wing, 30, dt); }
+  if (c.kind === 'drake') { if (anim === 'walk' || anim === 'run') wing += Math.sin(c.phase) * 0.08; else wing += Math.sin(t * 1.4) * 0.04; wing = -wing; }   // a drake's wings flare upward (and breathe with it at rest)
+  if (c.wings) { c.wings[0].rotation.z = damp(c.wings[0].rotation.z, -wing, c.kind === 'drake' ? 10 : 30, dt); c.wings[1].rotation.z = damp(c.wings[1].rotation.z, wing, c.kind === 'drake' ? 10 : 30, dt); }
   c.body.position.y = damp(c.body.position.y, bodyY, 20, dt);
   if (anim !== 'death') c.body.rotation.z = damp(c.body.rotation.z, sway, 10, dt);
   c.body.position.z = damp(c.body.position.z, lunge, 18, dt);

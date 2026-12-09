@@ -100,7 +100,7 @@ export const ENEMY_DEFS = {
     specialMsg: 'The Wraith Lord unleashes a wail of the dead!', specialColor: 0x9aff9a, examine: 'The fallen abbot of Duskhollow, bound to his ruined abbey.',
     look: { build: 'ghost', scale: 2.1, tunic: '#4a7a5a', legs: '#4a7a5a', skin: '#9affb0', hair: null }, gear: { weapon: 'gravewarden_blade' },
     drops: { always: [['ancient_bones', 1], ['coins', 1000, 3000]], table: [['abyssal_key', 1, 1, 0.5], ['wraith_cloak', 1, 1, 0.08], ['rune_sword', 1, 1, 0.08], ['rune_platebody', 1, 1, 0.04], ['runite_ore', 2, 3, 0.3], ['holy_symbol', 1, 1, 0.1]] } },
-  ember_drake: { name: 'Ember Drake', level: 92, hp: 900, att: 94, str: 96, def: 88, atkB: 80, defB: 80, maxHit: 52, speed: 5, aggro: 12, aggroCb: 200, respawn: 150, wander: 2, boss: true, special: true, demon: true,
+  ember_drake: { name: 'Ember Drake', level: 92, hp: 900, att: 94, str: 96, def: 88, atkB: 80, defB: 80, maxHit: 52, speed: 5, aggro: 12, aggroCb: 200, respawn: 150, wander: 2, boss: true, special: true, demon: true, model: 'drake', color: '#7a1a10', scale: 1.7, radius: 1.8, breath: true,
     specialMsg: 'The Ember Drake breathes a torrent of fire!', specialColor: 0xff5a10, examine: 'The great drake of Mount Cinder. Its scales glow like coals.',
     look: { build: 'demon', scale: 2.7, skin: '#6a1410', tunic: '#3a0808', legs: '#2a0606', shoes: '#1a0404', hair: null },
     drops: { always: [['drake_bones', 1], ['coins', 2000, 5000]], table: [['dragon_pickaxe', 1, 1, 0.02], ['drakescale_shield', 1, 1, 0.06], ['ember_staff', 1, 1, 0.05], ['rune_platebody', 1, 1, 0.08], ['rune_kiteshield', 1, 1, 0.08], ['runite_ore', 3, 5, 0.4], ['shark', 3, 6, 0.3]] } },
@@ -112,7 +112,7 @@ export const ENEMY_DEFS = {
     look: { build: 'knight', scale: 1.6, skin: '#2a2430', tunic: '#2a2430', legs: '#2a2430', hair: null }, gear: { weapon: 'rune_sword', shield: 'rune_kiteshield' },
     drops: { always: [['big_bones', 1]], table: [['coins', 200, 500, 0.8], ['rune_med_helm', 1, 1, 0.04], ['runite_ore', 1, 1, 0.03], ['chaos_rune', 20, 40, 0.3]] } },
   frostfang: { name: 'Frostfang', level: 105, hp: 1200, att: 100, str: 100, def: 92, atkB: 80, defB: 80, maxHit: 55, speed: 5, aggro: 14, aggroCb: 999, respawn: 600, wander: 2, boss: true, special: true,
-    model: 'wolf', color: '#e8f4ff', scale: 3.4, radius: 2.0, specialMsg: 'Frostfang howls and breathes a storm of ice!', specialColor: 0x9fe8ff, examine: 'The great white wolf of the deep caverns.',
+    model: 'wolf', color: '#e8f4ff', scale: 3.4, radius: 2.0, breath: true, specialMsg: 'Frostfang howls and breathes a storm of ice!', specialColor: 0x9fe8ff, examine: 'The great white wolf of the deep caverns.',
     drops: { always: [['drake_bones', 1], ['coins', 3000, 8000]], table: [['frostfang_chest', 1, 1, 0.15], ['runite_ore', 3, 6, 0.5], ['shark', 4, 8, 0.5], ['rune_platebody', 1, 1, 0.1], ['amulet_of_power', 1, 1, 0.08]] } },
   hollow_king: { name: 'The Hollow King', level: 120, hp: 1600, att: 115, str: 118, def: 105, atkB: 90, defB: 90, maxHit: 62, speed: 5, aggro: 14, aggroCb: 999, respawn: 600, wander: 2, boss: true, special: true,
     specialMsg: 'The Hollow King hurls a bolt of pure void!', specialColor: 0xb040ff, examine: 'A crowned shell that rules the Abyssal Vault.',
@@ -431,6 +431,20 @@ function enemyTick(e) {
   }
 }
 
+const _mv = new THREE.Vector3();
+/** A cone of fire/frost from the beast's mouth toward the player, for about half a second. */
+function breathFx(e, color) {
+  const cols = color === 0xff5a10 ? [0xff5a10, 0xffb030, 0xffe080, 0xff3000] : [color, 0xffffff, 0xd8f4ff];
+  for (let i = 0; i < 9; i++) after(0.34 + i * 0.06, () => {
+    if (!G.fx || !e.model || e.dead) return;
+    const m = e.model, src = m.mouth || m.head;
+    if (src) src.getWorldPosition(_mv); else _mv.set(e.pos.x, (e.pos.y || 0) + 1.5, e.pos.z);
+    const p = G.player.pos, py = (G.player.model.root.position.y || 0) + 1.0;
+    const dx = p.x - _mv.x, dy = py - _mv.y, dz = p.z - _mv.z, d = Math.hypot(dx, dy, dz) || 1, sp = d / 0.5;
+    G.fx.burst(_mv.x, _mv.y, _mv.z, { count: 10, colors: cols, speed: 0.9, up: 0.2, life: 0.5, size: 0.35, gravity: -0.6, dir: [dx / d * sp, dy / d * sp, dz / d * sp] });
+  });
+}
+
 function enemyAttack(e) {
   const p = G.player;
   const def = e.def;
@@ -447,7 +461,14 @@ function enemyAttack(e) {
   const base = Math.max(1, Math.round(def.maxHit * MOB_HIT));        // old-school sized hits against old-school sized hitpoints
   const maxHit = special ? Math.max(1, Math.round(base * 0.9)) : base;
   const dmg = Math.random() < hitChance ? randInt(0, maxHit) : 0;
-  if (special || def.magic) {
+  if (special && def.breath && e.model.jaw) {
+    // a breath attack: the beast rears back and pours a stream of fire (or frost) over you
+    playOneShot(e.model, 'breath');
+    Audio.magic('fire');
+    breathFx(e, def.specialColor || 0xff5a10);
+    after(0.75, () => { damagePlayer(dmg, e, 'magic'); Audio.magicImpact(); });
+    log(def.specialMsg, { color: '#d090ff' });
+  } else if (special || def.magic) {
     // Magic attacks (and boss specials) ignore Ward of Steel
     Audio.magic('fire');
     launchProjectile(e.pos, () => p.pos, special ? (def.specialColor || 0xb060ff) : (def.projColor || 0xb060ff), 'magic', () => { damagePlayer(dmg, e, 'magic'); Audio.magicImpact(); });
