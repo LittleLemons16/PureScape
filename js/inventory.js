@@ -553,6 +553,11 @@ function drawIconBase(ctx, d, qty) {
       ell(ctx, 25, 34, 3, 6, 0.4, 'rgba(255,255,255,0.6)', null);
       break;
     }
+    case 'paw':        // a pet: a paw print in the pet's colour
+      ell(ctx, 32, 40, 13, 11, 0, c, shade(c, -0.4), 2);
+      for (const [x, y] of [[17, 24], [27, 15], [38, 15], [48, 24]]) ell(ctx, x, y, 5.5, 7, 0, c, shade(c, -0.4), 2);
+      ell(ctx, 28, 36, 4, 3, -0.4, 'rgba(255,255,255,0.35)', null);
+      break;
     case 'seeds':      // a little cloth pouch with seeds spilling out
       poly(ctx, [20, 22, 44, 22, 50, 52, 14, 52], '#c8b48a'); line(ctx, 22, 22, 42, 22, '#7a5a3a', 3);
       for (let i = 0; i < 6; i++) ell(ctx, 18 + i * 6, 54 + (i % 2) * 3, 3, 2, i, c);
@@ -994,7 +999,7 @@ function itemActions(i) {
   const acts = [];
   if (d.type === 'food') acts.push({ label: 'Eat', fn: () => eatItem(i) });
   if (d.type === 'bones') acts.push({ label: 'Bury', fn: () => buryBones(i) });
-  if (d.slot) acts.push({ label: d.type === 'weapon' ? 'Wield' : 'Wear', fn: () => equipFromSlot(i) });
+  if (d.slot) acts.push({ label: d.type === 'weapon' ? 'Wield' : d.type === 'pet' ? 'Summon' : 'Wear', fn: () => equipFromSlot(i) });   // a pet goes into the pet slot and follows you
   if (BELT.has(s.id)) acts.push({ label: 'Put in toolbelt', fn: () => putInBelt(i) });
   if (d.chest) acts.push({ label: 'Open', fn: () => openChest(i) });
   if (d.box) { acts.push({ label: 'Open', fn: () => Bus.emit('openBox', i, false) }); if (s.qty > 1) acts.push({ label: 'Open-all', fn: () => Bus.emit('openBox', i, true) }); }
@@ -1182,7 +1187,7 @@ function attachSlotHandlers(el, i) {
     if (!s) return;
     Audio.click();
     const acts = itemActions(i);
-    const primary = acts.find((a) => ['Eat', 'Bury', 'Wield', 'Wear', 'Light', 'Open', 'Fletch', 'Craft'].includes(a.label)) || acts.find((a) => a.label === 'Use');
+    const primary = acts.find((a) => ['Eat', 'Bury', 'Wield', 'Wear', 'Summon', 'Light', 'Open', 'Fletch', 'Craft'].includes(a.label)) || acts.find((a) => a.label === 'Use');
     if (e.shiftKey) { dropSlot(i); return; }
     primary.fn();
   });
@@ -1211,9 +1216,9 @@ function attachSlotHandlers(el, i) {
 // ============================================================================
 // EQUIPMENT
 // ============================================================================
-export const EQUIP_SLOTS = ['head', 'cape', 'neck', 'ammo', 'weapon', 'body', 'shield', 'legs', 'boots'];
-const SLOT_LABEL = { head: 'Head', cape: 'Cape', neck: 'Neck', ammo: 'Ammo', weapon: 'Weapon', body: 'Body', shield: 'Shield', legs: 'Legs', boots: 'Feet' };
-const SLOT_GLYPH = { head: '⛑', cape: '🧣', neck: '📿', ammo: '➶', weapon: '🗡', body: '👕', shield: '🛡', legs: '👖', boots: '👢' };
+export const EQUIP_SLOTS = ['head', 'cape', 'neck', 'ammo', 'weapon', 'body', 'shield', 'legs', 'boots', 'pet'];
+const SLOT_LABEL = { head: 'Head', cape: 'Cape', neck: 'Neck', ammo: 'Ammo', weapon: 'Weapon', body: 'Body', shield: 'Shield', legs: 'Legs', boots: 'Feet', pet: 'Pet (follows you)' };
+const SLOT_GLYPH = { head: '⛑', cape: '🧣', neck: '📿', ammo: '➶', weapon: '🗡', body: '👕', shield: '🛡', legs: '👖', boots: '👢', pet: '🐾' };
 
 export function initEquipment(saved) {
   G.equipment = {};
@@ -1262,7 +1267,7 @@ export function equipFromSlot(i) {
   if (d.stack && G.equipment[slot] && G.equipment[slot].id === item.id) G.equipment[slot].qty += item.qty;
   else G.equipment[slot] = item;
   Audio.equip();
-  log(`You equip the ${d.name.toLowerCase()}.`, { color: '#9fe0ff' });
+  if (slot !== 'pet') log(`You equip the ${d.name.toLowerCase()}.`, { color: '#9fe0ff' });
   if (slot === 'weapon') G.combat.style = Math.min(G.combat.style, 2);
   equipChanged();
   invChanged();
@@ -1365,6 +1370,7 @@ export function renderEquipment() {
       <div class="eq-row">${cell('weapon')}${cell('body')}${cell('shield')}</div>
       <div class="eq-row">${cell('legs')}</div>
       <div class="eq-row">${cell('boots')}</div>
+      <div class="eq-row eq-pet-row">${cell('pet')}</div>
     </div>
     <div class="eq-bonuses">
       <div class="eqb-title">Equipment Bonuses</div>

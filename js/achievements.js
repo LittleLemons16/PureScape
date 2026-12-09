@@ -71,14 +71,37 @@ const PETS = {
 };
 const PET_RATE = 1 / 3500;      // per successful action (old-school pets are rarer still; this keeps them within reach)
 let follower = null;
+let petsRegistered = false;
 function registerPets() {
+  if (petsRegistered) return; petsRegistered = true;
   for (const [, [id, name, color]] of Object.entries(PETS)) {
-    defItem(id, { name, value: 0, type: 'pet', untradeable: true, icon: { shape: 'bones', color }, examine: `A ${name.toLowerCase()} that follows you around. Click it to call it out or send it away.` });
-    ITEM_ACTS[id] = [{ label: 'Summon', fn: () => togglePet(id, name, color) }];
+    defItem(id, { name, value: 0, type: 'pet', slot: 'pet', untradeable: true, icon: { shape: 'paw', color }, examine: `A ${name.toLowerCase()} that follows you around. Put it in the pet slot of your equipment and it stays with you.` });
   }
 }
+// The pet items must exist BEFORE a save is loaded: loading drops any item it doesn't know, and they used to be registered
+// a moment later, so a pet in your backpack or bank vanished every time you logged in.
+registerPets();
+/** Gives back any pet you have won that is no longer anywhere (lost to the old loading bug): into the pet slot, else the backpack, else the bank. */
+function restoreLostPets() {
+  const have = (id) => G.inventory.some((s) => s && s.id === id) || (G.bank || []).some((s) => s && s.id === id) || Object.values(G.equipment || {}).some((e) => e && e.id === id);
+  for (const [, [id, name]] of Object.entries(PETS)) {
+    if (!A().pets[id] || have(id)) continue;
+    if (!G.equipment.pet) G.equipment.pet = { id, qty: 1 };
+    else if (G.inventory.indexOf(null) >= 0) G.inventory[G.inventory.indexOf(null)] = { id, qty: 1 };
+    else (G.bank = G.bank || []).push({ id, qty: 1 });
+    log(`🐾 Your ${name.toLowerCase()} found its way back to you! (Pets now have their own slot in your equipment.)`, { color: '#ff9cf0', scroll: true });
+    G.dirty = true;
+  }
+  Bus.emit('inventory'); Bus.emit('equipment');
+}
+/** The pet in your pet slot follows you; empty the slot and it goes home. */
+function syncPet() {
+  const e = G.equipment && G.equipment.pet, want = e && Object.values(PETS).find(([id]) => id === e.id);
+  if (!want) { if (follower) dismissPet(); return; }
+  if (follower && follower.id === want[0]) return;
+  togglePet(want[0], want[1], want[2]);
+}
 function togglePet(id, name, color) {
-  if (follower && follower.id === id) { dismissPet(); log(`You send your ${name.toLowerCase()} away.`); return; }
   dismissPet();
   let g = buildPetModel(id), tail = null;
   if (!g) {                    // (a plain fallback for any pet without its own model)
@@ -114,7 +137,8 @@ function rollPet(skill) {
   const pet = PETS[skill];
   if (!pet || A().pets[pet[0]] || Math.random() > PET_RATE) return;
   A().pets[pet[0]] = 1;
-  if (!addItem(pet[0], 1)) { A().pets[pet[0]] = 1; }
+  if (!G.equipment.pet) { G.equipment.pet = { id: pet[0], qty: 1 }; Bus.emit('equipment'); }      // straight into the pet slot (it follows you at once)
+  else if (!addItem(pet[0], 1)) { (G.bank = G.bank || []).push({ id: pet[0], qty: 1 }); log('Your backpack is full, so your new pet waits in your bank.', { color: '#ff9cf0' }); }
   log(`🐾 You have a funny feeling like you're being followed... You receive a pet ${pet[1].toLowerCase()}!`, { color: '#ff9cf0', scroll: true });
   popText(`🐾 Pet: ${pet[1]}!`);
   dirty = true;
@@ -141,6 +165,8 @@ let wired = false;
 export function initAchievements() {
   if (wired) return; wired = true;
   buildTasks(); registerPets();
+  restoreLostPets();
+  Bus.on('equipment', syncPet); syncPet();
   Bus.on('kill', (type) => { A().kills[type] = (A().kills[type] || 0) + 1; dirty = true; });
   Bus.on('xp', (id) => { dirty = true; if (getLevel(id) >= 99 && !A().c99[id]) celebrate99(id); });
   Bus.on('skillSuccess', (skill) => rollPet(skill));

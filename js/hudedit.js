@@ -56,10 +56,11 @@ function naturalCentre(el) {
  * that changes a part's default spot or size never moves the layout you chose. Layouts saved by older versions
  * (offsets from the default spot) are converted the first time they are seen.
  */
-export function applyHudLayout() {
+export function applyHudLayout(only) {
   const L = layout(), W = window.innerWidth, H = window.innerHeight;
   let changed = false;
   for (const [id] of PARTS) {
+    if (only && !only.has(id)) continue;
     const el = $(id);
     if (!el) continue;
     const sc = (G.settings.hudScale || {})[id];
@@ -229,6 +230,18 @@ export function initHudEdit() {
   G.settings.hudV = 4;
   applyHudLayout();
   initChatHandle();
+  // A part that changes size after it was placed (the 'Solo' pill becoming 'World 1', the XP number growing, icons and fonts
+  // that finish loading late, which happens on the first start after every update) used to drift away from where you put it,
+  // because it is anchored to a screen edge. Re-place everything whenever any part changes size, and once fonts are ready.
+  // (The tab panel, the chat and the quest box are left out: they are meant to grow from their edge when they open or fill up.)
+  let szT = 0; const dirtyParts = new Set();
+  const replace = (ids) => { if (ids) ids.forEach((i) => dirtyParts.add(i)); clearTimeout(szT); szT = setTimeout(() => { if (!editing) applyHudLayout(dirtyParts.size ? new Set(dirtyParts) : null); dirtyParts.clear(); }, 60); };
+  const GROWS = new Set(['side-panel', 'chatbox', 'quest-tracker']);
+  if (window.ResizeObserver) { const ro = new ResizeObserver((entries) => replace(entries.map((e) => e.target.id))); for (const [id] of PARTS) { const el = $(id); if (el && !GROWS.has(id)) ro.observe(el); } }
+  const small = () => replace(PARTS.map(([id]) => id).filter((id) => !GROWS.has(id)));
+  document.fonts?.ready?.then(small);
+  window.addEventListener('load', small);
+  setTimeout(small, 1500); setTimeout(small, 5000);
   // turning the phone: layouts you never changed are re-fitted to the new shape (so the tab strip stays against the screen edge)
   let rotT = 0;
   const refit = () => { clearTimeout(rotT); rotT = setTimeout(() => { if (editing) return; if (G.isMobile && !G.settings.hudCustom) applyRecommendedLayout(); else applyHudLayout(); }, 350); };
