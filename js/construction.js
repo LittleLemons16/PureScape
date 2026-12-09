@@ -79,7 +79,8 @@ const plankXp = (planks) => Object.entries(planks).reduce((a, [id, n]) => a + (P
 export function initConstruction() {
   if (initConstruction.done) return; initConstruction.done = true;
   if (!SKILL_BY_ID.construction) { const s = { id: 'construction', name: 'Construction', icon: '🔨', color: '#a07a48' }; SKILLS.push(s); SKILL_BY_ID.construction = s; }
-  for (const [id, [name, , v, , col]] of Object.entries(PLANKS)) defItem(id, { name, value: v * 3, type: 'resource', icon: { shape: 'plank', color: col }, examine: 'A plank of wood, ready for Construction.' });
+  for (const [id, [name, logs, v, , col]] of Object.entries(PLANKS)) defItem(id, { name, value: (ITEMS[logs]?.value || 5) + v,   // worth the logs plus the sawmill fee: no free money
+ type: 'resource', icon: { shape: 'plank', color: col }, examine: 'A plank of wood, ready for Construction.' });
   defItem('saw', { name: 'Saw', value: 13, type: 'tool', icon: { shape: 'knife', color: '#b8b8c0' }, examine: 'For Construction. Kept on your toolbelt.' });
   BELT.add('saw');
   SHOPS.construction = { name: 'Sawmill Supplies', sellRate: 1.0, buyRate: 0.4, stock: ['saw', 'hammer', 'plank', 'oak_plank'] };

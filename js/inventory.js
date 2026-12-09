@@ -81,7 +81,7 @@ METALS.forEach((m, t) => {
 def('smouldering_stone', { name: 'Smouldering stone', value: 120000, type: 'misc', icon: { shape: 'rune', color: '#ff7a1a', glyph: 'S' }, examine: 'A hot stone that glows from within. Combine it with a dragon axe (85 Firemaking) or a dragon pickaxe (85 Smithing).' });
 def('crystal_tool_seed', { name: 'Crystal tool seed', value: 200000, type: 'misc', icon: { shape: 'rune', color: '#9fe8ff', glyph: 'C' }, examine: 'An elven crystal seed. At the singing bowl it can grow into a crystal axe or pickaxe, with a dragon tool and 120 crystal shards.' });
 def('crystal_shard', { name: 'Crystal shard', stack: true, value: 400, type: 'misc', icon: { shape: 'rune', color: '#c8f4ff', glyph: 's' }, examine: 'A shard of elven crystal. Crystal golems shed them.' });
-def('felling_axe_handle', { name: 'Felling axe handle', value: 400, type: 'misc', icon: { shape: 'bait', color: '#8a5a30' }, examine: 'A long handle for a felling axe. Attach it to an axe (you need a hammer).' });
+def('felling_axe_handle', { name: 'Felling axe handle', value: 40, type: 'misc', icon: { shape: 'bait', color: '#8a5a30' }, examine: 'A long handle for a felling axe. Attach it to an axe (you need a hammer).' });
 def('forester_ration', { name: "Forester's ration", stack: true, value: 30, type: 'misc', icon: { shape: 'bread', color: '#c8a050' }, examine: 'A hearty ration. A felling axe eats one every 25 logs and gives 10% more Woodcutting experience while you have one.' });
 // ---- the great tools: dragon, infernal and crystal axes and pickaxes (rare drops from the world's bosses) ----
 [['dragon', 'Dragon', '#c8302a', 7, 61, 60000, {}, {}], ['infernal', 'Infernal', '#ff7a1a', 8, 61, 150000, { firemaking: 85 }, { smithing: 85 }], ['crystal', 'Crystal', '#9fe8ff', 9, 71, 250000, {}, {}]].forEach(([id, nm, col, power, lvl, val, axeExtra, pickExtra]) => {
@@ -1554,7 +1554,11 @@ export const SHOPS = {
 let shopQty = 1;
 let shopSel = null;   // { side: 'buy' | 'sell', id } — click an item to look at it first, then confirm
 
-const price = (id, rate) => Math.max(1, Math.floor(ITEMS[id].value * rate));
+/** Shops never sell an ingredient for less than what it can be made into is worth (see ge.js), so there is no buy-make-sell money loop. */
+let priceFloorFn = () => 0;
+export function setPriceFloor(fn) { priceFloorFn = fn; }
+const price = (id, rate) => Math.max(1, Math.floor(ITEMS[id].value * rate), rate >= 1 ? Math.ceil(priceFloorFn(id) || 0) : 0);
+export const shopPrice = (id, rate) => price(id, rate);
 function buy(shop, id, qty) {
   const p = price(id, shop.sellRate);
   let n = qty;

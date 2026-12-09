@@ -263,7 +263,7 @@ function skillHint(id) {
     herblore: 'Mix herbs with vials of water and a second ingredient to make potions that boost your stats, restore prayer or heal. Apothecaries sell the ingredients.',
     sailing: 'Sail your own ship between the ports of the Sapphire Sea. Trim the sails, patch leaks and salvage wreckage on the way.',
     farming: 'Grow crops and herbs in the farming plots (Lumhaven, Highmarch, Qadir). They grow in real time, even offline, and never die.',
-    agility: 'Run the obstacle course for XP and a lap bonus. Harder obstacles unlock at 5, 10 and 15.',
+    agility: 'Run the obstacle course for XP and a lap bonus. The experience grows with your Agility level (at level 50 a lap is worth 6 times as much as at level 1), and Graceful gives 10% more.',
     attack: 'Increases melee accuracy. Unlocks Iron (1), Steel (5), Mithril (20), Adamant (30) and Rune (40) weapons.',
     strength: 'Increases your melee max hit.',
     defence: 'Improves evasion. Unlocks Steel (5), Mithril (20), Adamant (30) and Rune (40) armour.',

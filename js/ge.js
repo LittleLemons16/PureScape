@@ -6,7 +6,11 @@
 // ============================================================================
 import { G, Bus, log, escapeHtml, formatNum, $ } from './config.js';
 import { Audio } from './audio.js';
-import { ITEMS, openModal, closeModal, refreshModal, addItem, removeItem, countItem, slotHtml, freeSlots } from './inventory.js';
+import { setPriceFloor } from './inventory.js';
+import { FLETCH, CRAFT } from './skills2.js';
+import { BAR_DEFS, SMITH_RECIPES } from './gathering.js';
+import { herbloreRecipes } from './herblore.js';
+import { ITEMS, SHOPS, openModal, closeModal, refreshModal, addItem, removeItem, countItem, slotHtml, freeSlots } from './inventory.js';
 
 export const GE_SLOTS = 8;
 const TAX = 0.02;
@@ -23,7 +27,14 @@ function priceOn(id, day) {
   const t = day / 2.2, k = Math.floor(t), f = t - k, sm = f * f * (3 - 2 * f);       // value noise: a new target every ~2 days, blended smoothly
   const wave = noise(id, k) * (1 - sm) + noise(id, k + 1) * sm;
   const amp = base < 20 ? 0.05 : 0.12;                                               // cheap things barely move
-  return Math.max(1, Math.round(base * (1 + wave * amp)));
+  let p = Math.max(1, Math.round(base * (1 + wave * amp)));
+  const cap = shopCap(id); if (cap && p > cap) p = cap;                              // never more than a shop sells it for: no buy-from-shop, sell-on-the-Exchange loops
+  return p;
+}
+let capMap = null;
+function shopCap(id) {
+  if (!capMap) { capMap = new Map(); for (const sh of Object.values(SHOPS)) for (const sid of sh.stock || []) if (ITEMS[sid]) { const c = Math.max(1, Math.floor(ITEMS[sid].value * (sh.sellRate || 1) * 0.97)); capMap.set(sid, Math.min(capMap.get(sid) ?? 1e12, c)); } }
+  return capMap.get(id) || 0;
 }
 export function guide(id) { return priceOn(id, dayNow()); }
 export const history = (id, days = 14) => Array.from({ length: days }, (_, i) => priceOn(id, dayNow() - (days - 1 - i)));
@@ -208,3 +219,23 @@ export function initGE() {
   timer = setInterval(check, 4000);
   setTimeout(check, 1500);
 }
+
+// ---- price floors: what each ingredient is really worth once you make something from it -------------------------------
+let floors = null;
+function buildFloors() {
+  floors = new Map();
+  const R = [];
+  try { for (const r of FLETCH) R.push([r.needs, r.out.id, r.out.qty || 1]); for (const r of CRAFT) R.push([r.needs, r.out.id, r.out.qty || 1]); } catch (e) { /* ignore */ }
+  try { for (const b of BAR_DEFS) R.push([b.needs, b.id, 1]); for (const r of SMITH_RECIPES) R.push([{ [r.bar]: r.bars }, r.id, r.qty || 1]); } catch (e) { /* ignore */ }
+  try { for (const r of herbloreRecipes()) R.push([r.needs, r.out.id, 1]); } catch (e) { /* ignore */ }
+  const val = (id) => Math.max(ITEMS[id]?.value || 0, floors.get(id) || 0);
+  for (let pass = 0; pass < 3; pass++) {           // three passes, so ore -> bar -> platebody chains carry through
+    for (const [needs, out, q] of R) {
+      if (!ITEMS[out]) continue;
+      const total = Object.entries(needs).reduce((a, [id, n]) => a + (ITEMS[id]?.value || 1) * n, 0) || 1, worth = val(out) * q * 0.98;
+      for (const [id, n] of Object.entries(needs)) { if (!ITEMS[id]) continue; const share = worth * ((ITEMS[id].value || 1) * n / total) / n; if (share > (floors.get(id) || 0)) floors.set(id, share); }
+    }
+  }
+}
+setPriceFloor((id) => { if (!floors) buildFloors(); const f = floors.get(id) || 0; return f > (ITEMS[id]?.value || 0) ? Math.min(f * 1.03, (ITEMS[id]?.value || 1) * 4) : 0; });   // (never more than 4x its usual price)
+

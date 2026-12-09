@@ -48,8 +48,9 @@ export function initHerblore() {
   for (const [id, name, v, col] of SECONDARIES) if (!ITEMS[id]) defItem(id, { name, value: v, type: 'misc', icon: { shape: id.endsWith('dust') ? 'sack' : id.includes('root') || id.includes('grass') ? 'herb' : 'egg', color: col }, examine: `${name}: a secondary ingredient for Herblore.` });
   for (const p of POTIONS) {
     const herbName = ITEMS[p.herb + '_herb']?.name || p.herb;
-    if (!ITEMS[unf(p.herb)]) defItem(unf(p.herb), { name: `${herbName.replace(/ (leaf|weed)$/, '')} potion (unf)`, value: 8, type: 'misc', icon: { shape: 'potion', color: '#5a9a5a' }, examine: 'An unfinished potion. It needs one more ingredient.' });
-    for (let n = 1; n <= 3; n++) defItem(dose(p.id, n), { name: `${p.name} (${n})`, value: Math.round((ITEMS[p.herb + '_herb']?.value || 20) * 1.2 + (ITEMS[p.sec]?.value || 5)) * n, type: 'potion', icon: { shape: 'potion', color: p.col, doses: n }, examine: describe(p) });
+    if (!ITEMS[unf(p.herb)]) defItem(unf(p.herb), { name: `${herbName.replace(/ (leaf|weed)$/, '')} potion (unf)`, value: (ITEMS[p.herb + '_herb']?.value || 20) + 3, type: 'misc', icon: { shape: 'potion', color: '#5a9a5a' }, examine: 'An unfinished potion. It needs one more ingredient.' });
+    for (let n = 1; n <= 3; n++) defItem(dose(p.id, n), { name: `${p.name} (${n})`, value: Math.max(1, Math.round(((ITEMS[p.herb + '_herb']?.value || 20) + (ITEMS[p.sec]?.value || 5) + 3) * 1.25 * n / 3)),   // a fair 25% over its ingredients for a full potion
+ type: 'potion', icon: { shape: 'potion', color: p.col, doses: n }, examine: describe(p) });
   }
   SHOPS.apothecary = { name: 'Apothecary', sellRate: 1.0, buyRate: 0.4, stock: ['vial', 'vial_of_water', ...SECONDARIES.map((s) => s[0])] };
   // actions on the backpack items

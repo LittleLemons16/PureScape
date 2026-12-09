@@ -14,23 +14,23 @@ import { damagePlayer } from './combat.js';
 // Definitions
 // ---------------------------------------------------------------------------
 export const TREE_DEFS = {
-  tree: { name: 'Tree', level: 1, xp: 25, log: 'logs', base: 0.45, deplete: 0.35, respawn: 12, r: 0.55, scale: 1, examine: 'A commonly found tree.' },
-  oak: { name: 'Oak tree', level: 15, xp: 37.5, log: 'oak_logs', base: 0.34, deplete: 0.2, respawn: 18, r: 0.75, scale: 1, examine: 'A beautiful old oak.' },
-  willow: { name: 'Willow tree', level: 30, xp: 67.5, log: 'willow_logs', base: 0.28, deplete: 0.14, respawn: 24, r: 0.65, scale: 1, examine: 'A droopy willow tree.' },
-  maple: { name: 'Maple tree', level: 45, xp: 100, log: 'maple_logs', base: 0.22, deplete: 0.12, respawn: 35, r: 0.6, scale: 1.05, examine: 'It\'ll be nice and colourful in autumn.' },
+  tree: { name: 'Tree', level: 1, xp: 25, hard: 1, log: 'logs', base: 0.45, deplete: 0.35, respawn: 12, r: 0.55, scale: 1, examine: 'A commonly found tree.' },
+  oak: { name: 'Oak tree', level: 15, xp: 37.5, hard: 1.15, log: 'oak_logs', base: 0.34, deplete: 0.2, respawn: 18, r: 0.75, scale: 1, examine: 'A beautiful old oak.' },
+  willow: { name: 'Willow tree', level: 30, xp: 67.5, hard: 1.3, log: 'willow_logs', base: 0.28, deplete: 0.14, respawn: 24, r: 0.65, scale: 1, examine: 'A droopy willow tree.' },
+  maple: { name: 'Maple tree', level: 45, xp: 100, hard: 1.6, log: 'maple_logs', base: 0.22, deplete: 0.12, respawn: 35, r: 0.6, scale: 1.05, examine: 'It\'ll be nice and colourful in autumn.' },
   palm: { name: 'Palm tree', level: 1, xp: 25, log: 'logs', base: 0.45, deplete: 0.35, respawn: 12, r: 0.4, scale: 1, examine: 'A tall palm swaying in the breeze.' },
-  elder: { name: 'Elder tree', level: 75, xp: 250, log: 'elder_logs', base: 0.1, deplete: 0.08, respawn: 90, r: 0.9, scale: 1.15, examine: 'An ancient elder tree. Its leaves glow faintly.' },
-  yew: { name: 'Yew tree', level: 60, xp: 175, log: 'yew_logs', base: 0.14, deplete: 0.1, respawn: 60, r: 0.9, scale: 1.1, examine: 'A tough-looking yew tree.' },
+  elder: { name: 'Elder tree', level: 75, xp: 250, hard: 2.8, log: 'elder_logs', base: 0.1, deplete: 0.08, respawn: 90, r: 0.9, scale: 1.15, examine: 'An ancient elder tree. Its leaves glow faintly.' },
+  yew: { name: 'Yew tree', level: 60, xp: 175, hard: 2.2, log: 'yew_logs', base: 0.14, deplete: 0.1, respawn: 60, r: 0.9, scale: 1.1, examine: 'A tough-looking yew tree.' },
 };
 export const ROCK_DEFS = {
-  copper: { name: 'Copper rocks', level: 1, xp: 17.5, ore: 'copper_ore', base: 0.5, respawn: 5, color: '#c4703a', mapColor: '#c08a60' },
-  tin: { name: 'Tin rocks', level: 1, xp: 17.5, ore: 'tin_ore', base: 0.5, respawn: 5, color: '#cfcab8', mapColor: '#b8b8b0' },
-  iron: { name: 'Iron rocks', level: 15, xp: 35, ore: 'iron_ore', base: 0.42, respawn: 9, color: '#8b4a3a', mapColor: '#a06a58' },
-  coal: { name: 'Coal rocks', level: 30, xp: 50, ore: 'coal', base: 0.32, respawn: 18, color: '#1a1a1a', mapColor: '#606060' },
-  gold: { name: 'Gold rocks', level: 40, xp: 65, ore: 'gold_ore', base: 0.26, respawn: 30, color: '#f0c419', glow: true, mapColor: '#f0c419' },
-  mithril: { name: 'Mithril rocks', level: 55, xp: 80, ore: 'mithril_ore', base: 0.2, respawn: 60, color: '#4459c0', glow: true, mapColor: '#7080e8' },
-  runite: { name: 'Runite rocks', level: 85, xp: 125, ore: 'runite_ore', base: 0.1, respawn: 180, color: '#39d0e0', glow: true, mapColor: '#5ae8ff' },
-  adamant: { name: 'Adamantite rocks', level: 70, xp: 95, ore: 'adamant_ore', base: 0.14, respawn: 120, color: '#3c8a52', glow: true, mapColor: '#5ac078' },
+  copper: { name: 'Copper rocks', level: 1, xp: 17.5, hard: 1, deplete: 0.5, ore: 'copper_ore', base: 0.5, respawn: 5, color: '#c4703a', mapColor: '#c08a60' },
+  tin: { name: 'Tin rocks', level: 1, xp: 17.5, hard: 1, deplete: 0.5, ore: 'tin_ore', base: 0.5, respawn: 5, color: '#cfcab8', mapColor: '#b8b8b0' },
+  iron: { name: 'Iron rocks', level: 15, xp: 35, hard: 1.05, deplete: 0.4, ore: 'iron_ore', base: 0.42, respawn: 9, color: '#8b4a3a', mapColor: '#a06a58' },
+  coal: { name: 'Coal rocks', level: 30, xp: 50, hard: 1.2, deplete: 0.3, ore: 'coal', base: 0.32, respawn: 18, color: '#1a1a1a', mapColor: '#606060' },
+  gold: { name: 'Gold rocks', level: 40, xp: 65, hard: 1.35, deplete: 0.3, ore: 'gold_ore', base: 0.26, respawn: 30, color: '#f0c419', glow: true, mapColor: '#f0c419' },
+  mithril: { name: 'Mithril rocks', level: 55, xp: 80, hard: 1.5, deplete: 0.25, ore: 'mithril_ore', base: 0.2, respawn: 60, color: '#4459c0', glow: true, mapColor: '#7080e8' },
+  runite: { name: 'Runite rocks', level: 85, xp: 125, hard: 2.1, deplete: 0.15, ore: 'runite_ore', base: 0.1, respawn: 180, color: '#39d0e0', glow: true, mapColor: '#5ae8ff' },
+  adamant: { name: 'Adamantite rocks', level: 70, xp: 95, hard: 1.75, deplete: 0.2, ore: 'adamant_ore', base: 0.14, respawn: 120, color: '#3c8a52', glow: true, mapColor: '#5ac078' },
 };
 export const FISH_METHODS = {
   net: { level: 1, tool: 'small_fishing_net', verb: 'cast out your net', catches: [{ id: 'raw_shrimp', level: 1, xp: 10 }], base: 0.45 },
@@ -348,6 +348,7 @@ const gatherMs = (a) => {
   let sec = SWING_S[Math.min(SWING_S.length, Math.max(1, power)) - 1];
   const skill = a.type === 'mine' ? 'mining' : 'woodcutting', lv = getLevel(skill), need = (a.ent && a.ent.def && a.ent.def.level) || 1;
   sec *= 1 - Math.min(0.25, Math.max(0, lv - need) * 0.003);
+  sec *= (a.ent && a.ent.def && a.ent.def.hard) || 1;                    // tougher trees and rocks take longer per log / ore (balanced so 99 takes ~80-160 hours)
   if (a.ent && a.ent.def && a.ent.def.ore === 'rune_essence') sec *= 0.5;
   if (G.time < (G.gatherBoostUntil || 0)) sec *= 0.8;                      // a special attack is running (like the +3 level boost)
   return Math.max(1000, Math.round(sec * 1000));
@@ -409,9 +410,9 @@ function mineDone(p, a) {
     if (!canAdd(def.ore)) { backpackFull(); return stop(p); }
     return;
   }
-  depleteResource(ent, def.respawn);
-  Audio.rockDeplete();
-  return stop(p);
+  // like trees, a rock gives several ores before it is mined out, so you keep mining it
+  if (Math.random() < (def.deplete ?? 1)) { depleteResource(ent, def.respawn); Audio.rockDeplete(); return stop(p); }
+  if (!canAdd(def.ore)) { backpackFull(); return stop(p); }
 }
 // Special attack of the dragon / infernal / crystal tools: 30 seconds of swinging 20% quicker (like the old-school +3 level boost), then a minute's rest.
 function useSpecial() {

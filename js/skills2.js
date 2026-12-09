@@ -238,7 +238,7 @@ export function agilityObstacle(i, ent) {
   }
   p.agility = { t: 0, dur, h, fx: p.pos.x, fz: p.pos.z, tx, tz, anim, done: () => {
     if (!G.player || G.player.dead) return;
-    const bonus = wearingGraceful() ? 1.1 : 1;
+    const bonus = (wearingGraceful() ? 1.1 : 1) * (1 + getLevel('agility') / 10);   // one course for every level: its experience grows with your Agility level (99 in about 80 hours)
     addXp('agility', xp * bonus);
     const forward = dir > 0;
     if (forward && i === lap.next && G.time - lap.at < 240 + lap.next * 30) {
