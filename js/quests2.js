@@ -25,6 +25,8 @@ const S = (skill, lvl, text, tip) => ({ kind: 'skill', skill, lvl, text, tip });
 const ALT = { shortbow: ['shortbow', 'oak_shortbow', 'willow_shortbow', 'maple_shortbow', 'yew_longbow'] };
 const heldId = (id, n) => (ALT[id] || [id]).find((a) => hasItem(a, n)) || null;
 const H = (items, text, tip) => ({ kind: 'have', items, text, tip });
+/** Story lines can name their speaker: "@you: ..." is you, "@Captain Yusra: ..." anyone else; plain lines are the quest NPC. */
+const spk = (t, who) => { const m = /^@([^:]+):\s*([\s\S]*)$/.exec(t); return m ? [m[1].toLowerCase() === 'you' ? 'player' : m[1], m[2]] : [who, t]; };
 
 const DEFS = [
   { id: 'hens', name: 'The Great Hen Heist', giver: 'farmer', who: 'Farmer Giles',
@@ -361,6 +363,38 @@ const DEFS = [
     intro: ['Beneath the realm lies the Hollow King, lord of the deep dark. He has waited longer than our kingdoms have stood.', 'Only a true champion can end him. Take the dungeon road, and do not come back until it is done.'],
     steps: [K('hollow_king', 1, 'Defeat the <b>Hollow King</b> in the deep dungeon.'), T('highmarch_mayor', 'Return to <b>Lord Aldric</b>.', ['The Hollow King is no more! You are the champion of the realm. Wear that title well.'])],
     reward: { xp: { attack: 25000, strength: 25000, defence: 25000, hitpoints: 20000 }, items: [['amulet_of_power', 1]] }, qp: 5 },
+  // ---- longer story quests that tie the newer skills together -------------------------------------------------------------
+  { id: 'drowned_crown', name: 'The Drowned Crown', giver: 'captain_saltmere', who: 'Captain Marlow', req: { cb: 60 }, reqText: 'Requires Combat level 60. Sailing helps.',
+    start: 'Talk to Captain Marlow at Saltmere Harbour.',
+    intro: ['Ships are going missing between here and Qadir. No wreckage, no survivors. Just a green sky, and then nothing.', '@you: Pirates?', 'Pirates I could live with. The old sailors talk about the Stormcaller, a drowned king of the sea who wants his crown back.', 'Captain Yusra at Port Qadir has been asking questions too. Sail down and talk to her.'],
+    steps: [T('captain_qadir', 'Sail to <b>Port Qadir</b> and talk to <b>Captain Yusra</b>.', ['Marlow sent you? Good. I have lost two ships myself.', '@you: What did they find?', 'Pirates have been picking over the wrecks. Find them, and find out what they took.']),
+      K('pirate', 4, 'Defeat <b>4 pirates</b> along the coast.', undefined, 'Pirates haunt the coast south of Saltmere.'),
+      H([['sea_chart', 1]], 'Find a <b>sea chart fragment</b> (salvage wreckage while sailing, or ask a captain about Charts).', 'Sail between ports and click floating wreckage to salvage it.'),
+      B('captain_saltmere', [['sea_chart', 1]], 'Bring the chart to <b>Captain Marlow</b>.', ['Look at this: every lost ship crossed the same patch of sea, off the Sapphire Coast.', '@you: Then that is where I am going.', 'Then go armed. Whatever calls the storm is waiting there.']),
+      K('stormcaller', 1, 'Defeat <b>the Stormcaller</b> on the Sapphire Coast (step out of the lightning!).', undefined, 'He stands on the Sapphire Coast, east of the highlands. Bring food and potions.'),
+      T('captain_saltmere', 'Return to <b>Captain Marlow</b>.', ['The sky is blue again. Not a single ship lost this week!', '@you: He will not trouble your sailors any more.', 'Take this, from every captain on the coast. You have earned your sea legs.'])],
+    reward: { xp: { sailing: 8000, attack: 6000, strength: 6000, defence: 6000 }, items: [['captains_hat', 1], ['coins', 15000]] }, qp: 4 },
+  { id: 'mire_roots', name: 'Roots of the Mire', giver: 'gardener_0', who: 'Gardener Elsie', req: { cb: 30 }, reqText: 'Requires Combat level 30.',
+    start: 'Talk to Gardener Elsie at the Lumhaven farming plot.',
+    intro: ['My herbs are wilting and the soil smells of the swamp. Something in the Mirefen is poisoning the water that runs down here.', '@you: How can I help?', 'First, grow me something healthy, so I have seeds to start again. Potatoes will do.'],
+    steps: [H([['potato', 5]], 'Grow and harvest <b>5 potatoes</b> (rake, plant potato seeds, wait, harvest).', 'Buy potato seeds from any gardener and plant them in an allotment.'),
+      B('gardener_0', [['potato', 5]], 'Bring the potatoes to <b>Gardener Elsie</b>.', ['Lovely! Now, the water. Apothecary Wren knows a tonic that cleans out poison.']),
+      T('apothecary_0', 'Talk to <b>Apothecary Wren</b> beside the plot.', ['@you: Elsie says the water is poisoned.', 'Then we need healing tonics, three of them. Marrentill and chocolate dust in a vial of water. You will need Herblore 8.']),
+      H([['healing_tonic_3', 3]], 'Make <b>3 healing tonics</b> (Herblore 8).', 'Marrentill + vial of water, then add chocolate dust. Wren sells the dust and the vials.'),
+      B('apothecary_0', [['healing_tonic_3', 3]], 'Bring the tonics to <b>Apothecary Wren</b>.', ['These will clean the stream. But the poison comes from deep in the Mirefen.', 'Ask Huntsman Rowan: he tracks everything that walks out of that swamp.']),
+      T('huntsman', 'Talk to <b>Huntsman Rowan</b>.', ['Poison? Aye. Bog lurkers have been crawling out of the Mirefen, fouling the water as they come.', '@you: How many?', 'Too many. Thin them out, five at least, and the water will clear.']),
+      K('bog_lurker', 5, 'Defeat <b>5 bog lurkers</b> in the Mirefen swamp.', undefined, 'The Mirefen is the swamp far to the west.'),
+      T('gardener_0', 'Return to <b>Gardener Elsie</b>.', ['The water runs clear again, and look: new shoots already!', 'Take these seeds, and my thanks. The whole plot is yours whenever you need it.'])],
+    reward: { xp: { farming: 6000, herblore: 5000, hunter: 3000 }, items: [['ranarr_seed', 3], ['snapdragon_seed', 1], ['supercompost', 10]] }, qp: 3 },
+  { id: 'home_own', name: "A Home of One's Own", giver: 'estate_agent', who: 'Estate Agent', req: {}, reqText: '',
+    start: 'Talk to the Estate Agent by the house portal, west of Lumhaven.',
+    intro: ['A new face! Every adventurer deserves a home. Yours is waiting through that portal: just a garden for now.', '@you: Only a garden?', 'Everyone starts somewhere. Let us make it a proper home. First, planks: the Sawmill next door will cut them for you.'],
+    steps: [H([['plank', 6]], 'Get <b>6 planks</b> from the Sawmill (bring logs and a few coins).', 'Chop some logs, then talk to the Sawmill Operator and choose Buy-planks.'),
+      B('estate_agent', [['plank', 6]], 'Show the planks to the <b>Estate Agent</b>.', ['Good, straight wood. Now go home and build a parlour next to your garden (House options, in the garden). Then furnish it.']),
+      S('construction', 5, 'Reach <b>Construction level 5</b> by building furniture in your house.', 'In your house, click a glowing furniture space and choose what to build. You need a saw and a hammer.'),
+      T('sawmill', 'Talk to the <b>Sawmill Operator</b>.', ['@you: The Estate Agent says I am a builder now.', 'Ha! Then take these, on the house. Oak makes far better furniture.']),
+      T('estate_agent', 'Return to the <b>Estate Agent</b>.', ['A real home! Remember: a chapel altar gives more Prayer experience, and a portal chamber takes you anywhere.', 'Here is a little something for your first room.'])],
+    reward: { xp: { construction: 2500 }, items: [['oak_plank', 10], ['saw', 1], ['coins', 3000]] }, qp: 2 },
 ];
 
 // ---- "where do I get that?" hints, so nobody has to tab out to a wiki ----------------------
@@ -491,7 +525,7 @@ function actionsFor(npcId, pos) {
     if (q.stage === 0 && d.giver === npcId) {
       acts.push([questStar(d.id) + d.name, () => {
         const miss = missingReq(d);
-        const lines = d.intro.map((t) => [d.who, t]);
+        const lines = d.intro.map((t) => spk(t, d.who));
         if (miss) talk([[d.who, d.intro[0]], [d.who, `But you aren't ready yet. ${miss}`]], null, pos);
         else talk(lines, () => choose(`Start the quest <b>${d.name}</b>?`, [['Yes, I\'ll help.', () => { closeDialogue(); setQuestStage(d.id, 1); Audio.click(); giveList(d.give); G.trackedQuest = d.id; G.dirty = true;   // the quest you just started is the one the map star follows
           poll(); }], ['Not now.', () => closeDialogue()]], pos), pos);
@@ -503,11 +537,11 @@ function actionsFor(npcId, pos) {
         acts.push([`${d.name}: I lost the supplies`, () => { giveList(d.give); closeDialogue(); }]);
       }
       if (!s || s.npc !== npcId) continue;
-      if (s.kind === 'talk') acts.push([questStar(d.id) + d.name, () => talk(s.lines.map((t) => [d.who === 'x' ? '' : npcName(npcId), t]), () => { closeDialogue(); advance(d); }, pos)]);
+      if (s.kind === 'talk') acts.push([questStar(d.id) + d.name, () => talk(s.lines.map((t) => spk(t, d.who === 'x' ? '' : npcName(npcId))), () => { closeDialogue(); advance(d); }, pos)]);
       else if (s.kind === 'bring') {
         acts.push([questStar(d.id) + d.name, () => {
           if (s.items.every(([id, n]) => heldId(id, n))) {
-            talk(s.lines.map((t) => [npcName(npcId), t]), () => { closeDialogue(); for (const [id, n] of s.items) removeItem(heldId(id, n) || id, n); advance(d); }, pos);
+            talk(s.lines.map((t) => spk(t, npcName(npcId))), () => { closeDialogue(); for (const [id, n] of s.items) removeItem(heldId(id, n) || id, n); advance(d); }, pos);
           } else talk([[npcName(npcId), (s.items.some(([id]) => (ALT[id] || [id]).includes(G.equipment.weapon?.id)) ? 'You are wielding it — take it off first (tap it in your Equipment), then hand it over. ' : '') + `Bring me ${s.items.map(([id, n]) => n + ' ' + (ITEMS[id]?.name || id).toLowerCase()).join(' and ')}, please.`]], null, pos);
         }]);
       }
