@@ -109,25 +109,25 @@ function dressPier(B, root, u, len, py) {
   // a net-drying rack on the shore
   { const [nx, nz] = at(-9, 8), ny = heightAt(nx, nz);   // well clear of the captain, who stands just off the pier
     if ([[0, 0], [-1.8, -1.8], [1.8, -1.8], [-1.8, 1.8], [1.8, 1.8]].every(([a, b]) => dry(nx + a, nz + b))) {
-      for (const k of [-1.5, 1.5]) B.box(0.14, 2, 0.14, '#5a3e24', nx + u[0] * k, ny + 1, nz + u[1] * k, 0, 'solid', 0);
+      for (const k of [-1.5, 1.5]) { const g0 = heightAt(nx + u[0] * k, nz + u[1] * k) - 0.4; B.box(0.14, ny + 2 - g0, 0.14, '#5a3e24', nx + u[0] * k, (ny + 2 + g0) / 2, nz + u[1] * k, 0, 'solid', 0); }   // posts reach the ground wherever it is
       B.box(u[0] ? 3.2 : 0.1, 0.1, u[0] ? 0.1 : 3.2, '#5a3e24', nx, ny + 1.95, nz, 0, 'solid', 0);
       B.box(u[0] ? 2.9 : 0.04, 1.5, u[0] ? 0.04 : 2.9, '#5a7a6a', nx, ny + 1.2, nz, 0, 'solid', 0);
       for (let i = 0; i < 4; i++) B.box(u[0] ? 0.08 : 0.08, 0.08, 0.08, '#d0b060', nx + u[0] * (-1.1 + i * 0.7), ny + 0.5, nz + u[1] * (-1.1 + i * 0.7), 0, 'solid', 0);   // cork floats
       WB.blockRect(nx - 1.7, nz - 1.7, nx + 1.7, nz + 1.7);
     } }
   // the harbour shack: plank walls, a door, a lit window and a pitched roof
-  { const [hx, hz] = at(-8, -6.5), w = 3.4, d = 3.0, hy = heightAt(hx, hz);
+  { const [hx, hz] = at(-8, -6.5), w = 3.4, d = 3.0, hy = Math.max(...[[0, 0], [-1.7, -1.5], [1.7, -1.5], [-1.7, 1.5], [1.7, 1.5]].map(([a, b]) => heightAt(hx + a, hz + b)));   // the floor at the highest corner
     const ok = [[0, 0], [-2, -2], [2, -2], [-2, 2], [2, 2]].every(([a, b]) => dry(hx + a, hz + b) && Math.abs(heightAt(hx + a, hz + b) - hy) < 0.8);
     if (ok) {
-      B.box(w, 2.2, d, '#8a6a46', hx, hy + 1.1, hz, 0, 'solid', 0);
-      B.box(w + 0.15, 0.3, d + 0.15, '#5a3e24', hx, hy + 0.15, hz, 0, 'solid', 0);
-      B.boxR(w + 0.6, 0.14, d * 0.62, '#6a3a2a', hx, hy + 2.55, hz - d * 0.27, 0.62, 0, 0, 'solid', 0);
-      B.boxR(w + 0.6, 0.14, d * 0.62, '#6a3a2a', hx, hy + 2.55, hz + d * 0.27, -0.62, 0, 0, 'solid', 0);
+      B.box(w, 2.2, d, '#8a6a46', hx, hy + 1.4, hz, 0, 'solid', 0);
+      { const lo = Math.min(...[[-1.7, -1.5], [1.7, -1.5], [-1.7, 1.5], [1.7, 1.5]].map(([a, b]) => heightAt(hx + a, hz + b))) - 0.4; B.box(w + 0.15, hy + 0.3 - lo, d + 0.15, '#5a3e24', hx, (hy + 0.3 + lo) / 2, hz, 0, 'solid', 0); }   // a stone footing down to the lowest corner
+      B.boxR(w + 0.6, 0.14, d * 0.62, '#6a3a2a', hx, hy + 2.85, hz - d * 0.27, 0.62, 0, 0, 'solid', 0);
+      B.boxR(w + 0.6, 0.14, d * 0.62, '#6a3a2a', hx, hy + 2.85, hz + d * 0.27, -0.62, 0, 0, 'solid', 0);
       // the door and a lit window on the side facing the pier
       const fx = u[0] ? hx + Math.sign(u[0]) * (w / 2 + 0.03) : hx, fz = u[1] ? hz + Math.sign(u[1]) * (d / 2 + 0.03) : hz, fr = u[0] ? Math.PI / 2 : 0;
-      B.box(0.9, 1.6, 0.06, '#4a3220', fx - P[0] * 0.6, hy + 0.8, fz - P[1] * 0.6, fr, 'solid', 0);
-      B.box(0.7, 0.55, 0.06, '#d8b060', fx + P[0] * 0.8, hy + 1.45, fz + P[1] * 0.8, fr, 'glow', 0);
-      B.box(0.12, 1.6, 0.12, '#5a3e24', hx - w / 2 - 0.6, hy + 0.8, hz + d / 2 + 0.3, 0, 'solid', 0); B.box(1.1, 0.5, 0.06, '#a07a48', hx - w / 2 - 0.6, hy + 1.5, hz + d / 2 + 0.3, 0, 'solid', 0);   // the harbour sign
+      B.box(0.9, 1.6, 0.06, '#4a3220', fx - P[0] * 0.6, hy + 1.1, fz - P[1] * 0.6, fr, 'solid', 0);
+      B.box(0.7, 0.55, 0.06, '#d8b060', fx + P[0] * 0.8, hy + 1.75, fz + P[1] * 0.8, fr, 'glow', 0);
+      { const sx = hx - w / 2 - 0.6, sz = hz + d / 2 + 0.3, g0 = heightAt(sx, sz); B.box(0.12, 2.0, 0.12, '#5a3e24', sx, g0 + 0.6, sz, 0, 'solid', 0); B.box(1.1, 0.5, 0.06, '#a07a48', sx, g0 + 1.5, sz, 0, 'solid', 0); }   // the harbour sign
       WB.blockRect(hx - w / 2 - 0.2, hz - d / 2 - 0.2, hx + w / 2 + 0.2, hz + d / 2 + 0.2);
     } }
 }

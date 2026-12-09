@@ -113,12 +113,13 @@ export function buildRaidEntrance(at, { registerNpcLines, joinRoad, heightAt }) 
   for (const a of [-0.35, 0, 0.35]) B.box(0.08, 0.36, 0.06, '#3ad0ff', x + a, y + 4.05 - Math.abs(a) * 0.4, z + 2.62, 0, 'glow', 0);
   B.box(0.86, 0.08, 0.06, '#3ad0ff', x, y + 3.85, z + 2.62, 0, 'glow', 0);
   for (const a of [-4.6, 4.6]) {
-    B.cyl(0.18, 0.24, 1.2, 8, '#3a5058', x + a, y + 0.6, z + 3.2, 'solid', 0); B.cyl(0.5, 0.3, 0.35, 10, '#2a3e44', x + a, y + 1.35, z + 3.2, 'solid', 0);
-    B.cone(0.32, 0.6, 6, '#5ad8ff', x + a, y + 1.8, z + 3.2, 0, 'glow', 0); B.cone(0.18, 0.35, 6, '#d8f8ff', x + a, y + 1.75, z + 3.2, 0, 'glow', 0);
+    const g = heightAt(x + a, z + 3.2);
+    B.cyl(0.18, 0.24, 1.6, 8, '#3a5058', x + a, g + 0.4, z + 3.2, 'solid', 0); B.cyl(0.5, 0.3, 0.35, 10, '#2a3e44', x + a, g + 1.35, z + 3.2, 'solid', 0);
+    B.cone(0.32, 0.6, 6, '#5ad8ff', x + a, g + 1.8, z + 3.2, 0, 'glow', 0); B.cone(0.18, 0.35, 6, '#d8f8ff', x + a, g + 1.75, z + 3.2, 0, 'glow', 0);
     WB.blockCircle(x + a, z + 3.2, 0.55);
   }
-  for (const [a, b, r] of [[-5.2, -1.8, 0.5], [-5.8, 0.6, 0.35], [5.4, -2.4, 0.45], [6, 0.2, 0.3], [-4.8, -3.6, 0.28]]) B.box(r * 1.6, r, r * 1.3, '#4a5a5e', x + a, y + r / 2, z + b, a * 0.3, 'solid', 0);
-  for (const [a, b] of [[-3.8, 2.8], [3.9, 2.7], [-3.6, -2.9], [3.7, -3.1]]) for (let k = 0; k < 3; k++) B.cone(0.08, 0.9 + k * 0.25, 4, '#2a7a4a', x + a + k * 0.18, y + 0.45 + k * 0.12, z + b, 0, 'solid', 0);
+  for (const [a, b, r] of [[-5.2, -1.8, 0.5], [-5.8, 0.6, 0.35], [5.4, -2.4, 0.45], [6, 0.2, 0.3], [-4.8, -3.6, 0.28]]) { const g = Math.min(heightAt(x + a - r, z + b - r), heightAt(x + a + r, z + b + r), heightAt(x + a, z + b)); B.box(r * 1.6, r + 0.3, r * 1.3, '#4a5a5e', x + a, g + (r - 0.3) / 2, z + b, a * 0.3, 'solid', 0); }
+  for (const [a, b] of [[-3.8, 2.8], [3.9, 2.7], [-3.6, -2.9], [3.7, -3.1]]) { const g = heightAt(x + a, z + b); for (let k = 0; k < 3; k++) B.cone(0.08, 0.9 + k * 0.25, 4, '#2a7a4a', x + a + k * 0.18, g + 0.4 + k * 0.12, z + b, 0, 'solid', 0); }
   WB.blockRect(x - 3.6, z - 2.6, x + 3.6, z + 2.6);
   registerNpcLines({ vault_warden: ['Vault Warden', 'Below lies the Sunken Vault, and the Drowned King who rules it. Bring friends: it is meant for a party (combat 60 or more).', 'The party leader opens the way; everyone standing near me goes down together.', 'Inside, a fall is not fatal: you will wake up out here with everything you had.'] });
   WB.addNPC('vault_warden', 'Vault Warden', x, z + 4.5, { tunic: '#2a5a6a', legs: '#1a2a3a', hair: '#e0e0e0', beard: '#e0e0e0', gear: { weapon: 'mystic_staff' } }, { wander: 0.5, extra: [{ label: 'Enter-vault', fn: startFromEntrance }] });

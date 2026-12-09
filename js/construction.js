@@ -15,7 +15,7 @@ import { G, Bus, log, popText, escapeHtml, formatNum } from './config.js';
 import { Audio } from './audio.js';
 import { SKILLS, SKILL_BY_ID, addXp, getLevel } from './skills.js';
 import { defItem, ITEMS, ITEM_ACTS, BELT, SHOPS, addItem, removeItem, countItem, hasItem, canAdd, openModal, closeModal, refreshModal, openBank, openShop, slotHtml, getIcon } from './inventory.js';
-import { WB, DUNGEON_ZONES, regionAt, isWalkable, registerEntity, unregisterEntity } from './world.js';
+import { WB, DUNGEON_ZONES, regionAt, isWalkable, registerEntity, unregisterEntity, heightAt as heightAtFn } from './world.js';
 import { startCook } from './gathering.js';
 import { registerSpells } from './combat.js';
 import { diaryDone } from './diaries.js';
@@ -96,6 +96,7 @@ export function initConstruction() {
 export function buildHouseArea(at, helpers) {
   const { registerNpcLines, joinRoad } = helpers, B = WB.B;
   const [x, z] = at, y = helpers.heightAt(x, z);
+  WB.addFlatZone(x + 2, z + 3, 9, y, true);   // a level yard for the portal, the flower beds and the sawmill (the hillside here slopes)
   buildHouseShell();
   HOUSE.portal = { x, z: z + 3 };
   // the portal: a stone arch with a glowing sheet
@@ -107,29 +108,49 @@ export function buildHouseArea(at, helpers) {
   registerNpcLines({ estate_agent: ['Estate Agent', 'Welcome! The house is yours, free of charge: step through the portal. You start with a garden.', 'Build rooms from the House options in your garden. Each room costs coins and needs a Construction level.', 'Furniture is made of planks: get them at the Sawmill next door. Bring a saw and a hammer!'], sawmill: ['Sawmill Operator', 'I turn your logs into planks for a small fee. Oak, maple and yew too!'] }, { estate_agent: 'construction' });
   WB.addNPC('estate_agent', 'Estate Agent', x - 4, z + 3, { tunic: '#2a3a6a', legs: '#2a2a2a', hair: '#8a5a2a' }, { wander: 0.6, extra: [{ label: 'Trade', fn: () => openShop('construction') }] });
   WB.addNPC('sawmill', 'Sawmill Operator', x + 4.5, z + 3, { tunic: '#8a5a2a', legs: '#3a3a4a', hair: '#c8a050', beard: '#c8a050' }, { wander: 0.6, extra: [{ label: 'Buy-planks', fn: openSawmill }] });
-  // the sawmill: an open shed over a saw bench, with a stack of logs lying on their sides and a sawhorse
-  const sm = '#5a3e24', sx = x + 7, sz = z + 3.6;
-  for (const [a, b] of [[-1.5, -2.1], [1.5, -2.1], [-1.5, 2.1], [1.5, 2.1]]) B.box(0.22, 2.6, 0.22, sm, sx + a, y + 1.3, sz + b, 0, 'solid', 0);
-  B.boxR(3.8, 0.14, 5, '#6a3a2a', sx, y + 2.75, sz, 0, 0, 0.18, 'solid', 0);                                   // a lean-to roof
-  B.box(2.2, 0.16, 1.0, '#9a7a4a', sx - 0.2, y + 0.85, sz - 0.8, 0, 'solid', 0);                               // the saw bench
-  for (const [a, b] of [[-1.1, -1.2], [0.7, -1.2], [-1.1, -0.4], [0.7, -0.4]]) B.box(0.12, 0.8, 0.12, sm, sx + a, y + 0.4, sz + b, 0, 'solid', 0);
-  B.add(SAWBLADE, '#b8b8c0', sx - 0.2, y + 1.08, sz - 0.8, Math.PI / 2, 0, 0, 1, 1, 1, 'solid', 0);              // the big round blade
-  for (let i = 0; i < 5; i++) B.add(LOG, '#7a5a3a', sx + 0.1, y + 0.3 + (i > 2 ? 0.5 : 0), sz + 1.0 + (i > 2 ? (i - 3.5) * 0.6 + 0.0 : (i - 1) * 0.6), 0, 0, Math.PI / 2, 1, 1, 1, 'solid', 0);
-  for (let i = 0; i < 5; i++) B.add(LOGEND, '#c8a070', sx + 1.32, y + 0.3 + (i > 2 ? 0.5 : 0), sz + 1.0 + (i > 2 ? (i - 3.5) * 0.6 : (i - 1) * 0.6), 0, 0, Math.PI / 2, 1, 1, 1, 'solid', 0);   // pale sawn ends
-  B.box(0.4, 0.05, 0.4, '#d8c090', sx - 1.2, y + 0.03, sz - 1.9, 0, 'solid', 0); B.box(0.6, 0.04, 0.3, '#d8c090', sx + 0.9, y + 0.03, sz - 2.0, 0.6, 'solid', 0);   // sawdust
+  // block the sawmill and the flower beds BEFORE the path is laid, so it routes round them (as it always has)
   WB.blockRect(x + 5.4, z + 1.3, x + 8.6, z + 5.9);
-  // the portal arch dressed in stone: capitals, a keystone and two flower beds either side of a flagstone path
-  for (const a of [-1.6, 1.6]) { B.box(0.95, 0.3, 0.95, '#a8a296', x + a, y + 0.15, z, 0, 'solid', 0); B.box(0.95, 0.25, 0.95, '#a8a296', x + a, y + 3.5, z, 0, 'solid', 0); }
+  for (const side of [-1, 1]) WB.blockRect(x + side * 3.6 - 1.2, z + 1.0, x + side * 3.6 + 1.2, z + 2.2);
+  joinRoad(x, z + 6, 90);
+  dressPortalArea(B, x, z, y);
+}
+/**
+ * The sawmill shed, the dressed portal arch, flower beds and a flagstone path. The ground here slopes (and the path to
+ * the portal reshapes it), so every piece sits on the lowest ground under its own footprint and is sunk in a little,
+ * instead of all of them using the portal's height (which left them floating or half-buried).
+ */
+function dressPortalArea(B, x, z, y) {
+  const H = heightAtFn;   // the terrain function itself (cached ground heights can still be stale while the world is being built)
+  const gnd = (px, pz, hw = 0.3, hd = 0.3) => Math.min(H(px, pz), H(px - hw, pz - hd), H(px + hw, pz - hd), H(px - hw, pz + hd), H(px + hw, pz + hd));
+  // a box standing on the ground: its bottom sunk 0.3 below the lowest point under it
+  const stand = (w, h, d, c, px, pz, ry = 0, group = 'solid') => { const g0 = gnd(px, pz, w / 2, d / 2) - 0.3; B.box(w, h + 0.3, d, c, px, g0 + (h + 0.3) / 2, pz, ry, group, 0); return g0 + 0.3; };
+  // the sawmill: an open shed over a saw bench, with a stack of logs lying on their sides
+  const sm = '#5a3e24', sx = x + 7, sz = z + 3.6, roofY = gnd(sx, sz, 1.9, 2.5) + 2.75;
+  for (const [a, b] of [[-1.5, -2.1], [1.5, -2.1], [-1.5, 2.1], [1.5, 2.1]]) { const g0 = gnd(sx + a, sz + b, 0.11, 0.11) - 0.3; B.box(0.22, roofY - g0, 0.22, sm, sx + a, (roofY + g0) / 2, sz + b, 0, 'solid', 0); }
+  B.boxR(3.8, 0.14, 5, '#6a3a2a', sx, roofY + 0.05, sz, 0, 0, 0.18, 'solid', 0);                                  // a lean-to roof
+  const benchY = gnd(sx - 0.2, sz - 0.8, 1.1, 0.5) + 0.85;
+  B.box(2.2, 0.16, 1.0, '#9a7a4a', sx - 0.2, benchY, sz - 0.8, 0, 'solid', 0);                                // the saw bench
+  for (const [a, b] of [[-1.1, -1.2], [0.7, -1.2], [-1.1, -0.4], [0.7, -0.4]]) { const g0 = gnd(sx + a, sz + b, 0.06, 0.06) - 0.3; B.box(0.12, benchY - g0, 0.12, sm, sx + a, (benchY + g0) / 2, sz + b, 0, 'solid', 0); }
+  B.add(SAWBLADE, '#b8b8c0', sx - 0.2, benchY + 0.23, sz - 0.8, Math.PI / 2, 0, 0, 1, 1, 1, 'solid', 0);       // the big round blade
+  const logY = gnd(sx + 0.1, sz + 1.0, 1.3, 1.0);
+  for (let i = 0; i < 5; i++) {
+    const ly = logY + 0.22 + (i > 2 ? 0.48 : 0), lz = sz + 1.0 + (i > 2 ? (i - 3.5) * 0.56 : (i - 1) * 0.56);
+    B.add(LOG, '#7a5a3a', sx + 0.1, ly, lz, 0, 0, Math.PI / 2, 1, 1, 1, 'solid', 0);
+    B.add(LOGEND, '#c8a070', sx + 1.32, ly, lz, 0, 0, Math.PI / 2, 1, 1, 1, 'solid', 0);                    // pale sawn ends
+  }
+  // the portal arch dressed in stone: bases, capitals and a glowing keystone (the arch itself stands at the portal's height)
+  for (const a of [-1.6, 1.6]) { stand(0.95, 0.3, 0.95, '#a8a296', x + a, z); B.box(0.95, 0.25, 0.95, '#a8a296', x + a, y + 3.5, z, 0, 'solid', 0); }
   B.box(0.7, 0.9, 0.95, '#b8b2a6', x, y + 4.15, z, 0, 'solid', 0); B.box(0.3, 0.3, 0.05, '#e0c080', x, y + 4.15, z + 0.5, 0, 'glow', 0);
+  // two raised flower beds either side of the path
   const flowers = ['#e04a6a', '#f0c040', '#9a5ae0', '#ffffff', '#f08030'];
   for (const side of [-1, 1]) {
     const bx = x + side * 3.6, bz = z + 1.6;
-    B.box(2.4, 0.22, 1.2, '#7a6a5a', bx, y + 0.11, bz, 0, 'solid', 0); B.box(2.2, 0.26, 1.0, '#4a3020', bx, y + 0.12, bz, 0, 'solid', 0);
-    for (let i = 0; i < 6; i++) { const fx = bx - 0.85 + (i % 3) * 0.85, fz = bz - 0.25 + Math.floor(i / 3) * 0.5; B.box(0.05, 0.3, 0.05, '#3a7a2a', fx, y + 0.4, fz, 0, 'solid', 0); B.cone(0.16, 0.18, 5, flowers[(i + (side > 0 ? 2 : 0)) % 5], fx, y + 0.62, fz, 0, 'solid', 0); }
-    WB.blockRect(bx - 1.2, bz - 0.6, bx + 1.2, bz + 0.6);
+    const top = stand(2.4, 0.3, 1.2, '#7a6a5a', bx, bz);
+    B.box(2.2, 0.06, 1.0, '#4a3020', bx, top + 0.01, bz, 0, 'solid', 0);
+    for (let i = 0; i < 6; i++) { const fx = bx - 0.85 + (i % 3) * 0.85, fz = bz - 0.25 + Math.floor(i / 3) * 0.5; B.box(0.05, 0.3, 0.05, '#3a7a2a', fx, top + 0.15, fz, 0, 'solid', 0); B.cone(0.16, 0.18, 5, flowers[(i + (side > 0 ? 2 : 0)) % 5], fx, top + 0.37, fz, 0, 'solid', 0); }
   }
-  for (let i = 0; i < 4; i++) B.box(1.4, 0.06, 0.8, i % 2 ? '#9a948a' : '#a8a298', x + (i % 2 ? 0.2 : -0.2), y + 0.03, z + 1.4 + i * 1.1, 0, 'solid', 0);   // flagstones
-  joinRoad(x, z + 6, 90);
+  // flagstones, each following the ground under it
+  for (let i = 0; i < 4; i++) { const fx = x + (i % 2 ? 0.2 : -0.2), fz = z + 1.4 + i * 1.1, g = H(fx, fz); B.box(1.4, 0.3, 0.8, i % 2 ? '#9a948a' : '#a8a298', fx, g - 0.1, fz, 0, 'solid', 0); }
 }
 function openSawmill() {
   openModal('🪚 Sawmill', (body) => {
