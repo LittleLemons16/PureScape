@@ -61,7 +61,7 @@ export function buildEssenceMine() {
     }
   }
   for (const o of meshes) o.visible = false;
-  DUNGEON_ZONES.push({ id: m.id, name: m.name, dark: 0.25, x0: x0 - 2, x1: x1 + 2, z0: z0 - 2, z1: z1 + 2 });
+  DUNGEON_ZONES.push({ id: m.id, name: m.name, under: true, dark: 0.25, x0: x0 - 2, x1: x1 + 2, z0: z0 - 2, z1: z1 + 2 });
 }
 
 /** The wizard's teleport into the mine. */

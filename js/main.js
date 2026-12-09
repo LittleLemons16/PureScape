@@ -506,7 +506,17 @@ function updateDayNight(dt) {
   setUnderground(inDungeon);
   sky.visible = !inDungeon;
   stars.visible = !inDungeon;
-  if (inDungeon) {
+  if (inDungeon && reg.under) {
+    // the mines are worked places, well lit by lamps: bright, with a warm dusty haze far off instead of a black wall
+    scene.fog.color.set(0x3a2e22);
+    scene.fog.near = 45;
+    scene.fog.far = 160;
+    sun.intensity = 1.8;
+    hemi.intensity = 2.0;
+    ambient.intensity = 0.45;
+    sunSprite.visible = false;
+    moonSprite.visible = false;
+  } else if (inDungeon) {
     scene.fog.color.set(0x07060c);
     scene.fog.near = 10;
     scene.fog.far = 75;

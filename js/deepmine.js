@@ -16,7 +16,7 @@ const FY = 0.6, WALL_H = 8, WALL_T = 1.4;
 const MINE = {
   id: 'deepmine', name: 'The Deep Mine', ox: -270, oz: 742, L: 300, W: 104,
   surface: { x: -2, z: -132 },
-  theme: { floor: '#6e5a46', floor2: '#62503e', wall: '#463a30', wall2: '#5a4c40', glow: '#ffb050', map: '#3a2e24' },
+  theme: { floor: '#94795c', floor2: '#866d52', wall: '#6a5848', wall2: '#7c6a58', glow: '#ffb050', map: '#3a2e24' },
 };
 // Ores are scattered through the cavern in bands: the richer the ore, the deeper (further east) it lies.
 // [type, how many, from dx, to dx]
@@ -139,7 +139,7 @@ export function buildDeepMine() {
   });
   WB.blockCircle(lx, lz, 0.8);
   // Zone + map
-  DUNGEON_ZONES.push({ id: m.id, name: m.name, dark: 0.66, x0: x0 - 2, x1: x1 + 2, z0: z0 - 2, z1: z1 + 2 });
+  DUNGEON_ZONES.push({ id: m.id, name: m.name, under: true, dark: 0.1, x0: x0 - 2, x1: x1 + 2, z0: z0 - 2, z1: z1 + 2 });
   MAP_LABELS.push({ name: 'The Deep Mine (Underground)', x: (x0 + x1) / 2, z: z0 - 6, t: 'area', min: 0.6 });
   buildShaft();
 }
@@ -207,7 +207,7 @@ export function updateDeepMine(dt, px, pz) {
   if (lampT <= 0) {            // re-pick the nearest lamps a few times a second
     lampT = 0.25;
     const near = LAMPS.map((l) => [(l[0] - px) ** 2 + (l[2] - pz) ** 2, l]).sort((a, b) => a[0] - b[0]).slice(0, N_LIGHTS);
-    CAVE_LIGHTS.forEach((pl, i) => { const n = near[i]; if (n) { pl.position.set(n[1][0], n[1][1], n[1][2]); pl.color.setHex(n[1][3]); pl.intensity = 14; pl.distance = 32; } else pl.intensity = 0; });
+    CAVE_LIGHTS.forEach((pl, i) => { const n = near[i]; if (n) { pl.position.set(n[1][0], n[1][1], n[1][2]); pl.color.setHex(n[1][3]); pl.intensity = 24; pl.distance = 42; } else pl.intensity = 0; });
   }
   fxT += dt;
   if (G.fx && fxT > 0.25) {
