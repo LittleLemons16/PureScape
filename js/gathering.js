@@ -264,7 +264,7 @@ export function openAnvil() {
   openModal('Anvil — Smithing', build, { type: 'smith', cls: 'wide' });
 }
 
-const RF_BARS = { weapon: 2, head: 2, shield: 3, legs: 3, body: 4 };
+const RF_BARS = { weapon: 2, head: 2, shield: 3, legs: 3, body: 4, boots: 1 };
 /** Reinforce: turn a metal weapon / armour piece into its stronger "+" version for bars + coins. */
 function openReinforce() {
   const build = (body) => {

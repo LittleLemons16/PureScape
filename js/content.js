@@ -95,7 +95,8 @@ piece('mystic_bottom', 'Mystic robe bottom', 'legs', 17000, { defence: 20, magic
 piece('mystic_boots', 'Mystic boots', 'boots', 4500, { defence: 20, magic: 40 }, { def: 4, mag: 5 }, '#2a3a90', 'boots');
 
 // ---------------------------------------------------------------------------
-// SKILLING OUTFITS: cosmetic sets found at random while you train (and via quests)
+// SKILLING OUTFITS: cosmetic sets found at random while you train (and via quests). Untradeable and nearly worthless to shops,
+// like old-school skilling outfits: they used to be worth 8,000 each and could be found again after selling (free money).
 // ---------------------------------------------------------------------------
 const OUTFITS = {
   woodcutting: { name: "Lumberjack", color: '#c8402a', trim: '#f0d8a0', pieces: [['hat', 'hat', 'head'], ['top', 'body', 'body'], ['legs', 'legs', 'legs'], ['boots', 'boots', 'boots']] },
@@ -108,12 +109,12 @@ for (const [skill, o] of Object.entries(OUTFITS)) {
   OUTFIT_PIECES[skill] = [];
   for (const [pn, shape, slot] of o.pieces) {
     const id = `${o.name.toLowerCase()}_${pn}`;
-    defItem(id, { name: `${o.name} ${pn}`, value: 8000, type: 'armour', slot, bonus: { def: slot === 'body' ? 4 : slot === 'legs' ? 3 : 2 }, icon: { shape, color: o.color }, color3d: o.color, trim3d: o.trim, examine: `Part of the ${o.name.toLowerCase()} outfit. Found while training ${skill}.` });
+    defItem(id, { name: `${o.name} ${pn}`, value: 60, untradeable: true, type: 'armour', slot, bonus: { def: slot === 'body' ? 4 : slot === 'legs' ? 3 : 2 }, icon: { shape, color: o.color }, color3d: o.color, trim3d: o.trim, examine: `Part of the ${o.name.toLowerCase()} outfit. Found while training ${skill}.` });
     OUTFIT_PIECES[skill].push(id);
   }
 }
 // Farmer's and Chef's quest rewards use the same pieces
-defItem('farmer_hat', { name: "Farmer's hat", value: 4000, type: 'armour', slot: 'head', bonus: { def: 2 }, icon: { shape: 'hat', color: '#e0c060' }, color3d: '#e0c060', examine: 'A wide straw hat. A gift from Farmer Giles.' });
+defItem('farmer_hat', { name: "Farmer's hat", value: 60, untradeable: true, type: 'armour', slot: 'head', bonus: { def: 2 }, icon: { shape: 'hat', color: '#e0c060' }, color3d: '#e0c060', examine: 'A wide straw hat. A gift from Farmer Giles.' });
 Bus.on('skillSuccess', (skill) => {
   const set = OUTFIT_PIECES[skill];
   if (!set || !rollDrop('outfit', skill, 1 / 380)) return;
@@ -247,7 +248,7 @@ Bus.on('openBox', (slot, all) => {
 // ---------------------------------------------------------------------------
 // REINFORCED GEAR: every metal weapon / armour has a "+" version (about 15% stronger)
 // ---------------------------------------------------------------------------
-export const REINFORCE_BARS = { weapon: 2, head: 2, shield: 3, legs: 3, body: 4 };
+export const REINFORCE_BARS = { weapon: 2, head: 2, shield: 3, legs: 3, body: 4, boots: 1 };   // (boots were missing, so they could not be reinforced)
 for (const [id, d] of Object.entries({ ...ITEMS })) {
   if (!d.metal || d.type === 'ammo' || d.type === 'tool' || !d.slot || !REINFORCE_BARS[d.slot] || id.endsWith('_plus')) continue;
   const bonus = {};

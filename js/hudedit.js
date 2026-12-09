@@ -196,6 +196,7 @@ const PHONE_LAYOUT = {
   'btn-chat-toggle': [0.211, 0.070, 'c'],      // chat bubble up beside the health orbs
   'top-buttons': [0.995, 0.020, 'tr'],
   'xp-tracker': [0.995, 0.132, 'tr'],
+  'fps-counter': [0.995, 0.205, 'tr'],         // under the XP counter (it used to sit on top of it)
   'side-panel': [0.998, 0.978, 'br'],          // tab strip: bottom right, right against the screen edge
   'joystick': [0.111, 0.739, 'c'],
   'action-btn': [0.822, 0.86, 'c'],            // right beside the tab strip
@@ -226,8 +227,11 @@ export function initHudEdit() {
   delete layout().chatbox;     // the chat box always starts in its default spot; moving it only lasts for this session
   if (G.settings.phoneLayoutPending && G.isMobile) { G.settings.phoneLayoutPending = false; applyRecommendedLayout(); }   // new phone players start with the recommended layout
   // one-time tidy-up for phone layouts saved by older versions (the tab strip and top buttons sat a little off the screen edge)
-  if (G.isMobile && G.settings.hudV !== 4 && !G.settings.hudCustom && Object.keys(layout()).length) applyRecommendedLayout();
-  G.settings.hudV = 4;
+  // A phone layout you never changed yourself is rebuilt fresh every start (positions measured on an earlier visit, or by an older
+  // version, can be off: then the minimap or the tab strip ended up in the wrong place after an update). Layouts you arranged stay.
+  const autoPhone = () => G.isMobile && !G.settings.hudCustom && !editing;
+  if (autoPhone()) applyRecommendedLayout();
+  G.settings.hudV = 5;
   applyHudLayout();
   initChatHandle();
   // A part that changes size after it was placed (the 'Solo' pill becoming 'World 1', the XP number growing, icons and fonts
@@ -238,7 +242,7 @@ export function initHudEdit() {
   const replace = (ids) => { if (ids) ids.forEach((i) => dirtyParts.add(i)); clearTimeout(szT); szT = setTimeout(() => { if (!editing) applyHudLayout(dirtyParts.size ? new Set(dirtyParts) : null); dirtyParts.clear(); }, 60); };
   const GROWS = new Set(['side-panel', 'chatbox', 'quest-tracker']);
   if (window.ResizeObserver) { const ro = new ResizeObserver((entries) => replace(entries.map((e) => e.target.id))); for (const [id] of PARTS) { const el = $(id); if (el && !GROWS.has(id)) ro.observe(el); } }
-  const small = () => replace(PARTS.map(([id]) => id).filter((id) => !GROWS.has(id)));
+  const small = () => { if (autoPhone()) { applyRecommendedLayout(); return; } replace(PARTS.map(([id]) => id).filter((id) => !GROWS.has(id))); };   // once everything has loaded, set the phone layout again
   document.fonts?.ready?.then(small);
   window.addEventListener('load', small);
   setTimeout(small, 1500); setTimeout(small, 5000);
