@@ -3,6 +3,7 @@
 // Long-term goals (like old-school "diary" tasks): skill milestones, kill counts, quests, wealth,
 // plus rare skilling pets and the level-99 celebration. Progress is saved with the character.
 // ============================================================================
+import { buildPetModel } from './pets3d.js';
 import * as THREE from 'three';
 import { G, Bus, log, popText, escapeHtml, formatNum } from './config.js';
 import { Audio } from './audio.js';
@@ -79,16 +80,19 @@ function registerPets() {
 function togglePet(id, name, color) {
   if (follower && follower.id === id) { dismissPet(); log(`You send your ${name.toLowerCase()} away.`); return; }
   dismissPet();
-  const g = new THREE.Group();
-  const mat = new THREE.MeshLambertMaterial({ color }), dark = new THREE.MeshLambertMaterial({ color: 0x222222 });
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, 0.8), mat); body.position.y = 0.4;
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.36, 0.4), mat); head.position.set(0, 0.62, 0.5);
-  const e1 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), dark), e2 = e1.clone(); e1.position.set(-0.12, 0.7, 0.7); e2.position.set(0.12, 0.7, 0.7);
-  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.4), mat); tail.position.set(0, 0.5, -0.55);
-  g.add(body, head, e1, e2, tail);
+  let g = buildPetModel(id), tail = null;
+  if (!g) {                    // (a plain fallback for any pet without its own model)
+    g = new THREE.Group();
+    const mat = new THREE.MeshLambertMaterial({ color }), dark = new THREE.MeshLambertMaterial({ color: 0x222222 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, 0.8), mat); body.position.y = 0.4;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.36, 0.4), mat); head.position.set(0, 0.62, 0.5);
+    const e1 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), dark), e2 = e1.clone(); e1.position.set(-0.12, 0.7, 0.7); e2.position.set(0.12, 0.7, 0.7);
+    tail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.4), mat); tail.position.set(0, 0.5, -0.55);
+    g.add(body, head, e1, e2, tail);
+  }
   const p = G.player; g.position.set(p.pos.x - 1, p.pos.y, p.pos.z - 1);
   G.scene.add(g);
-  follower = { id, g, tail };
+  follower = { id, g, tail, moving: false };
   log(`Your ${name.toLowerCase()} pads along beside you.`);
 }
 function dismissPet() { if (follower) { follower.g.removeFromParent(); follower = null; } }
@@ -97,10 +101,14 @@ export function updatePet(dt, groundFn) {
   const p = G.player, g = follower.g;
   const bx = p.pos.x - Math.sin(p.rotY) * 1.6 + Math.cos(p.rotY) * 0.9, bz = p.pos.z - Math.cos(p.rotY) * 1.6 - Math.sin(p.rotY) * 0.9;
   const dx = bx - g.position.x, dz = bz - g.position.z, d = Math.hypot(dx, dz);
+  // it walks while it has a little way to catch up, and stops (and idles) once it is close (a small dead zone so it doesn't flicker)
+  follower.moving = d > (follower.moving ? 0.35 : 0.7);
   if (d > 14) { g.position.x = bx; g.position.z = bz; }
-  else if (d > 0.4) { const sp = Math.min(d, (4 + d * 1.6) * dt); g.position.x += dx / d * sp; g.position.z += dz / d * sp; g.rotation.y = Math.atan2(dx, dz); }
+  else if (follower.moving) { const sp = Math.min(d, (4 + d * 1.6) * dt); g.position.x += dx / d * sp; g.position.z += dz / d * sp; const want = Math.atan2(dx, dz); g.rotation.y += ((((want - g.rotation.y) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 10); }
+  else { const want = Math.atan2(p.pos.x - g.position.x, p.pos.z - g.position.z); g.rotation.y += ((((want - g.rotation.y) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 3); }   // at rest it turns to look at you
   g.position.y += ((groundFn ? groundFn(g.position.x, g.position.z) : p.pos.y) - g.position.y) * Math.min(1, dt * 10);
-  follower.tail.rotation.y = Math.sin(G.time * 8) * 0.4;
+  if (g.userData.update) g.userData.update(G.time, follower.moving, dt);
+  else if (follower.tail) follower.tail.rotation.y = Math.sin(G.time * 8) * 0.4;
 }
 function rollPet(skill) {
   const pet = PETS[skill];
