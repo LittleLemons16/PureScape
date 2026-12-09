@@ -34,23 +34,45 @@ function bumpScale(d) {
   const m = (G.settings.hudScale = G.settings.hudScale || {});
   const v = Math.round(Math.min(2, Math.max(0.5, (m[selected] || 1) + d)) * 20) / 20;
   if (v === 1) delete m[selected]; else m[selected] = v;
+  G.settings.hudCustom = true;                 // resizing is customising too: never re-arranged for you afterwards
   saveSettings(); applyHudLayout(); updateSizeUi();
 }
 
 const layout = () => (G.settings.hud = G.settings.hud || {});
 
-/** Apply saved offsets (called at start, on resize, and after every drag). */
+/** The centre of a HUD part where the stylesheet puts it (no saved move applied). Hidden parts are measured briefly. */
+function naturalCentre(el) {
+  const prevT = el.style.translate; el.style.translate = '';
+  const hid = getComputedStyle(el).display === 'none';
+  if (hid) { el.style.display = 'block'; el.style.visibility = 'hidden'; }
+  const r = el.getBoundingClientRect();
+  if (hid) { el.style.display = ''; el.style.visibility = ''; }
+  el.style.translate = prevT;
+  return r.width || r.height ? [r.left + r.width / 2, r.top + r.height / 2] : null;
+}
+/**
+ * Apply saved positions (called at start, on resize, and after every drag).
+ * Positions are kept as where the part's CENTRE sits on the screen (fractions of the width and height), so an update
+ * that changes a part's default spot or size never moves the layout you chose. Layouts saved by older versions
+ * (offsets from the default spot) are converted the first time they are seen.
+ */
 export function applyHudLayout() {
-  const L = layout();
+  const L = layout(), W = window.innerWidth, H = window.innerHeight;
+  let changed = false;
   for (const [id] of PARTS) {
     const el = $(id);
     if (!el) continue;
-    const o = L[id];
-    el.style.translate = o ? `${(o[0] * window.innerWidth).toFixed(1)}px ${(o[1] * window.innerHeight).toFixed(1)}px` : '';
     const sc = (G.settings.hudScale || {})[id];
     el.style.scale = sc && sc !== 1 ? String(sc) : '';        // per-element size (set in Configure HUD)
-    if (o && id === 'chatbox' && !editing) { const [cx, cy] = clampIntoScreen(el, o[0] * window.innerWidth, o[1] * window.innerHeight); el.style.translate = `${cx}px ${cy}px`; }
+    let o = L[id];
+    if (!o) { el.style.translate = ''; continue; }
+    const nat = naturalCentre(el);
+    if (!nat) continue;
+    if (Array.isArray(o)) { o = L[id] = { c: [(nat[0] + o[0] * W) / W, (nat[1] + o[1] * H) / H] }; changed = true; }   // old offset format -> screen position
+    el.style.translate = `${(o.c[0] * W - nat[0]).toFixed(1)}px ${(o.c[1] * H - nat[1]).toFixed(1)}px`;
+    if (!editing) { const cur = (el.style.translate || '0px 0px').split(' ').map((v) => parseFloat(v) || 0); const [cx, cy] = clampIntoScreen(el, cur[0], cur[1]); el.style.translate = `${cx}px ${cy}px`; }   // always fully on screen
   }
+  if (changed) saveSettings();
 }
 
 function clampIntoScreen(el, dx, dy) {
@@ -84,8 +106,8 @@ function enableDrag(el, id) {
     if (!drag) return;
     drag = false;
     el.classList.remove('hud-dragging');
-    const cur = (el.style.translate || '0px 0px').split(' ').map((v) => parseFloat(v) || 0);
-    layout()[id] = [cur[0] / window.innerWidth, cur[1] / window.innerHeight];
+    const r = el.getBoundingClientRect();
+    layout()[id] = { c: [(r.left + r.width / 2) / window.innerWidth, (r.top + r.height / 2) / window.innerHeight] };   // where you put it on the screen
     G.settings.hudCustom = true;               // you placed something yourself: don't re-arrange the layout for you when the screen turns
     saveSettings();
   };
