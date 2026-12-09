@@ -273,6 +273,7 @@ export function createEnemy(type, x, z) {
     options: () => e.dead ? [] : [
       { label: 'Attack', html: `<span class="cm-verb">Attack</span> <span style="color:#ffff00">${escapeHtml(def.name)}</span> <span style="color:${levelColor(def.level)}">(level-${def.level})</span>`, instant: true, fn: () => attackTarget(e) },
       { label: 'Examine', target: def.name, color: '#ffff00', instant: true, fn: () => log(def.examine) },
+      ...(def.drops && (def.drops.table || []).length ? [{ label: 'Drops', target: def.name, color: '#ffff00', instant: true, fn: () => Bus.emit('showDrops', type) }] : []),
     ],
   };
   e.hitR = e.radius + 0.3;
@@ -731,6 +732,7 @@ function dropLoot(e, x, z) {
   if (seed && ITEMS[seed[0]]) out.push(seed);
   const box = scrollBoxFor(e);
   if (box && ITEMS[box]) out.push([box, 1]);
+  Bus.emit('mobLoot', e.type, out);
   out.forEach(([id, qty], i) => {
     const a = i * 2.1;
     spawnGroundItem(id, qty, x + Math.sin(a) * 0.35 * (i > 0 ? 1 : 0), z + Math.cos(a) * 0.35 * (i > 0 ? 1 : 0), { owner: 'me' });

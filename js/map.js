@@ -45,6 +45,7 @@ export function initWorldMap() {
     <div class="wm-head">
       <span class="wm-title">🗺️ World Map</span>
       <span class="wm-where" id="wm-where"></span>
+      <span class="wm-search"><input id="wm-search" placeholder="🔍 Search places & people" autocomplete="off"><span class="wm-results" id="wm-results"></span></span>
       <button class="wm-btn" id="wm-out" aria-label="Zoom out">−</button>
       <button class="wm-btn" id="wm-in" aria-label="Zoom in">+</button>
       <button class="wm-btn" id="wm-me" aria-label="Centre on me" title="Centre on me">◎</button>
@@ -62,6 +63,22 @@ export function initWorldMap() {
   $('wm-in').onclick = () => zoomAt(W / 2, H / 2, 1.5);
   $('wm-out').onclick = () => zoomAt(W / 2, H / 2, 1 / 1.5);
   $('wm-me').onclick = centreOnMe;
+  // search: places on the map and every person in the realm
+  const sIn = $('wm-search'), sOut = $('wm-results');
+  const findAll = (q) => {
+    q = q.trim().toLowerCase(); if (q.length < 2) return [];
+    const seen = new Set(), out = [];
+    for (const l of MAP_LABELS) { const n = String(l.name).replace(/^[^\w']+\s*/u, ''); if (n.toLowerCase().includes(q) && !seen.has(n)) { seen.add(n); out.push({ name: n, x: l.x, z: l.z + 4, kind: 'place' }); } }
+    for (const e of G.entities) if (e.kind === 'npc' && e.name && e.name.toLowerCase().includes(q) && !seen.has(e.name)) { seen.add(e.name); out.push({ name: e.name, x: e.home ? e.home.x : e.pos.x, z: e.home ? e.home.z : e.pos.z, kind: 'person' }); }
+    return out.slice(0, 8);
+  };
+  sIn.addEventListener('keydown', (e) => e.stopPropagation());
+  sIn.addEventListener('keyup', (e) => e.stopPropagation());
+  sIn.addEventListener('input', () => {
+    const res = findAll(sIn.value);
+    sOut.innerHTML = res.map((r, i) => `<button class="wm-res" data-i="${i}">${r.kind === 'person' ? '🧑' : '📍'} ${r.name.replace(/[<>&]/g, '')}</button>`).join('') || (sIn.value.trim().length >= 2 ? '<span class="wm-res none">Nothing found</span>' : '');
+    sOut.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => { const r = res[+b.dataset.i]; state.view.cx = r.x; state.view.cz = r.z; if (state.view.z < 4 * ZF) state.view.z = 4 * ZF; clampView(); state.find = { x: r.x, z: r.z, t: performance.now(), name: r.name }; sOut.innerHTML = ''; sIn.blur(); }));
+  });
   root.querySelectorAll('.wm-chip').forEach((b) => b.addEventListener('click', () => {
     state.filters[b.dataset.f] = !state.filters[b.dataset.f];
     b.classList.toggle('on', state.filters[b.dataset.f]);
@@ -291,6 +308,12 @@ function draw() {
     if (state.view.z < 3) { ctx.beginPath(); ctx.arc(x, y, 18, 0, Math.PI * 2); ctx.strokeStyle = '#ffff00'; ctx.lineWidth = 2.5; ctx.stroke(); }
   }
 
+  // --- the place or person you searched for
+  if (state.find && performance.now() - state.find.t < 12000) {
+    const fx = toX(state.find.x), fy = toY(state.find.z), ph = (performance.now() / 400) % 1;
+    ctx.beginPath(); ctx.arc(fx, fy, 10 + ph * 22, 0, Math.PI * 2); ctx.strokeStyle = `rgba(255,210,74,${1 - ph})`; ctx.lineWidth = 3; ctx.stroke();
+    dot(fx, fy, 6, '#ffd24a', true); text(state.find.name, fx, fy - 18, 'bold 13px "Trebuchet MS", sans-serif', '#ffd24a');
+  }
   // --- Compass & scale bar
   text('N ▲', W - 34, 22, 'bold 15px Georgia, serif', '#ffd77a');
   const bar = (state.view.z < 3 ? 200 : 50) * s;

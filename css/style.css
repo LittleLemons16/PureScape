@@ -1390,11 +1390,11 @@ body.mobile #pl-box { font-size: 10px; min-width: 96px; top: calc(80px + var(--s
 }
 
 /* ---- first-time coach ---- */
-#coach { position: absolute; z-index: 66; padding: 10px 12px; border-radius: 10px; background: rgba(28, 22, 14, 0.96); border: 2px solid #d8b040; color: #f4ead0; font-size: 13px; box-shadow: 0 6px 24px rgba(0,0,0,0.5); }
+#coach { position: absolute; z-index: 44; padding: 10px 12px; border-radius: 10px; background: rgba(28, 22, 14, 0.96); border: 2px solid #d8b040; color: #f4ead0; font-size: 13px; box-shadow: 0 6px 24px rgba(0,0,0,0.5); }
 #coach p { margin: 4px 0 8px; line-height: 1.35; }
 #coach .co-step { float: right; opacity: 0.6; font-size: 11px; }
 #coach .co-btns { display: flex; justify-content: flex-end; gap: 6px; }
-#coach-ring { position: absolute; z-index: 65; pointer-events: none; border: 3px solid #ffd24a; border-radius: 12px; box-shadow: 0 0 0 4px rgba(255, 210, 74, 0.25), 0 0 18px rgba(255, 210, 74, 0.6); animation: coachpulse 1s infinite alternate; }
+#coach-ring { position: absolute; z-index: 43; pointer-events: none; border: 3px solid #ffd24a; border-radius: 12px; box-shadow: 0 0 0 4px rgba(255, 210, 74, 0.25), 0 0 18px rgba(255, 210, 74, 0.6); animation: coachpulse 1s infinite alternate; }
 @keyframes coachpulse { from { opacity: 0.6; } to { opacity: 1; } }
 
 /* ---- Banner Wars ---- */
@@ -1403,3 +1403,14 @@ body.mobile #pl-box { font-size: 10px; min-width: 96px; top: calc(80px + var(--s
 #bw-hud .bw-red { color: #ff7070; } #bw-hud .bw-blue { color: #70a0ff; }
 #bw-hud .small { font-weight: normal; font-size: 11px; }
 @media (max-height: 520px) { #bw-hud { top: 46px; } }
+/* world map search */
+.wm-search { position: relative; margin-left: 8px; }
+.wm-search input { width: 190px; padding: 4px 8px; border-radius: 6px; border: 1px solid #6a5a3a; background: #1b1810; color: #f0e6c8; font-size: 12px; }
+.wm-results { position: absolute; top: 100%; left: 0; z-index: 5; display: flex; flex-direction: column; min-width: 220px; }
+.wm-res { text-align: left; padding: 5px 8px; background: #2a2418; color: #f0e6c8; border: 1px solid #5a4a2a; font-size: 12px; cursor: pointer; }
+.wm-res:hover { background: #3a3220; }
+.wm-res.none { cursor: default; opacity: 0.7; }
+@media (max-width: 700px) { .wm-search input { width: 120px; } }
+.drop-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.drop-table td { padding: 3px 6px; border-bottom: 1px solid rgba(255,255,255,0.07); }
+.drop-table img { width: 26px; height: 26px; vertical-align: middle; }

@@ -109,6 +109,21 @@ export function noteItem(id) {
   c[id] = 1;
   const d = ITEMS[id]; if (d && !d.quest && id !== 'coins' && (d.value || 0) >= 300) log(`New entry in your collection log: ${d.name}.`, { color: '#c8a0ff' });
 }
+// ---- loot tracker (this session) and monster drop tables ----------------------------------------------------
+const lootLog = {};
+Bus.on('mobLoot', (type, out) => {
+  const v = (lootLog[type] = lootLog[type] || { kills: 0, value: 0, items: {} }); v.kills++;
+  for (const [id, q] of out) { if (!ITEMS[id]) continue; v.items[id] = (v.items[id] || 0) + q; v.value += (id === 'coins' ? 1 : (ITEMS[id].value || 0)) * q; }
+});
+Bus.on('showDrops', (type) => {
+  const d = ENEMY_DEFS[type]; if (!d) return;
+  const rare = (p) => (p >= 0.5 ? 'Common' : p >= 0.1 ? 'Uncommon' : p >= 0.02 ? 'Rare' : 'Very rare');
+  const rows = [...(d.drops.always || []).map(([id, a, b]) => [id, b ? `${a}-${b}` : a, 'Always', 1]), ...(d.drops.table || []).map(([id, a, b, p]) => [id, a === b ? a : `${a}-${b}`, `${rare(p)} (1/${Math.max(1, Math.round(1 / p))})`, p])].filter(([id]) => ITEMS[id]);
+  const kc = ((G.ach || {}).kills || {})[type] || 0;
+  openModal(`Drops: ${d.name}`, (body) => {
+    body.innerHTML = `<p class="muted small">Level ${d.level}${kc ? ` · you have defeated ${formatNum(kc)}` : ''}. Every monster can also drop seeds, herbs, talismans and scroll boxes.</p><table class="drop-table">${rows.map(([id, q, r, p]) => `<tr><td><img src="${getIcon(id, 1)}" alt=""> ${escapeHtml(ITEMS[id].name)}</td><td>${q}</td><td style="color:${p >= 0.1 ? '#c8c0b0' : p >= 0.02 ? '#ffd24a' : '#ff9cf0'}">${r}</td></tr>`).join('')}</table>`;
+  }, { cls: 'small' });
+});
 export function openAdventureLog(tab = 'items') {
   const a = (G.ach = G.ach || { done: {}, kills: {}, pets: {}, c99: {} });
   openModal('📖 Adventure log', (body) => {
@@ -116,10 +131,13 @@ export function openAdventureLog(tab = 'items') {
     const ALL = Object.keys(ITEMS).filter((id) => ITEMS[id] && !ITEMS[id].quest && (ITEMS[id].value || 0) > 0 && id !== 'coins');
     const kills = Object.entries(a.kills || {}).sort((x, y) => y[1] - x[1]);
     const s = S();
-    const tabs = [['items', 'Collection log'], ['bosses', 'Bosses'], ['kills', 'Kill counts'], ['slayer', 'Slayer']];
+    const tabs = [['items', 'Collection log'], ['bosses', 'Bosses'], ['loot', 'Loot tracker'], ['kills', 'Kill counts'], ['slayer', 'Slayer']];
     let main = '';
     const chip = (id) => (ITEMS[id] ? `<div class="slot ${clog[id] ? 'filled' : 'clog-miss'}" title="${escapeHtml(ITEMS[id].name)}${clog[id] ? ' — obtained ×' + clog[id] : ' — not found yet'}">${slotHtml(id, 1)}</div>` : '');
-    if (tab === 'bosses') {
+    if (tab === 'loot') {
+      const L = Object.entries(lootLog).sort((x, y) => y[1].value - x[1].value);
+      main = `<div class="muted small" style="margin:4px 0">Everything monsters dropped for you this session (whether you picked it up or not). Total: <b>${formatNum(L.reduce((a, [, v]) => a + v.value, 0))} gp</b>. <button class="btn btn-small" id="loot-reset">Reset</button></div>` + (L.length ? L.map(([t, v]) => `<div class="clog-h">${escapeHtml(ENEMY_DEFS[t]?.name || t)} <span class="muted small">× ${v.kills} · ${formatNum(v.value)} gp</span></div><div class="clog-grid">${Object.entries(v.items).sort((x, y) => (ITEMS[y[0]]?.value || 0) * y[1] - (ITEMS[x[0]]?.value || 0) * x[1]).map(([id, q]) => (ITEMS[id] ? `<div class="slot filled" title="${escapeHtml(ITEMS[id].name)} × ${q}">${slotHtml(id, q)}</div>` : '')).join('')}</div>`).join('') : '<p class="muted">Nothing yet. Go and defeat something!</p>');
+    } else if (tab === 'bosses') {
       const bosses = Object.entries(ENEMY_DEFS).filter(([, d]) => d.boss).sort((x, y) => x[1].level - y[1].level);
       main = `<div class="muted small" style="margin:4px 0">Kill count and the rare drops of every boss. Greyed-out items are not found yet.</div>` + bosses.map(([t, d]) => {
         const uniq = [...new Set((d.drops?.table || []).filter((r) => r[3] <= 0.1 && ITEMS[r[0]]).map((r) => r[0]))];
@@ -154,5 +172,6 @@ export function openAdventureLog(tab = 'items') {
     }
     body.innerHTML = `<div class="ach-tabs">${tabs.map(([k, n]) => `<button class="btn btn-small ${k === tab ? 'on' : ''}" data-t="${k}">${n}</button>`).join('')}</div>${main}`;
     body.querySelectorAll('[data-t]').forEach((b) => b.addEventListener('click', () => { closeModal(); openAdventureLog(b.dataset.t); }));
+    body.querySelector('#loot-reset')?.addEventListener('click', () => { for (const k of Object.keys(lootLog)) delete lootLog[k]; closeModal(); openAdventureLog('loot'); });
   }, { cls: 'wide' });
 }
