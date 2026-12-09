@@ -107,9 +107,28 @@ export function buildHouseArea(at, helpers) {
   registerNpcLines({ estate_agent: ['Estate Agent', 'Welcome! The house is yours, free of charge: step through the portal. You start with a garden.', 'Build rooms from the House options in your garden. Each room costs coins and needs a Construction level.', 'Furniture is made of planks: get them at the Sawmill next door. Bring a saw and a hammer!'], sawmill: ['Sawmill Operator', 'I turn your logs into planks for a small fee. Oak, maple and yew too!'] }, { estate_agent: 'construction' });
   WB.addNPC('estate_agent', 'Estate Agent', x - 4, z + 3, { tunic: '#2a3a6a', legs: '#2a2a2a', hair: '#8a5a2a' }, { wander: 0.6, extra: [{ label: 'Trade', fn: () => openShop('construction') }] });
   WB.addNPC('sawmill', 'Sawmill Operator', x + 4.5, z + 3, { tunic: '#8a5a2a', legs: '#3a3a4a', hair: '#c8a050', beard: '#c8a050' }, { wander: 0.6, extra: [{ label: 'Buy-planks', fn: openSawmill }] });
-  // a log pile and a sawhorse
-  for (let i = 0; i < 3; i++) B.cyl(0.3, 0.3, 2.4, 7, '#7a5a3a', x + 7, y + 0.3 + i * 0.5, z + 5 + (i % 2) * 0.3, 0, 0, Math.PI / 2);
-  B.box(1.6, 0.12, 0.3, '#9a7a4a', x + 7, y + 0.8, z + 2); WB.blockRect(x + 5.6, z + 1.5, x + 8.4, z + 5.8);
+  // the sawmill: an open shed over a saw bench, with a stack of logs lying on their sides and a sawhorse
+  const sm = '#5a3e24', sx = x + 7, sz = z + 3.6;
+  for (const [a, b] of [[-1.5, -2.1], [1.5, -2.1], [-1.5, 2.1], [1.5, 2.1]]) B.box(0.22, 2.6, 0.22, sm, sx + a, y + 1.3, sz + b, 0, 'solid', 0);
+  B.boxR(3.8, 0.14, 5, '#6a3a2a', sx, y + 2.75, sz, 0, 0, 0.18, 'solid', 0);                                   // a lean-to roof
+  B.box(2.2, 0.16, 1.0, '#9a7a4a', sx - 0.2, y + 0.85, sz - 0.8, 0, 'solid', 0);                               // the saw bench
+  for (const [a, b] of [[-1.1, -1.2], [0.7, -1.2], [-1.1, -0.4], [0.7, -0.4]]) B.box(0.12, 0.8, 0.12, sm, sx + a, y + 0.4, sz + b, 0, 'solid', 0);
+  B.add(SAWBLADE, '#b8b8c0', sx - 0.2, y + 1.08, sz - 0.8, Math.PI / 2, 0, 0, 1, 1, 1, 'solid', 0);              // the big round blade
+  for (let i = 0; i < 5; i++) B.add(LOG, '#7a5a3a', sx + 0.1, y + 0.3 + (i > 2 ? 0.5 : 0), sz + 1.0 + (i > 2 ? (i - 3.5) * 0.6 + 0.0 : (i - 1) * 0.6), 0, 0, Math.PI / 2, 1, 1, 1, 'solid', 0);
+  for (let i = 0; i < 5; i++) B.add(LOGEND, '#c8a070', sx + 1.32, y + 0.3 + (i > 2 ? 0.5 : 0), sz + 1.0 + (i > 2 ? (i - 3.5) * 0.6 : (i - 1) * 0.6), 0, 0, Math.PI / 2, 1, 1, 1, 'solid', 0);   // pale sawn ends
+  B.box(0.4, 0.05, 0.4, '#d8c090', sx - 1.2, y + 0.03, sz - 1.9, 0, 'solid', 0); B.box(0.6, 0.04, 0.3, '#d8c090', sx + 0.9, y + 0.03, sz - 2.0, 0.6, 'solid', 0);   // sawdust
+  WB.blockRect(x + 5.4, z + 1.3, x + 8.6, z + 5.9);
+  // the portal arch dressed in stone: capitals, a keystone and two flower beds either side of a flagstone path
+  for (const a of [-1.6, 1.6]) { B.box(0.95, 0.3, 0.95, '#a8a296', x + a, y + 0.15, z, 0, 'solid', 0); B.box(0.95, 0.25, 0.95, '#a8a296', x + a, y + 3.5, z, 0, 'solid', 0); }
+  B.box(0.7, 0.9, 0.95, '#b8b2a6', x, y + 4.15, z, 0, 'solid', 0); B.box(0.3, 0.3, 0.05, '#e0c080', x, y + 4.15, z + 0.5, 0, 'glow', 0);
+  const flowers = ['#e04a6a', '#f0c040', '#9a5ae0', '#ffffff', '#f08030'];
+  for (const side of [-1, 1]) {
+    const bx = x + side * 3.6, bz = z + 1.6;
+    B.box(2.4, 0.22, 1.2, '#7a6a5a', bx, y + 0.11, bz, 0, 'solid', 0); B.box(2.2, 0.26, 1.0, '#4a3020', bx, y + 0.12, bz, 0, 'solid', 0);
+    for (let i = 0; i < 6; i++) { const fx = bx - 0.85 + (i % 3) * 0.85, fz = bz - 0.25 + Math.floor(i / 3) * 0.5; B.box(0.05, 0.3, 0.05, '#3a7a2a', fx, y + 0.4, fz, 0, 'solid', 0); B.cone(0.16, 0.18, 5, flowers[(i + (side > 0 ? 2 : 0)) % 5], fx, y + 0.62, fz, 0, 'solid', 0); }
+    WB.blockRect(bx - 1.2, bz - 0.6, bx + 1.2, bz + 0.6);
+  }
+  for (let i = 0; i < 4; i++) B.box(1.4, 0.06, 0.8, i % 2 ? '#9a948a' : '#a8a298', x + (i % 2 ? 0.2 : -0.2), y + 0.03, z + 1.4 + i * 1.1, 0, 'solid', 0);   // flagstones
   joinRoad(x, z + 6, 90);
 }
 function openSawmill() {
@@ -138,6 +157,7 @@ export function enterHouse(msg) {
 function leaveHouse() { const p = G.player; if (!p) return; Audio.teleport?.(); let { x, z } = HOUSE.portal; for (let r = 0; r < 8 && !isWalkable(x, z); r++) z += 0.8; p.teleport(x, z); }
 
 let group = null, ents = [], built = false, inside = false;
+const SAWBLADE = new THREE.CylinderGeometry(0.55, 0.55, 0.04, 16), LOG = new THREE.CylinderGeometry(0.28, 0.28, 2.4, 7), LOGEND = new THREE.CylinderGeometry(0.24, 0.24, 0.02, 7);
 export function buildHouseShell() {
   // the plot: a floor level for the whole house (used by the walk grid), hidden until you are inside
   WB.decks.push({ x0: HOUSE.ox, x1: X1, z0: HOUSE.oz, z1: Z1, y: FY });
@@ -223,7 +243,44 @@ function build() {
       }
     });
   }
+  houseGrounds(group, h);
   WB.scene.add(group); built = true;
+}
+/**
+ * Around the plot: a meadow with trees and a low stone wall, so the house no longer floats in a black void, and each
+ * empty plot is staked out with string so you can see where a new room would go. Inside the garden: flower beds and a
+ * stepping-stone path from the portal.
+ */
+function houseGrounds(g, h) {
+  const cx = (HOUSE.ox + X1) / 2, cz = (HOUSE.oz + Z1) / 2, S = R * N;
+  const meadow = new THREE.Mesh(new THREE.PlaneGeometry(S + 70, S + 70), new THREE.MeshLambertMaterial({ color: '#4f7a34' }));
+  meadow.rotation.x = -Math.PI / 2; meadow.position.set(cx, FY - 0.32, cz); g.add(meadow);
+  // a low dry-stone wall round the edge of the plot
+  for (const [w, d, x, z] of [[S + 1, 0.6, cx, HOUSE.oz - 0.6], [S + 1, 0.6, cx, Z1 + 0.6], [0.6, S + 1, HOUSE.ox - 0.6, cz], [0.6, S + 1, X1 + 0.6, cz]]) box(g, w, 0.7, d, '#8a8478', x, FY + 0.03, z);
+  // trees in a ring outside the wall (fixed positions, so they don't move between visits)
+  for (let i = 0; i < 26; i++) {
+    const a = i / 26 * Math.PI * 2 + (i % 3) * 0.07, r = S / 2 + 9 + (i * 7 % 5) * 3.2, tx = cx + Math.cos(a) * r, tz = cz + Math.sin(a) * r, sc = 0.8 + (i * 13 % 7) / 10;
+    cyl(g, 0.22 * sc, 0.3 * sc, 2.2 * sc, '#5e4026', tx, FY + 0.8 * sc, tz);
+    const top = new THREE.Mesh(new THREE.ConeGeometry(1.5 * sc, 3.4 * sc, 7), new THREE.MeshLambertMaterial({ color: i % 4 ? '#2f6a2a' : '#3e7a30' })); top.position.set(tx, FY + 3.2 * sc, tz); g.add(top);
+  }
+  // empty plots: four corner stakes joined by string, and a scuff of bare earth
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    if (h.rooms[`${i},${j}`]) continue;
+    const [px, pz] = slotC(i, j), e = R / 2 - 1.2;
+    box(g, R - 2.6, 0.04, R - 2.6, '#6a5a3a', px, FY - 0.29, pz);
+    for (const [a, b] of [[-e, -e], [e, -e], [-e, e], [e, e]]) box(g, 0.12, 0.72, 0.12, '#8a6a42', px + a, FY + 0.04, pz + b);
+    for (const [w, d, a, b] of [[2 * e, 0.03, 0, -e], [2 * e, 0.03, 0, e], [0.03, 2 * e, -e, 0], [0.03, 2 * e, e, 0]]) box(g, w, 0.03, d, '#e8e0c8', px + a, FY + 0.35, pz + b);
+  }
+  // the starting garden: flower beds along the hedges and stepping stones from the portal to the middle
+  const [gx, gz] = slotC(...GARDEN), cols = ['#e04a6a', '#f0c040', '#9a5ae0', '#ffffff', '#f08030'];
+  const flMat = cols.map((c) => new THREE.MeshLambertMaterial({ color: c })), flGeo = new THREE.ConeGeometry(0.17, 0.2, 5);
+  for (const side of [-1, 1]) for (const [z0, z1] of [[gz - 4.6, gz - 2.1], [gz + 2.1, gz + 3.4]]) {     // two beds a side, leaving the doorway in the middle clear
+    const bx = gx + side * (R / 2 - 1.4), bz = (z0 + z1) / 2;
+    box(g, 1.2, 0.2, z1 - z0, '#4a3020', bx, FY + 0.1, bz);
+    for (let fz = z0 + 0.35, k = 0; fz < z1; fz += 0.6, k++) { cyl(g, 0.03, 0.03, 0.35, '#3a7a2a', bx, FY + 0.35, fz); const fl = new THREE.Mesh(flGeo, flMat[(k + (side > 0 ? 2 : 0)) % 5]); fl.position.set(bx, FY + 0.58, fz); g.add(fl); }
+    WB.blockRect(bx - 0.6, z0, bx + 0.6, z1);
+  }
+  for (let k = 0; k < 4; k++) box(g, 0.9, 0.05, 0.7, k % 2 ? '#9a948a' : '#a8a298', gx + (k % 2 ? 0.25 : -0.25), FY + 0.03, gz + 3.2 - k * 1.3);
 }
 function tick() {
   if (!G.started || !G.player) return;

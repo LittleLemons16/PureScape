@@ -107,8 +107,48 @@ export function addFarmSite(site, x, z) {
     options: () => [{ label: 'Fill', target: 'Compost bin', color: '#00ffff', fn: () => fillBin(false) }, { label: 'Add-vegetables', target: 'Compost bin', color: '#00ffff', fn: () => fillBin(true) }, { label: 'Examine', target: 'Compost bin', color: '#00ffff', instant: true, fn: () => log('Fill it with weeds to make compost (4 weeds each), or add vegetables for supercompost (3 each).') }] });
   // a wee sign
   B.box(0.12, 1.2, 0.12, '#6a4a2a', x + 4.8, y + 0.6, z + 3.4); B.box(1.3, 0.6, 0.08, '#a07a48', x + 4.8, y + 1.25, z + 3.4);
+  dressFarm(B, x, z, y);
   return { gx: x + 3.6, gz: z + 3.6 };
 }
+/**
+ * Makes a farm plot look lived-in: a low fence with a gap in every side, a scarecrow, a water butt, a tool rack and
+ * a row of flowers. (No random colour jitter here, so adding it does not shift the rest of the world's layout.)
+ */
+function dressFarm(B, x, z, y) {
+  const post = '#6a4a2a', rail = '#8a6a42', X0 = x - 7.5, X1 = x + 7, Z0 = z - 6, Z1 = z + 6, GAP = 1.6;
+  const run = (ax, az, bx, bz) => {               // a run of fence: posts every ~2 units and two rails
+    const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 2)), horiz = az === bz;
+    for (let i = 0; i <= n; i++) { const t = i / n; B.box(0.16, 1.0, 0.16, post, ax + (bx - ax) * t, y + 0.5, az + (bz - az) * t, 0, 'solid', 0); }
+    for (const h of [0.45, 0.85]) B.box(horiz ? L : 0.08, 0.1, horiz ? 0.08 : L, rail, (ax + bx) / 2, y + h, (az + bz) / 2, 0, 'solid', 0);
+    WB.blockSeg(ax, az, bx, bz, 0.35);
+  };
+  run(X0, Z0, x - GAP, Z0); run(x + GAP, Z0, X1, Z0); run(X0, Z1, x - GAP, Z1); run(x + GAP, Z1, X1, Z1);
+  run(X0, Z0, X0, z - GAP); run(X0, z + GAP, X0, Z1); run(X1, Z0, X1, z - GAP); run(X1, z + GAP, X1, Z1);
+  // the scarecrow: a post, a crossbar, a sack head and a straw hat
+  const sx = x - 6.2, sz = z + 4.8;
+  B.box(0.14, 2.2, 0.14, post, sx, y + 1.1, sz, 0, 'solid', 0); B.box(1.6, 0.12, 0.12, post, sx, y + 1.6, sz, 0, 'solid', 0);
+  B.box(0.7, 0.8, 0.35, '#7a5a8a', sx, y + 1.45, sz, 0, 'solid', 0); B.box(0.42, 0.42, 0.4, '#d8c08a', sx, y + 2.15, sz, 0, 'solid', 0);
+  B.cyl(0.55, 0.55, 0.06, 8, '#c8a84a', sx, y + 2.38, sz, 'solid', 0); B.cone(0.3, 0.32, 8, '#c8a84a', sx, y + 2.55, sz, 0, 'solid', 0);
+  for (const d of [-0.85, 0.85]) B.box(0.18, 0.12, 0.14, '#d8c070', sx + d, y + 1.6, sz, 0, 'solid', 0);   // straw poking out of the sleeves
+  WB.blockCircle(sx, sz, 0.4);
+  // a water butt with a dipper
+  const wx = x + 6.1, wz = z + 2.5;
+  B.cyl(0.5, 0.45, 1.0, 10, '#7a5a32', wx, y + 0.5, wz, 'solid', 0); B.cyl(0.52, 0.52, 0.06, 10, '#4a4a50', wx, y + 0.3, wz, 'solid', 0); B.cyl(0.52, 0.52, 0.06, 10, '#4a4a50', wx, y + 0.8, wz, 'solid', 0);
+  B.cyl(0.42, 0.42, 0.02, 10, '#3a6a9a', wx, y + 0.98, wz, 'solid', 0);
+  WB.blockCircle(wx, wz, 0.55);
+  // a tool rack against the west fence: a rake, a spade and a hoe
+  const tx = x - 6.9, tz = z - 3.8;
+  B.box(0.12, 1.4, 0.12, post, tx, y + 0.7, tz - 0.8, 0, 'solid', 0); B.box(0.12, 1.4, 0.12, post, tx, y + 0.7, tz + 0.8, 0, 'solid', 0); B.box(0.1, 0.1, 1.7, rail, tx, y + 1.3, tz, 0, 'solid', 0);
+  B.box(0.05, 1.5, 0.05, '#9a7a4a', tx + 0.15, y + 0.75, tz - 0.4, 0, 'solid', 0); B.box(0.08, 0.06, 0.45, '#8a8a90', tx + 0.15, y + 0.05, tz - 0.4, 0, 'solid', 0);
+  B.box(0.05, 1.3, 0.05, '#9a7a4a', tx + 0.15, y + 0.75, tz + 0.1, 0, 'solid', 0); B.box(0.06, 0.32, 0.24, '#8a8a90', tx + 0.15, y + 0.16, tz + 0.1, 0, 'solid', 0);
+  B.box(0.05, 1.4, 0.05, '#9a7a4a', tx + 0.15, y + 0.75, tz + 0.55, 0, 'solid', 0); B.box(0.2, 0.05, 0.22, '#8a8a90', tx + 0.2, y + 0.06, tz + 0.55, 0, 'solid', 0);
+  WB.blockRect(tx - 0.3, tz - 1, tx + 0.4, tz + 1);
+  // flowers along the south fence
+  const cols = ['#e04a6a', '#f0c040', '#9a5ae0', '#f08030', '#ffffff'];
+  for (let i = 0; i < 12; i++) { const fx = x - 6.6 + i * 0.55 + (i >= 6 ? 2.4 : 0); if (Math.abs(fx - x) < GAP + 0.3) continue;
+    B.box(0.05, 0.35, 0.05, '#3a7a2a', fx, y + 0.18, Z1 - 0.45, 0, 'solid', 0); B.cone(0.14, 0.16, 5, cols[i % cols.length], fx, y + 0.42, Z1 - 0.45, 0, 'solid', 0); }
+}
+
 /** The gardener's extra options (Trade + Patches), for WB.addNPC. */
 export const gardenerActions = () => [{ label: 'Trade', fn: () => openShop('farming') }, { label: 'Patches', fn: openPatchList }];
 

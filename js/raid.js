@@ -51,15 +51,52 @@ export function buildRaid() {
   for (const wx of WALLS) { wall(wx, z0, wx, -752.5); wall(wx, -747.5, wx, z1); }
   // pillars, seaweed and puddles for atmosphere
   for (const [cx, cz] of ROOMC) for (const [dx, dz] of [[-8, -12], [8, -12], [-8, 12], [8, 12]]) { Bd.cyl(0.9, 1.1, 5.5, 8, '#3a5058', cx + dx, FY + 2.75, cz + dz); WB.blockCircle(cx + dx, cz + dz, 1.1); Bd.cyl(0.2, 0.05, 1.2, 4, '#2a7a4a', cx + dx + 1.3, FY + 0.6, cz + dz); }
-  for (let i = 0; i < 14; i++) Bd.cyl(1 + (i % 3) * 0.5, 1 + (i % 3) * 0.5, 0.04, 10, '#1e5a68', x0 + 8 + i * 6, FY + 0.02, z0 + 6 + ((i * 7) % 30));
+  for (let i = 0; i < 14; i++) Bd.cyl(1 + (i % 3) * 0.5, 1 + (i % 3) * 0.5, 0.04, 10, '#1e5a68', x0 + 8 + i * 6, FY + 0.02, z0 + 6 + ((i * 7) % 30), 'glow', 0);   // pools of sea water catching the light
   // the boss throne
   Bd.box(5, 1, 3, '#2a4a50', 785, FY + 0.5, -750); Bd.box(3, 4, 0.6, '#2a4a50', 787, FY + 2.5, -750); WB.blockRect(783, -752, 789, -748);
+  dressVault(Bd);
   meshes.push(...Bd.build(WB.scene, WB.W.materials, false));
   for (const wx of WALLS) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.4, 4.5, 5), new THREE.MeshBasicMaterial({ color: 0x3ad0ff, transparent: true, opacity: 0.5 })); b.position.set(wx, FY + 2.25, -750); WB.scene.add(b); meshes.push(b); barriers.push(b); }
   for (const o of meshes) o.visible = false;
   sealAll();
-  DUNGEON_ZONES.push({ id: V.id, name: V.name, dark: 0.45, x0: x0 - 2, x1: x1 + 2, z0: z0 - 2, z1: z1 + 2 });
+  DUNGEON_ZONES.push({ id: V.id, name: V.name, dark: 0.3, x0: x0 - 2, x1: x1 + 2, z0: z0 - 2, z1: z1 + 2 });
   WB.W.mapFloors.push({ x0, z0, x1, z1, color: '#34525a' });
+}
+/**
+ * The vault's atmosphere: blue-flamed braziers along the walls of every chamber, clusters of glowing coral, torn banners,
+ * fallen masonry, and the drowned king's hoard heaped round his throne (gold, gems and a crown on a pedestal).
+ * (No random colour jitter, so the world's other random choices are not shifted.)
+ */
+function dressVault(Bd) {
+  const { x0, x1, z0, z1 } = V, glow = (w, h, d, c, x, y, z, ry = 0) => Bd.box(w, h, d, c, x, y, z, ry, 'glow', 0), solid = (w, h, d, c, x, y, z, ry = 0) => Bd.box(w, h, d, c, x, y, z, ry, 'solid', 0);
+  for (const [cx] of ROOMC) for (const zz of [z0 + 2.2, z1 - 2.2]) for (const dx of [-9, 0, 9]) {
+    const bx = cx + dx;
+    if (dx === 0) {                                    // a hanging banner on the middle of each long wall
+      solid(2.2, 3.4, 0.08, '#16323a', bx, FY + 3.2, zz + (zz < -750 ? -0.95 : 0.95)); solid(2.3, 0.14, 0.1, '#c8a040', bx, FY + 4.95, zz + (zz < -750 ? -0.95 : 0.95));
+      glow(0.5, 0.9, 0.04, '#3ad0ff', bx, FY + 3.4, zz + (zz < -750 ? -0.9 : 0.9)); glow(0.9, 0.08, 0.04, '#3ad0ff', bx, FY + 3.7, zz + (zz < -750 ? -0.9 : 0.9));
+      continue;
+    }
+    Bd.cyl(0.2, 0.28, 1.4, 8, '#2a3e44', bx, FY + 0.7, zz, 'solid', 0); Bd.cyl(0.55, 0.32, 0.35, 10, '#22343a', bx, FY + 1.55, zz, 'solid', 0);
+    Bd.cone(0.5, 1.1, 6, '#4ad0ff', bx, FY + 2.25, zz, 0, 'glow', 0); Bd.cone(0.26, 0.6, 6, '#d8f8ff', bx, FY + 2.05, zz, 0, 'glow', 0);
+    WB.blockCircle(bx, zz, 0.6);
+  }
+  // coral clusters in the corners of each chamber
+  const coral = ['#ff7aa0', '#ffa04a', '#c070ff', '#5affd0'];
+  ROOMC.forEach(([cx, cz], r) => { for (const [dx, dz] of [[-12.5, -18.5], [12.5, -18.5], [-12.5, 18.5], [12.5, 18.5]]) {
+    const ax = cx + dx, az = cz + dz;
+    for (let k = 0; k < 5; k++) Bd.cone(0.12 + (k % 2) * 0.06, 0.8 + k * 0.22, 5, coral[(k + r) % 4], ax + Math.cos(k * 1.3) * 0.55, FY + 0.4 + k * 0.11, az + Math.sin(k * 1.3) * 0.55, 0, 'glow', 0);
+    solid(1.4, 0.5, 1.2, '#3a5058', ax, FY + 0.25, az, 0.5); WB.blockCircle(ax, az, 1.0);
+  } });
+  // fallen masonry
+  for (const [x, z, w, ry] of [[721, -735, 1.6, 0.4], [712, -765, 1.2, 1.1], [743.5, -765, 2.0, 0.2], [751, -735, 1.3, 0.9], [773, -735, 1.1, 0.3]]) { solid(w, w * 0.55, w * 0.7, '#3e555c', x, FY + w * 0.27, z, ry); WB.blockCircle(x, z, w * 0.5); }
+  // the hoard round the throne
+  for (const [x, z, s] of [[782, -753.2, 1], [782.6, -746.6, 0.8], [788.8, -753.4, 0.9], [788.6, -746.4, 1.1]]) {
+    glow(1.3 * s, 0.35 * s, 1.0 * s, '#e8c040', x, FY + 0.17 * s, z, s); glow(0.8 * s, 0.3 * s, 0.6 * s, '#f0d060', x + 0.1, FY + 0.45 * s, z - 0.05, -s);
+    glow(0.16, 0.16, 0.16, s > 1 ? '#ff4a6a' : '#4aa0ff', x - 0.35 * s, FY + 0.42 * s, z + 0.25, 0.7);
+  }
+  solid(0.8, 1.0, 0.8, '#3a5058', 781.4, FY + 0.5, -750); glow(0.5, 0.18, 0.5, '#e8c040', 781.4, FY + 1.1, -750);   // a crown on a pedestal before the throne
+  for (const a of [-0.17, 0, 0.17]) glow(0.08, 0.18, 0.08, '#e8c040', 781.4 + a, FY + 1.28, -750 + (a ? 0.16 : -0.18));
+  WB.blockCircle(781.4, -750, 0.5);
 }
 function sealAll() { for (const wx of WALLS) WB.setRect(wx - 1, -752.5, wx + 1, -747.5, 0); for (const b of barriers) b.visible = inside; }
 function openBarrier(i) { const wx = WALLS[i]; WB.setRect(wx - 1.2, -752.3, wx + 1.2, -747.7, 1); if (barriers[i]) barriers[i].visible = false; barriers[i] && (barriers[i].userData.open = true); }
@@ -69,6 +106,19 @@ export function buildRaidEntrance(at, { registerNpcLines, joinRoad, heightAt }) 
   B.box(7, 0.6, 5, '#4a5a5e', x, y + 0.3, z); B.box(5, 0.1, 3, '#0a1a20', x, y + 0.62, z);       // a dark stairwell going down
   for (let i = 0; i < 4; i++) B.box(1, 3.4, 1, '#3a5058', x + (i % 2 ? 3 : -3), y + 1.7, z + (i < 2 ? -2 : 2));
   B.box(7.4, 0.6, 1.2, '#3a5058', x, y + 3.5, z - 2); B.box(7.4, 0.6, 1.2, '#3a5058', x, y + 3.5, z + 2);
+  // steps leading down into the dark, capped pillars, blue braziers, a glowing trident over the lintel, rubble and kelp
+  for (let i = 0; i < 4; i++) B.box(4.6, 0.14, 0.7, i % 2 ? '#4a5e62' : '#526a6e', x, y + 0.55 - i * 0.16, z + 1.1 - i * 0.7, 0, 'solid', 0);
+  for (const a of [-3, 3]) for (const b of [-2, 2]) B.box(1.25, 0.3, 1.25, '#5a7074', x + a, y + 3.5, z + b, 0, 'solid', 0);
+  B.box(0.12, 1.1, 0.06, '#3ad0ff', x, y + 3.5, z + 2.62, 0, 'glow', 0);
+  for (const a of [-0.35, 0, 0.35]) B.box(0.08, 0.36, 0.06, '#3ad0ff', x + a, y + 4.05 - Math.abs(a) * 0.4, z + 2.62, 0, 'glow', 0);
+  B.box(0.86, 0.08, 0.06, '#3ad0ff', x, y + 3.85, z + 2.62, 0, 'glow', 0);
+  for (const a of [-4.6, 4.6]) {
+    B.cyl(0.18, 0.24, 1.2, 8, '#3a5058', x + a, y + 0.6, z + 3.2, 'solid', 0); B.cyl(0.5, 0.3, 0.35, 10, '#2a3e44', x + a, y + 1.35, z + 3.2, 'solid', 0);
+    B.cone(0.32, 0.6, 6, '#5ad8ff', x + a, y + 1.8, z + 3.2, 0, 'glow', 0); B.cone(0.18, 0.35, 6, '#d8f8ff', x + a, y + 1.75, z + 3.2, 0, 'glow', 0);
+    WB.blockCircle(x + a, z + 3.2, 0.55);
+  }
+  for (const [a, b, r] of [[-5.2, -1.8, 0.5], [-5.8, 0.6, 0.35], [5.4, -2.4, 0.45], [6, 0.2, 0.3], [-4.8, -3.6, 0.28]]) B.box(r * 1.6, r, r * 1.3, '#4a5a5e', x + a, y + r / 2, z + b, a * 0.3, 'solid', 0);
+  for (const [a, b] of [[-3.8, 2.8], [3.9, 2.7], [-3.6, -2.9], [3.7, -3.1]]) for (let k = 0; k < 3; k++) B.cone(0.08, 0.9 + k * 0.25, 4, '#2a7a4a', x + a + k * 0.18, y + 0.45 + k * 0.12, z + b, 0, 'solid', 0);
   WB.blockRect(x - 3.6, z - 2.6, x + 3.6, z + 2.6);
   registerNpcLines({ vault_warden: ['Vault Warden', 'Below lies the Sunken Vault, and the Drowned King who rules it. Bring friends: it is meant for a party (combat 60 or more).', 'The party leader opens the way; everyone standing near me goes down together.', 'Inside, a fall is not fatal: you will wake up out here with everything you had.'] });
   WB.addNPC('vault_warden', 'Vault Warden', x, z + 4.5, { tunic: '#2a5a6a', legs: '#1a2a3a', hair: '#e0e0e0', beard: '#e0e0e0', gear: { weapon: 'mystic_staff' } }, { wander: 0.5, extra: [{ label: 'Enter-vault', fn: startFromEntrance }] });

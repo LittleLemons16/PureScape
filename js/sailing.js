@@ -12,7 +12,7 @@ import { Audio } from './audio.js';
 import { SKILLS, SKILL_BY_ID, addXp, getLevel } from './skills.js';
 import { defItem, ITEMS, addItem, canAdd, openModal, closeModal } from './inventory.js';
 import { damagePlayer } from './combat.js';
-import { WB, heightAt, isWalkable, WATER_LEVEL, HALF, registerEntity, unregisterEntity } from './world.js';
+import { WB, heightAt, isWalkable, WATER_LEVEL, HALF, registerEntity, unregisterEntity, roadDist } from './world.js';
 import { CROPS } from './farming.js';
 import { diaryDone } from './diaries.js';
 
@@ -80,6 +80,7 @@ export function buildPorts(helpers) {
       WB.lantern(root.x + u[1] * 2.2, root.z + u[0] * 2.2);
       for (let i = 0; i < 3; i++) B.box(0.9, 0.9, 0.9, '#7a5a32', root.x - u[1] * 2.4 - u[0] * i * 0.95, heightAt(root.x, root.z) + 0.45 + (i === 2 ? 0.9 : 0), root.z - u[0] * 2.4 - u[1] * (i % 2) * 0.95);
       joinRoad(root.x - u[0] * 3, root.z - u[1] * 3, 260);
+      dressPier(B, root, u, len, py);
     }
     const port = { id, name, lvl, root, end, u };
     PORTS.push(port);
@@ -88,6 +89,47 @@ export function buildPorts(helpers) {
     WB.addNPC(nid, `Captain ${['Marlow', 'Yusra', 'Brandr', 'Tobias', 'Nell', 'Corwin'][PORTS.length - 1]}`, cx, cz, { tunic: '#2a3a5a', legs: '#1a1a2a', hair: '#3a2a1a', beard: '#3a2a1a', gear: { head: 'captains_hat' } }, { wander: 0.6, extra: [{ label: 'Sail', fn: () => openPorts(port, 'sail') }, { label: 'Charter', fn: () => openPorts(port, 'charter') }, { label: 'Charts', fn: () => turnInCharts() }] });
     MAP_LABELS.push({ name: `⚓ ${name}`, x: root.x - u[0] * 8, z: root.z - u[1] * 8, t: 'lm', min: 0.5 });
   }
+}
+/**
+ * A working harbour rather than a bare plank: mooring bollards and rope coils along the pier, barrels at the head, a
+ * net-drying rack and a small harbour shack on the shore (only where there is dry, clear ground off the road).
+ * No random colour jitter, so the rest of the world's layout is not shifted.
+ */
+function dressPier(B, root, u, len, py) {
+  const P = [u[1], u[0]];                                   // across the pier
+  const at = (s, o) => [root.x + u[0] * s + P[0] * o, root.z + u[1] * s + P[1] * o];
+  for (let s = 6; s <= len - 2; s += 8) for (const o of [-1.35, 1.35]) {
+    const [bx, bz] = at(s, o);
+    B.cyl(0.16, 0.2, 0.55, 8, '#3a2a1a', bx, py + 0.27, bz, 'solid', 0); B.cyl(0.22, 0.22, 0.08, 8, '#2a1e12', bx, py + 0.56, bz, 'solid', 0);
+  }
+  { const [rx, rz] = at(len - 4, -0.9); B.cyl(0.42, 0.42, 0.12, 10, '#c8b080', rx, py + 0.06, rz, 'solid', 0); B.cyl(0.3, 0.3, 0.14, 10, '#b09868', rx, py + 0.12, rz, 'solid', 0); }   // a coil of rope
+  { const [rx, rz] = at(10, 0.9); B.cyl(0.36, 0.36, 0.12, 10, '#c8b080', rx, py + 0.06, rz, 'solid', 0); }
+  for (const [s, o] of [[1.2, 0.9], [2.1, 0.95], [1.6, 0.1]]) { const [bx, bz] = at(s, o); B.cyl(0.34, 0.3, 0.8, 10, '#7a5530', bx, py + 0.4, bz, 'solid', 0); B.cyl(0.35, 0.35, 0.05, 10, '#3a3a40', bx, py + 0.6, bz, 'solid', 0); }   // barrels at the head
+  const dry = (x, z) => heightAt(x, z) > WATER_LEVEL + 0.45 && roadDist(x, z) > 3.2;
+  // a net-drying rack on the shore
+  { const [nx, nz] = at(-9, 8), ny = heightAt(nx, nz);   // well clear of the captain, who stands just off the pier
+    if ([[0, 0], [-1.8, -1.8], [1.8, -1.8], [-1.8, 1.8], [1.8, 1.8]].every(([a, b]) => dry(nx + a, nz + b))) {
+      for (const k of [-1.5, 1.5]) B.box(0.14, 2, 0.14, '#5a3e24', nx + u[0] * k, ny + 1, nz + u[1] * k, 0, 'solid', 0);
+      B.box(u[0] ? 3.2 : 0.1, 0.1, u[0] ? 0.1 : 3.2, '#5a3e24', nx, ny + 1.95, nz, 0, 'solid', 0);
+      B.box(u[0] ? 2.9 : 0.04, 1.5, u[0] ? 0.04 : 2.9, '#5a7a6a', nx, ny + 1.2, nz, 0, 'solid', 0);
+      for (let i = 0; i < 4; i++) B.box(u[0] ? 0.08 : 0.08, 0.08, 0.08, '#d0b060', nx + u[0] * (-1.1 + i * 0.7), ny + 0.5, nz + u[1] * (-1.1 + i * 0.7), 0, 'solid', 0);   // cork floats
+      WB.blockRect(nx - 1.7, nz - 1.7, nx + 1.7, nz + 1.7);
+    } }
+  // the harbour shack: plank walls, a door, a lit window and a pitched roof
+  { const [hx, hz] = at(-8, -6.5), w = 3.4, d = 3.0, hy = heightAt(hx, hz);
+    const ok = [[0, 0], [-2, -2], [2, -2], [-2, 2], [2, 2]].every(([a, b]) => dry(hx + a, hz + b) && Math.abs(heightAt(hx + a, hz + b) - hy) < 0.8);
+    if (ok) {
+      B.box(w, 2.2, d, '#8a6a46', hx, hy + 1.1, hz, 0, 'solid', 0);
+      B.box(w + 0.15, 0.3, d + 0.15, '#5a3e24', hx, hy + 0.15, hz, 0, 'solid', 0);
+      B.boxR(w + 0.6, 0.14, d * 0.62, '#6a3a2a', hx, hy + 2.55, hz - d * 0.27, 0.62, 0, 0, 'solid', 0);
+      B.boxR(w + 0.6, 0.14, d * 0.62, '#6a3a2a', hx, hy + 2.55, hz + d * 0.27, -0.62, 0, 0, 'solid', 0);
+      // the door and a lit window on the side facing the pier
+      const fx = u[0] ? hx + Math.sign(u[0]) * (w / 2 + 0.03) : hx, fz = u[1] ? hz + Math.sign(u[1]) * (d / 2 + 0.03) : hz, fr = u[0] ? Math.PI / 2 : 0;
+      B.box(0.9, 1.6, 0.06, '#4a3220', fx - P[0] * 0.6, hy + 0.8, fz - P[1] * 0.6, fr, 'solid', 0);
+      B.box(0.7, 0.55, 0.06, '#d8b060', fx + P[0] * 0.8, hy + 1.45, fz + P[1] * 0.8, fr, 'glow', 0);
+      B.box(0.12, 1.6, 0.12, '#5a3e24', hx - w / 2 - 0.6, hy + 0.8, hz + d / 2 + 0.3, 0, 'solid', 0); B.box(1.1, 0.5, 0.06, '#a07a48', hx - w / 2 - 0.6, hy + 1.5, hz + d / 2 + 0.3, 0, 'solid', 0);   // the harbour sign
+      WB.blockRect(hx - w / 2 - 0.2, hz - d / 2 - 0.2, hx + w / 2 + 0.2, hz + d / 2 + 0.2);
+    } }
 }
 function mooredShip(B, x, z, rot) {
   const y = WATER_LEVEL;
