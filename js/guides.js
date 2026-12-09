@@ -13,6 +13,7 @@ import { CROPS } from './farming.js';
 import { PORTS } from './sailing.js';
 import { POTIONS } from './herblore.js';
 import { constructionGuide } from './construction.js';
+import { HUNTER_CREATURES } from './hunter.js';
 
 const nm = (id) => (ITEMS[id] ? ITEMS[id].name : id);
 const uniq = (rows) => { const seen = new Set(); return rows.filter(([lv, t]) => { const k = lv + t; if (seen.has(k)) return false; seen.add(k); return true; }); };
@@ -69,6 +70,11 @@ function rowsFor(skill) {
       R.push([40, 'Magic: House Teleport takes you home']);
       break;
     }
+    case 'hunter':
+      R.push([1, 'Buy traps from Huntsman Rowan (edge of Lumhaven\'s fields). Use Lay on a trap in a hunting ground, wait nearby, then Check it']);
+      for (let l = 20; l <= 80; l += 20) R.push([l, `Keep ${1 + l / 20} traps out at once`]);
+      for (const c of HUNTER_CREATURES) R.push([c.lvl, `${c.name} with a ${c.trap === 'snare' ? 'bird snare' : 'box trap'} (${c.xp} xp)`]);
+      break;
     case 'herblore':
       R.push([1, 'Herb + vial of water = unfinished potion; add the second ingredient to finish it. Apothecaries by the farming plots sell vials and ingredients']);
       for (const p of POTIONS) R.push([p.lvl, `${p.name}: ${ITEMS[p.herb + '_herb']?.name || p.herb} + ${nm(p.sec)} (${p.xp} xp)`]);

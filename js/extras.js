@@ -1457,6 +1457,16 @@ export function buildExtras() {
     buildRaidEntrance(at, { registerNpcLines, joinRoad, heightAt });
     MAP_LABELS.push({ name: '🌊 Sunken Vault (raid)', x: at[0], z: at[1] - 6, t: 'lm', min: 0.6 });
   });
+  WB.withRng(5154, () => {      // Huntsman Rowan, at the edge of Lumhaven's fields: traps for sale, furs bought
+    const at = landmarkSpot(70, 30, 8, 8, 60); if (!at) return;
+    const [x, z] = at, y = heightAt(x, z), B = WB.B;
+    B.box(1.2, 0.8, 0.8, '#8a6a3a', x + 1.8, y + 0.4, z - 0.6); B.box(0.6, 0.32, 0.42, '#7a5a32', x + 1.8, y + 0.96, z - 0.6);   // a stack of box traps
+    for (let k = 0; k < 3; k++) B.box(0.05, 0.6, 0.05, '#6a4a2a', x - 1.6 + k * 0.35, y + 0.3, z - 0.8);                       // snare stakes
+    WB.blockRect(x + 1.1, z - 1.1, x + 2.5, z - 0.1);
+    registerNpcLines({ huntsman: ['Huntsman Rowan', 'Lay a bird snare in the fields and wait close by. Check it when something is caught!', 'Box traps catch ferrets here, chinchompas in the woods and the Frostlands. You need level 27 for those.', 'The higher your Hunter level, the more traps you can keep out at once. I pay well for furs and skins.'] }, { huntsman: 'hunter' });
+    WB.addNPC('huntsman', 'Huntsman Rowan', x, z, { tunic: '#5a6a3a', legs: '#4a3a28', hair: '#8a5a2a', beard: '#8a5a2a', gear: { head: 'leather_cowl', weapon: 'oak_shortbow' } }, { wander: 1, extra: [{ label: 'Trade', fn: () => openShop('hunter') }] });
+    MAP_LABELS.push({ name: '🪤 Huntsman', x, z: z - 4, t: 'lm', min: 0.6 });
+  });
   WB.withRng(5151, () => {      // the house portal, the Estate Agent and the Sawmill, a short walk west of Lumhaven
     const at = landmarkSpot(-36, -24, 20, 14, 70); if (!at) return;
     clearTreesIn(at[0], at[1] + 3, 11, 8); WB.addFlatZone(at[0], at[1] + 2, 10, heightAt(at[0], at[1]));
