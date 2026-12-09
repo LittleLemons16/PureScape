@@ -38,6 +38,7 @@ import { initSiege } from './siege.js';
 import { initDiaries } from './diaries.js';
 import { initRaid } from './raid.js';
 import { initClues } from './clues.js';
+import { startCoach } from './coach.js';
 import { initSailing, updateSailing } from './sailing.js';
 import { initParty } from './party.js';
 import { initEvents, updateEvents } from './events.js';
@@ -1120,6 +1121,7 @@ async function enter(mode) {
       log('Visit the Quest Board in the courtyard to start your adventure. Tap the 📊 tab to see your skills.', { color: '#bfe0ff' });
     } else log(`Your progress was loaded. Total play time: ${Math.floor(G.playTime / 60)} minutes.`, { color: '#bfe0ff' });
   });
+  safe('Coach', () => { if (!data) startCoach(); });
   safe('What\'s new', () => { if (data && G.settings.seenNews !== 'n3') setTimeout(showNews, 2500); });
   safe('Save', () => saveGame('event'));
   try { (await import('./gathering.js')).registerToolActs(); } catch (e) { console.error('[start-up] tool actions failed', e); }

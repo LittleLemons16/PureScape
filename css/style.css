@@ -1388,3 +1388,11 @@ body.mobile #pl-box { font-size: 10px; min-width: 96px; top: calc(80px + var(--s
   #party-box .pb-hp { width: 34px; height: 5px; }
   #sail-hud, #siege-hud { top: 46px; }
 }
+
+/* ---- first-time coach ---- */
+#coach { position: absolute; z-index: 90; padding: 10px 12px; border-radius: 10px; background: rgba(28, 22, 14, 0.96); border: 2px solid #d8b040; color: #f4ead0; font-size: 13px; box-shadow: 0 6px 24px rgba(0,0,0,0.5); }
+#coach p { margin: 4px 0 8px; line-height: 1.35; }
+#coach .co-step { float: right; opacity: 0.6; font-size: 11px; }
+#coach .co-btns { display: flex; justify-content: flex-end; gap: 6px; }
+#coach-ring { position: absolute; z-index: 89; pointer-events: none; border: 3px solid #ffd24a; border-radius: 12px; box-shadow: 0 0 0 4px rgba(255, 210, 74, 0.25), 0 0 18px rgba(255, 210, 74, 0.6); animation: coachpulse 1s infinite alternate; }
+@keyframes coachpulse { from { opacity: 0.6; } to { opacity: 1; } }
