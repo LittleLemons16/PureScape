@@ -16,6 +16,7 @@ import { buildPorts } from './sailing.js';
 import { buildHouseArea } from './construction.js';
 import { buildSiegeArena, buildSiegeLobby } from './siege.js';
 import { buildRaid, buildRaidEntrance } from './raid.js';
+import { NEW_BOSSES } from './bosses.js';
 import { MASTERS, getTask, checkTask, cancelTask, openSlayerRewards, openAdventureLog } from './slayer.js';
 import { cylGeo, coneGeo } from './player.js';
 import { addSpinner } from './realms.js';
@@ -375,7 +376,7 @@ function populateWorld() {
 
 /** The optional world bosses always exist: put back any that a clean-up pass removed, on the nearest walkable tile. */
 function ensureBosses() {
-  for (const [type, x, z] of [['old_gnarl', 372, -22], ['morwen', -428, 142], ['amunhotep', 131, 672], ['gravel_king', -14, 742], ['gravewarden', -178, 8], ['wraith_lord', -450, 458], ['vazgoroth', -150, -45]]) {
+  for (const [type, x, z] of [...NEW_BOSSES, ['old_gnarl', 372, -22], ['morwen', -428, 142], ['amunhotep', 131, 672], ['gravel_king', -14, 742], ['gravewarden', -178, 8], ['wraith_lord', -450, 458], ['vazgoroth', -150, -45]]) {
     if (ENEMY_SPAWNS.some((sp) => sp.type === type)) continue;
     let at = null;
     for (let r = 0; r <= 40 && !at; r += 1) for (let k = 0; k < 24 && !at; k++) { const xx = x + Math.sin(k * 0.2618) * r, zz = z + Math.cos(k * 0.2618) * r; if (isWalkable(xx, zz)) at = [xx, zz]; }

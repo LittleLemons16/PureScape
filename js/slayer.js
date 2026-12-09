@@ -116,13 +116,32 @@ export function openAdventureLog(tab = 'items') {
     const ALL = Object.keys(ITEMS).filter((id) => ITEMS[id] && !ITEMS[id].quest && (ITEMS[id].value || 0) > 0 && id !== 'coins');
     const kills = Object.entries(a.kills || {}).sort((x, y) => y[1] - x[1]);
     const s = S();
-    const tabs = [['items', 'Collection log'], ['kills', 'Kill counts'], ['slayer', 'Slayer']];
+    const tabs = [['items', 'Collection log'], ['bosses', 'Bosses'], ['kills', 'Kill counts'], ['slayer', 'Slayer']];
     let main = '';
-    if (tab === 'items') {
+    const chip = (id) => (ITEMS[id] ? `<div class="slot ${clog[id] ? 'filled' : 'clog-miss'}" title="${escapeHtml(ITEMS[id].name)}${clog[id] ? ' — obtained ×' + clog[id] : ' — not found yet'}">${slotHtml(id, 1)}</div>` : '');
+    if (tab === 'bosses') {
+      const bosses = Object.entries(ENEMY_DEFS).filter(([, d]) => d.boss).sort((x, y) => x[1].level - y[1].level);
+      main = `<div class="muted small" style="margin:4px 0">Kill count and the rare drops of every boss. Greyed-out items are not found yet.</div>` + bosses.map(([t, d]) => {
+        const uniq = [...new Set((d.drops?.table || []).filter((r) => r[3] <= 0.1 && ITEMS[r[0]]).map((r) => r[0]))];
+        return `<div class="clog-h">${escapeHtml(d.name)} <span class="muted small">level ${d.level} · killed <b>${formatNum((a.kills || {})[t] || 0)}</b> · ${uniq.filter((id) => clog[id]).length}/${uniq.length}</span></div><div class="clog-grid">${uniq.map(chip).join('') || '<span class="muted small">No rare drops.</span>'}</div>`;
+      }).join('');
+    } else if (tab === 'items') {
+      // the activities first, like the old game's log, then everything else by kind
+      const SOURCES = [
+        ['The Sunken Vault (raid)', ['tideblade', 'tidecaller_staff', 'coral_longbow', 'drowned_crown']],
+        ['Lantern Siege', ['warden_helm', 'warden_top', 'warden_legs', 'warden_boots']],
+        ['Treasure trails', ['trail_boater', 'trail_bandana', 'gilded_helm', 'jester_cap', 'explorer_cape', 'gilded_boots', 'treasure_crown', 'trail_cape']],
+        ['Hunter', ['kebbit_fur', 'lizard_skin', 'grey_chinchompa', 'red_chinchompa', 'black_chinchompa']],
+        ['Sailing', ['captains_hat', 'sea_chart']],
+        ['Events & seasons', ['frog_mask', 'santa_hat', 'snow_globe', 'pumpkin_head', 'bunny_ears', 'sun_hat']],
+        ['Diaries', Object.keys(ITEMS).filter((id) => /_cape_[123]$/.test(id))],
+      ];
+      const shown = new Set(SOURCES.flatMap((x) => x[1]));
+      main = SOURCES.map(([name, ids]) => { const ok = ids.filter((id) => ITEMS[id]); return ok.length ? `<div class="clog-h">${name} <span class="muted small">${ok.filter((id) => clog[id]).length}/${ok.length}</span></div><div class="clog-grid">${ok.map(chip).join('')}</div>` : ''; }).join('');
       const groups = [['Weapons', (d) => d.type === 'weapon'], ['Armour', (d) => d.type === 'armour'], ['Skilling', (d) => ['logs', 'ore', 'bar', 'fish', 'food'].includes(d.type) || /_logs$|_ore$|_bar$|^raw_/.test(d.id || '')], ['Runes & ammo', (d) => d.type === 'rune' || d.type === 'ammo'], ['Other', () => true]];
       const taken = new Set();
-      main = `<div class="muted small" style="margin:4px 0">${got.length} / ${ALL.length} items found</div>` + groups.map(([name, f]) => {
-        const ids = ALL.filter((id) => !taken.has(id) && f({ ...ITEMS[id], id })); ids.forEach((id) => taken.add(id));
+      main = `<div class="muted small" style="margin:4px 0">${got.length} / ${ALL.length} items found in all</div>` + main + groups.map(([name, f]) => {
+        const ids = ALL.filter((id) => !taken.has(id) && !shown.has(id) && f({ ...ITEMS[id], id })); ids.forEach((id) => taken.add(id));
         if (!ids.length) return '';
         const have = ids.filter((id) => clog[id]).length;
         return `<div class="clog-h">${name} <span class="muted small">${have}/${ids.length}</span></div><div class="clog-grid">${ids.map((id) => `<div class="slot ${clog[id] ? 'filled' : 'clog-miss'}" title="${escapeHtml(ITEMS[id].name)}${clog[id] ? ' — obtained ×' + clog[id] : ' — not found yet'}">${slotHtml(id, 1)}</div>`).join('')}</div>`;
