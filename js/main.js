@@ -1557,6 +1557,30 @@ function frame() {
   renderer.render(scene, camera);
 }
 
+/**
+ * Thousands of building parts (roofs, chimneys, walls) never move, yet three.js recomputed every one of their matrices every
+ * frame. A plain group at the origin holding only meshes is static scenery: compute its matrices once and skip it from then on.
+ * (Anything that animates is a positioned/rotated group, has nested pivots, or belongs to an entity, NPC or monster.)
+ */
+function freezeStatic() {
+  const dyn = new Set();
+  for (const e of G.entities || []) { if (e.group) dyn.add(e.group); if (e.model && e.model.root) dyn.add(e.model.root); }
+  for (const n of G.npcs || []) dyn.add(n.model.root);
+  for (const e of G.enemies || []) dyn.add(e.model.root);
+  const frozen = [];
+  for (const c of scene.children) {
+    if (!c.isGroup || c.matrixWorldAutoUpdate === false || dyn.has(c) || c.userData.dynamic) continue;
+    if (c.position.lengthSq() !== 0 || c.rotation.x || c.rotation.y || c.rotation.z || c.scale.x !== 1 || c.scale.y !== 1 || c.scale.z !== 1) continue;
+    if (!c.children.length) continue;
+    let ok = true; c.traverse((k) => { if (k !== c && (!k.isMesh || k.isSkinnedMesh || k.isInstancedMesh)) ok = false; });   // only plain meshes all the way down
+    if (!ok) continue;
+    c.updateMatrixWorld(true);
+    c.matrixWorldAutoUpdate = false;
+    frozen.push(c);
+  }
+  G._frozenStatic = frozen;
+}
+
 // ============================================================================
 // BOOT
 // ============================================================================
@@ -1570,6 +1594,7 @@ async function boot() {
     requestAnimationFrame(frame);
     await buildWorld(scene, progress);
     progress(0.95, 'Warming up shaders...');
+    freezeStatic();
     renderer.compile(scene, camera);
     progress(1, 'Ready!');
     // Preload a few icons so the first inventory render is instant

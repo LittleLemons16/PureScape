@@ -995,24 +995,8 @@ function ensureChunkData(ci, cj) {
   const hb = new Float32Array(B * B);
   for (let j = 0; j < B; j++) for (let i = 0; i < B; i++) hb[i + j * B] = heightAt(c.x0 + (i - 1) * CSTEP, c.z0 + (j - 1) * CSTEP);
   const vh = new Float32Array(N * N);
-  const col = new Float32Array(N * N * 3);
-  const srgb = new Uint8ClampedArray(N * N * 4);
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const h = hb[(i + 1) + (j + 1) * B];
-    vh[i + j * N] = h;
-    const slope = Math.max(Math.abs(hb[(i + 2) + (j + 1) * B] - h), Math.abs(hb[(i + 1) + (j + 2) * B] - h)) / CSTEP;
-    const x = c.x0 + i * CSTEP, z = c.z0 + j * CSTEP;
-    let rgb = terrainColor(x, z, h, slope);
-    const wl = waterLevelAt(x, z);
-    _tc.setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, THREE.SRGBColorSpace);
-    const k = (i + j * N) * 3;
-    col[k] = _tc.r; col[k + 1] = _tc.g; col[k + 2] = _tc.b;
-    const o = (i + j * N) * 4;
-    if (wl !== null && h < wl) { const sea = wl === WATER_LEVEL && Math.max(Math.abs(x), Math.abs(z)) > 520 && Math.abs(x - riverX(z)) > 12.5; srgb[o] = sea ? 38 : wl > -1 ? 70 : 52; srgb[o + 1] = sea ? 86 : wl > -1 ? 96 : 110; srgb[o + 2] = sea ? 160 : wl > -1 ? 70 : 190; }
-    else { srgb[o] = rgb[0]; srgb[o + 1] = rgb[1]; srgb[o + 2] = rgb[2]; }
-    srgb[o + 3] = 255;
-  }
-  c.vh = vh; c.col = col; c.srgb = srgb;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) vh[i + j * N] = hb[(i + 1) + (j + 1) * B];
+  c.vh = vh; c.hb = hb; c.col = null;   // ground colours are worked out only when the chunk's mesh is first built (loading probes many chunks just for walkability)
   // Walkability for the chunk's 100x100 cells
   const sampleB = (x, z) => {
     const gx = (x - c.x0) / CSTEP + 1, gz = (z - c.z0) / CSTEP + 1;
@@ -1042,7 +1026,7 @@ function ensureChunkData(ci, cj) {
       terr[idx(cx0 + i, cz0 + j)] = ok ? 1 : 2;
     }
   }
-  paintChunkTile(c);
+  queueTile(c);              // (its sharp map tile is painted a moment later, not in the middle of loading or a teleport)
   if (decorReady) placeDecor(c);
   return c;
 }
@@ -1059,6 +1043,7 @@ function buildChunkMesh(c) {
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
   for (let k = 0; k < pos.count; k++) pos.setY(k, c.vh[k]);
+  if (!c.col) chunkColors(c);
   geo.setAttribute('color', new THREE.BufferAttribute(c.col, 3));
   geo.setAttribute('aRoad', new THREE.BufferAttribute(roadMask(c), 1));
   geo.computeVertexNormals();
@@ -1073,19 +1058,26 @@ function buildChunkMesh(c) {
   W.terrainMeshes.add(m);
   buildDecorMeshes(c);
 }
+/** Works out a chunk's ground colours (per vertex). */
+function chunkColors(c) {
+  const N = CSEG + 1;
+  if (!c.col) c.col = new Float32Array(N * N * 3);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const h = c.vh[i + j * N];
+    let hx, hz;
+    if (c.hb) { const B = N + 2; hx = c.hb[(i + 2) + (j + 1) * B]; hz = c.hb[(i + 1) + (j + 2) * B]; }   // the bordered grid: slopes match across chunk edges
+    else { hx = c.vh[Math.min(N - 1, i + 1) + j * N]; hz = c.vh[i + Math.min(N - 1, j + 1) * N]; }
+    const rgb = terrainColor(c.x0 + i * CSTEP, c.z0 + j * CSTEP, h, Math.max(Math.abs(hx - h), Math.abs(hz - h)) / CSTEP);
+    _tc.setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, THREE.SRGBColorSpace);
+    const k = (i + j * N) * 3;
+    c.col[k] = _tc.r; c.col[k + 1] = _tc.g; c.col[k + 2] = _tc.b;
+  }
+}
 /** Re-colours existing chunks (after footpaths were added) so the new paths show on the ground. */
 export function recolorChunks() {
   for (const c of chunks) {
-    if (!c || !c.vh) continue;
-    const N = CSEG + 1;
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      const h = c.vh[i + j * N];
-      const hx = c.vh[Math.min(N - 1, i + 1) + j * N], hz = c.vh[i + Math.min(N - 1, j + 1) * N];
-      const rgb = terrainColor(c.x0 + i * CSTEP, c.z0 + j * CSTEP, h, Math.max(Math.abs(hx - h), Math.abs(hz - h)) / CSTEP);
-      _tc.setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, THREE.SRGBColorSpace);
-      const k = (i + j * N) * 3;
-      c.col[k] = _tc.r; c.col[k + 1] = _tc.g; c.col[k + 2] = _tc.b;
-    }
+    if (!c || !c.vh || !c.col) continue;    // chunks not yet coloured will pick up the new paths when they are
+    chunkColors(c);
     if (c.mesh) { c.mesh.geometry.attributes.color.needsUpdate = true; c.mesh.geometry.setAttribute('aRoad', new THREE.BufferAttribute(roadMask(c), 1)); }
   }
 }
@@ -1167,12 +1159,15 @@ function updateStreaming(dt, px, pz) {
 // ---------------------------------------------------------------------------
 const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1);
 const _col = new THREE.Color();
+const _nonIdx = new WeakMap();
 /** Static top-level scenery: compute the matrix once, then the renderer never walks it again (each frame it would redo thousands of them). */
 function freeze(o) { o.updateMatrixWorld(true); o.matrixWorldAutoUpdate = false; return o; }
 class Batcher {
   constructor() { this.parts = new Map(); this.tag = null; this.ranges = new Map(); }   // tag: remember which vertices belong to one thing (a tree) so it can be hidden later
   add(geo, color, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, group = 'solid', jitter = 0.06, order = 'XYZ') {
-    const g = geo.index ? geo.toNonIndexed() : geo.clone();
+    let g;
+    if (geo.index) { let ni = _nonIdx.get(geo); if (!ni) { ni = geo.toNonIndexed(); _nonIdx.set(geo, ni); } g = ni.clone(); }   // shared shapes are converted once, then copied
+    else g = geo.clone();
     _e.set(rx, ry, rz, order);
     _q.setFromEuler(_e);
     _v.set(x, y, z);
@@ -1195,23 +1190,26 @@ class Batcher {
     for (const [key, { group, list }] of this.parts.entries()) {
       let n = 0;
       for (const p of list) n += p.g.attributes.position.count;
-      const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3);
+      // compact storage: 8-bit normals and 16-bit colours (normalized) instead of 32-bit floats; scenery used ~145 MB before.
+      // (positions stay full floats: felled trees are hidden by editing them)
+      const pos = new Float32Array(n * 3), nor = new Int8Array(n * 3), col = new Uint16Array(n * 3);
       let o = 0;
       const pending = [];
       for (const p of list) {
         if (p.tag) pending.push([p.tag, o, p.g.attributes.position.count]);
         const pa = p.g.attributes.position.array, na = p.g.attributes.normal.array;
         pos.set(pa, o * 3);
-        nor.set(na, o * 3);
+        for (let i = 0, L = na.length; i < L; i++) nor[o * 3 + i] = Math.round(na[i] * 127);
         const cnt = p.g.attributes.position.count;
-        for (let i = 0; i < cnt; i++) { col[(o + i) * 3] = p.r; col[(o + i) * 3 + 1] = p.gg; col[(o + i) * 3 + 2] = p.b; }
+        const cr = Math.round(clamp(p.r, 0, 1) * 65535), cg = Math.round(clamp(p.gg, 0, 1) * 65535), cb = Math.round(clamp(p.b, 0, 1) * 65535);
+        for (let i = 0; i < cnt; i++) { col[(o + i) * 3] = cr; col[(o + i) * 3 + 1] = cg; col[(o + i) * 3 + 2] = cb; }
         o += cnt;
         p.g.dispose();
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true));
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3, true));
       geo.computeBoundingSphere();
       const mesh = new THREE.Mesh(geo, materials[group]);
       for (const [tg, st, ct] of pending) { if (!this.ranges.has(tg)) this.ranges.set(tg, []); this.ranges.get(tg).push({ mesh, start: st, count: ct }); }
@@ -3273,6 +3271,7 @@ function updateNPCs(dt) {
     if (n.model.root.parent) { if (d > 115) scene_.remove(n.model.root); } else if (d < 100) scene_.add(n.model.root);
     if (!n.model.root.parent) continue;
     n.plate.visible = d < 20;
+    { const r = n.model.root; if (near) r.matrixWorldAutoUpdate = true; else if (r.matrixWorldAutoUpdate) { r.updateMatrixWorld(true); r.matrixWorldAutoUpdate = false; } }   // far people stand still: skip their dozens of matrices every frame
     if (!near) continue;
     let moving = false;
     if (n.holdUntil > G.time && p) {
@@ -3512,7 +3511,13 @@ function buildOverviewMap() {
   for (let j = 0; j < NCH; j++) for (let i = 0; i < NCH; i++) order.push({ x0: i * CHUNK - HALF, z0: j * CHUNK - HALF });
   order.sort((a, b) => Math.hypot(a.x0 + CHUNK / 2, a.z0 + CHUNK / 2) - Math.hypot(b.x0 + CHUNK / 2, b.z0 + CHUNK / 2));
   let qi = 0;
-  const paintNext = () => { if (qi >= order.length) return; paintChunkTile(order[qi++]); setTimeout(paintNext, 25); };
+  // Each sharp tile samples ~20,000 terrain points. Painting one every 25 ms kept a phone's main thread busy for half a minute
+  // after you logged in, so tiles are painted only in idle time and slowly, except while the world map is open (G.mapOpen).
+  const paintNext = () => {
+    if (qi >= order.length) return;
+    const go = () => { paintChunkTile(order[qi++]); setTimeout(paintNext, G.mapOpen ? 30 : G.isMobile ? 900 : 250); };
+    if (!G.mapOpen && window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else go();
+  };
   order.unshift(...pend);                               // the chunks built during loading first, then the rest, a few per moment
   setTimeout(paintNext, 2500);
 }
@@ -3615,6 +3620,22 @@ function renderMapBlock(x0, z0, size, step, R, out) {
 }
 
 const paintedTiles = new Set();
+/** Map tiles for chunks the player has actually been near: painted soon (one per idle moment), ahead of the slow background pass. */
+const tilePrio = [];
+let prioBusy = false;
+function queueTile(c) {
+  if (!W.mapCtx) { W.pendingTiles.push(c); return; }
+  tilePrio.push(c);
+  if (prioBusy) return;
+  prioBusy = true;
+  const step = () => {
+    const nx = tilePrio.shift();
+    if (!nx) { prioBusy = false; return; }
+    paintChunkTile(nx);
+    setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(step, { timeout: 400 }) : step()), G.started ? 120 : 400);
+  };
+  setTimeout(step, G.started ? 50 : 3000);
+}
 function paintChunkTile(c) {
   if (!W.mapCtx) { W.pendingTiles.push(c); return; }
   const pkey = c.x0 + ',' + c.z0;

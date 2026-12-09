@@ -5,7 +5,7 @@
 
 import { TURN_SERVERS } from './turn-config.js';
 export const CONFIG = {
-  VERSION: '3.122.0',
+  VERSION: '3.122.1',
   GAME_NAME: 'PureScape',
 
   // OSRS-style game tick (seconds)
@@ -181,7 +181,7 @@ export const rand = (a, b) => a + Math.random() * (b - a);
 export const randInt = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
 export const chance = (p) => Math.random() < p;
 export const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-export const dist2d = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
+export const dist2d = (ax, az, bx, bz) => { const dx = ax - bx, dz = az - bz; return Math.sqrt(dx * dx + dz * dz); };   // (Math.hypot is several times slower, and this runs thousands of times a frame)
 export const smoothstep = (e0, e1, x) => {
   const t = clamp((x - e0) / (e1 - e0), 0, 1);
   return t * t * (3 - 2 * t);

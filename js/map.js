@@ -163,7 +163,7 @@ function resize() {
 function toggle() { setOpen(!state.open); }
 function setOpen(on) {
   if (on === state.open) return;
-  state.open = on;
+  state.open = on; G.mapOpen = on;   // (the world map paints its sharp tiles quickly while open, slowly in the background otherwise)
   root.classList.toggle('hidden', !on);
   if (on) {
     resize();

@@ -1194,16 +1194,16 @@ const pickOf = (a) => a[Math.floor(rnd() * a.length)];
 function nearestOpenRoadPoint(x, z) {
   const walls = WB.W.wallsMap, sd = (px, pz, a, b, c, d) => { const dx = c - a, dz = d - b, t = Math.max(0, Math.min(1, ((px - a) * dx + (pz - b) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(px - a - dx * t, pz - b - dz * t); };
   const clear = (px, pz) => { for (let t = 0; t <= 1.001; t += 0.05) { const qx = x + (px - x) * t, qz = z + (pz - z) * t; for (const [a, b, c, d] of walls) if (sd(qx, qz, a, b, c, d) < 3.2) return false; } return true; };
-  let best = null, bd = 1e9;
+  // sample along each trail so a clear point is found even if the closest one is hemmed in; test the nearest first and stop at
+  // the first clear one (the wall test is the slow part; the answer is the same as testing them all)
+  const cand = [];
   for (const [ax, az, bx, bz] of SEGS) {
-    const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
-    for (const t of [0, 0.25, 0.5, 0.75, 1]) {                                           // sample along each trail so a clear point is found even if the closest one is hemmed in
-      const px = ax + dx * t, pz = az + dz * t, d = Math.hypot(px - x, pz - z);
-      if (d < bd && clear(px, pz)) { bd = d; best = { x: px, z: pz, d }; }
-    }
-    void L2;
+    const dx = bx - ax, dz = bz - az;
+    for (const t of [0, 0.25, 0.5, 0.75, 1]) { const px = ax + dx * t, pz = az + dz * t; cand.push({ x: px, z: pz, d: Math.hypot(px - x, pz - z) }); }
   }
-  return best;
+  cand.sort((p, q) => p.d - q.d);
+  for (const p of cand) if (clear(p.x, p.z)) return p;
+  return null;
 }
 function buildVillages() {
   const placed = [], bm = WB.W.buildingsMap;

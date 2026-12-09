@@ -1214,6 +1214,7 @@ export function updateCombat(dt) {
     if (d > 112 && e.model.root.parent && !e.target) { G.scene.remove(e.model.root); continue; }     // out of sight: out of the scene (the renderer skips every part of it)
     if (d <= 100 && !e.model.root.parent) G.scene.add(e.model.root);
     if (!e.model.root.parent) continue;
+    { const r = e.model.root; if (visible) r.matrixWorldAutoUpdate = true; else if (r.matrixWorldAutoUpdate) { r.updateMatrixWorld(true); r.matrixWorldAutoUpdate = false; } }   // hidden monsters: no per-frame matrix work
     let moving = false;
     if (e.moveTarget) {
       const sp = e.target ? 3.6 : e.returning ? 4.5 : 1.3;
