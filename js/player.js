@@ -296,7 +296,10 @@ export function setHumanoidGear(h, gear, colors) {
   let legColor = legsC;
   if (lg) {
     legColor = itemColor(lg.id);
+    const from = h._limb.length;
     if (!Gear3D.buildSkirt(T, h, lg.id, legColor)) Gear3D.buildLegs(T, h, lg.id, legColor, track);
+    // boots cover the lower leg: leg-armour shin guards would poke through the boot shafts, so they are hidden while boots are on
+    if (gear.boots) for (const [par, m] of h._limb.slice(from)) if (par === h.legL.shin || par === h.legR.shin) m.visible = false;
   }
   if (h.opts.build !== 'knight') {
     h.legL.thigh.material = mat(legColor); h.legR.thigh.material = mat(legColor);
@@ -419,18 +422,36 @@ export function makeHeldModel(id) {
       break;
     case 'bow':
     case 'longbow': {
+      // the left hand grips the middle of the wooden bow (not the string); the string sits behind it, towards the body
       const r = d.icon.shape === 'longbow' ? 0.62 : 0.45;
+      const inner = new THREE.Group(); g.add(inner);
       const bow = new THREE.Mesh(new THREE.TorusGeometry(r, 0.028, 4, 10, Math.PI), mat(c));
       bow.rotation.set(0, -Math.PI / 2, -Math.PI / 2);
-      bow.castShadow = true;
-      g.add(bow);
-      g.add(M(boxGeo(0.008, r * 2, 0.008), mat('#eeeeee'), 0, 0, 0, false));
+      bow.castShadow = true; inner.add(bow);
+      bow.updateMatrix();
+      const tf = (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(bow.matrix);
+      const apex = tf(0, r, 0), e1 = tf(r, 0, 0), e2 = tf(-r, 0, 0);
+      inner.position.copy(apex).multiplyScalar(-1);                    // put the grip in the hand
+      inner.add(M(boxGeo(0.05, 0.12, 0.05), mat('#4a2e14'), apex.x, apex.y, apex.z, false));    // a leather grip
+      const fwd = apex.clone().normalize();
+      const strMat = mat('#eeeeee');
+      const seg = () => { const m2 = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 1, 3), strMat); inner.add(m2); return m2; };
+      const s1 = seg(), s2 = seg();
+      const ar = new THREE.Group();                                     // an arrow, nocked on the string while drawing
+      { const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.62, 4), mat('#c8a46a')); sh.position.y = 0.31; ar.add(sh);
+        const hd = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.07, 4), mat('#d0d0d8')); hd.position.y = 0.64; ar.add(hd);
+        const ft = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.004), mat('#f4f4f4')); ft.position.y = 0.04; ar.add(ft); }
+      ar.visible = false; inner.add(ar);
+      const up = new THREE.Vector3(0, 1, 0);
+      const place = (m2, a, b2) => { const dv = b2.clone().sub(a); m2.position.copy(a).add(b2).multiplyScalar(0.5); m2.scale.set(1, dv.length(), 1); m2.quaternion.setFromUnitVectors(up, dv.normalize()); };
+      /** k = 0 (string at rest) .. 1 (fully drawn back to the cheek). */
+      g.userData.setDraw = (k, arrow) => {
+        const nock = fwd.clone().multiplyScalar(-k * r * 1.1);
+        place(s1, e1, nock); place(s2, e2, nock);
+        ar.visible = !!arrow; if (arrow) { ar.position.copy(nock); ar.quaternion.setFromUnitVectors(up, fwd); }
+      };
+      g.userData.setDraw(0, false);
       g.position.z = 0.02;
-      { const ar = new THREE.Group();                                  // an arrow nocked on the string while drawing
-        const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.62, 4), mat('#c8a46a')); sh.rotation.x = Math.PI / 2; sh.position.z = 0.28; ar.add(sh);
-        const hd = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.07, 4), mat('#d0d0d8')); hd.rotation.x = Math.PI / 2; hd.position.z = 0.62; ar.add(hd);
-        const ft = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.002, 0.08), mat('#f4f4f4')); ft.position.z = -0.01; ar.add(ft);
-        ar.visible = false; g.add(ar); g.userData.arrow = ar; }
       g.userData.kind = 'bow';
       break;
     }
@@ -944,18 +965,18 @@ export function animateModel(m, dt, anim, speed = 0) {
     const swing = p < 0.45 ? p / 0.45 : 1 - (p - 0.45) / 0.55;
     switch (os.name) {
       case 'slash': {
-        // Horizontal-diagonal cut: the blade starts out to the right, whips across the body to the left, then recovers.
-        const wind = easeOut(p / 0.3), cut = easeOut((p - 0.3) / 0.17), rec = easeOut((p - 0.55) / 0.45);
-        if (p < 0.3) { shR = [lerpN(-0.7, -1.35, wind), lerpN(0, -0.95, wind), lerpN(-0.2, -0.35, wind)]; elR = [-0.5 - wind * 0.3, 0, 0]; }
-        else if (p < 0.47) { shR = [lerpN(-1.35, -1.0, cut), lerpN(-0.95, 1.1, cut), lerpN(-0.35, -0.15, cut)]; elR = [lerpN(-0.8, -0.15, cut), 0, 0]; }
-        else { shR = [lerpN(-1.0, -0.6, rec), lerpN(1.1, 0, rec), -0.15]; elR = [lerpN(-0.15, -0.4, rec), 0, 0]; }
-        shL = [-0.5 + (p < 0.3 ? -wind * 0.2 : cut * 0.25), 0, 0.5];
-        torsoY = p < 0.3 ? lerpN(0, -0.7, wind) : p < 0.47 ? lerpN(-0.7, 0.8, cut) : lerpN(0.8, 0, rec);
-        hipsX = p < 0.3 ? -0.05 * wind : p < 0.47 ? lerpN(-0.05, 0.25, cut) : lerpN(0.25, 0.05, rec);
-        hipL = [p < 0.3 ? 0.2 * wind : -0.5 * cut * (1 - rec), 0, 0.05]; knL = [0.15 + cut * 0.4 * (1 - rec), 0, 0];
-        hipR = [p < 0.3 ? -0.25 * wind : 0.25 * (1 - rec), 0, -0.05]; knR = [0.1, 0, 0];
-        headY = p < 0.3 ? -0.2 * wind : lerpN(-0.2, 0.3, cut) * (1 - rec);
-        swingTrail(m, p >= 0.3 && p < 0.52 ? (p - 0.3) / 0.22 : null, (p - 0.3) / 0.22, 0xcfe8ff);
+        // A proper cut: the sword is drawn back and up over the shoulder, then whipped down and across the body, and recovered.
+        const wind = easeOut(p / 0.28), cut = easeOut((p - 0.28) / 0.2), rec = easeOut((p - 0.55) / 0.45);
+        if (p < 0.28) { shR = [lerpN(-0.7, -2.2, wind), lerpN(0, -0.55, wind), lerpN(-0.2, -0.45, wind)]; elR = [-0.5 - wind * 0.5, 0, 0]; }
+        else if (p < 0.48) { shR = [lerpN(-2.2, -0.65, cut), lerpN(-0.55, 0.85, cut), lerpN(-0.45, -0.1, cut)]; elR = [lerpN(-1.0, -0.12, cut), 0, 0]; }
+        else { shR = [lerpN(-0.65, -0.6, rec), lerpN(0.85, 0, rec), -0.15]; elR = [lerpN(-0.12, -0.4, rec), 0, 0]; }
+        shL = [-0.5 + (p < 0.28 ? -wind * 0.25 : cut * 0.3), 0, 0.5];
+        torsoY = p < 0.28 ? lerpN(0, -0.75, wind) : p < 0.48 ? lerpN(-0.75, 0.9, cut) : lerpN(0.9, 0, rec);
+        hipsX = p < 0.28 ? -0.08 * wind : p < 0.48 ? lerpN(-0.08, 0.3, cut) : lerpN(0.3, 0.05, rec);
+        hipL = [p < 0.28 ? 0.2 * wind : -0.5 * cut * (1 - rec), 0, 0.05]; knL = [0.15 + cut * 0.4 * (1 - rec), 0, 0];
+        hipR = [p < 0.28 ? -0.25 * wind : 0.25 * (1 - rec), 0, -0.05]; knR = [0.1, 0, 0];
+        headY = p < 0.28 ? -0.2 * wind : lerpN(-0.2, 0.3, cut) * (1 - rec);
+        swingTrail(m, p >= 0.28 && p < 0.52 ? (p - 0.28) / 0.24 : null, (p - 0.28) / 0.24, 0xcfe8ff);
         break;
       }
       case 'shoot': {
@@ -1073,6 +1094,7 @@ export function animateModel(m, dt, anim, speed = 0) {
     if (hw && hw.userData.baseX !== undefined && hw.userData.kind !== 'staff') {
       let aim = null; const os = m.oneShot, q = os ? clamp(os.t / os.dur, 0, 1) : 0;
       if (os && os.name === 'stab') aim = 0.05;
+      else if (os && os.name === 'slash') aim = q < 0.28 ? lerpN(-1.2, -2.25, easeOut(q / 0.28)) : q < 0.48 ? lerpN(-2.25, 0.35, easeOut((q - 0.28) / 0.2)) : lerpN(0.35, -1.15, easeOut((q - 0.48) / 0.52));   // blade back over the shoulder, then whipped down through the target
       else if (os && os.name === 'smash' && q < 0.5) aim = -2.2;
       else if (os && os.name === 'crush' && q < 0.45) aim = -2.0;
       else if (!os && (anim === 'idle' || anim === 'walk' || anim === 'run') && hw.userData.blade) aim = -1.15;   // swords are carried blade-up, leaning a little forward (not sticking straight out)
@@ -1094,7 +1116,8 @@ export function animateModel(m, dt, anim, speed = 0) {
   // the bow is held upright in the left hand: at your side when resting, out in front when shooting
   { const hb = m.held && m.held.L;
     if (hb && hb.userData.kind === 'bow') hb.rotation.x = damp(hb.rotation.x, -1.55 - (shL[0] + elL[0]), 22, dt);
-    if (hb && hb.userData.arrow) { const os = m.oneShot, q = os && os.name === 'shoot' ? os.t / os.dur : -1; hb.userData.arrow.visible = q >= 0.12 && q < 0.62; if (hb.userData.arrow.visible) hb.userData.arrow.position.z = -0.08 - Math.min(1, (q - 0.12) / 0.4) * 0.25; } }
+    if (hb && hb.userData.setDraw) { const os = m.oneShot, q = os && os.name === 'shoot' ? os.t / os.dur : -1;   // the right hand draws the string back, the arrow nocked on it, then it snaps forward
+      const k = q < 0.2 ? 0 : q < 0.6 ? easeOut((q - 0.2) / 0.4) : q < 0.62 ? 1 : Math.max(0, 1 - (q - 0.62) / 0.06); hb.userData.setDraw(k, q >= 0.12 && q < 0.62); } }
   if (m.trail && !(m.oneShot && ['slash', 'smash'].includes(m.oneShot.name))) m.trail.visible = false;
   const kk = (m.oneShot ? 34 : (anim === 'chop' || anim === 'mine' || anim === 'smith') ? 24 : 14) * snap;
   dampRot(m.armL.sh, shL[0], shL[1], shL[2], kk, dt);
