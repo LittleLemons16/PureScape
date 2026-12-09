@@ -105,14 +105,26 @@ const OUTFITS = {
   cooking: { name: "Chef", color: '#f0f0f0', trim: '#c04040', pieces: [['hat', 'hat', 'head'], ['top', 'body', 'body'], ['legs', 'legs', 'legs'], ['shoes', 'boots', 'boots']] },
 };
 const OUTFIT_PIECES = {};
+const OUTFIT_BOOST = { head: 0.4, body: 0.8, legs: 0.6, boots: 0.2 };   // % bonus XP per piece, like old-school skilling outfits; +0.5% more for the full set
 for (const [skill, o] of Object.entries(OUTFITS)) {
   OUTFIT_PIECES[skill] = [];
   for (const [pn, shape, slot] of o.pieces) {
     const id = `${o.name.toLowerCase()}_${pn}`;
-    defItem(id, { name: `${o.name} ${pn}`, value: 60, untradeable: true, type: 'armour', slot, bonus: { def: slot === 'body' ? 4 : slot === 'legs' ? 3 : 2 }, icon: { shape, color: o.color }, color3d: o.color, trim3d: o.trim, examine: `Part of the ${o.name.toLowerCase()} outfit. Found while training ${skill}.` });
+    const boost = OUTFIT_BOOST[slot];
+    defItem(id, { name: `${o.name} ${pn}`, value: 60, untradeable: true, type: 'armour', slot, bonus: { def: slot === 'body' ? 4 : slot === 'legs' ? 3 : 2 }, xpBoost: { skill, pct: boost }, icon: { shape, color: o.color }, color3d: o.color, trim3d: o.trim, examine: `Part of the ${o.name.toLowerCase()} outfit: +${boost}% ${skill} XP while worn (the whole set gives +2.5%). Found while training ${skill}.` });
     OUTFIT_PIECES[skill].push(id);
   }
 }
+/** The XP multiplier for a skill from the outfit pieces you are wearing (1 when none). */
+export function outfitXpMult(skill) {
+  const set = OUTFIT_PIECES[skill]; if (!set) return 1;
+  const worn = set.filter((id) => Object.values(G.equipment || {}).some((e) => e && e.id === id));
+  if (!worn.length) return 1;
+  const pct = worn.reduce((a, id) => a + ITEMS[id].xpBoost.pct, 0) + (worn.length === set.length ? 0.5 : 0);
+  return 1 + pct / 100;
+}
+G.xpBonus = outfitXpMult;
+export { OUTFITS, OUTFIT_PIECES };
 // Farmer's and Chef's quest rewards use the same pieces
 defItem('farmer_hat', { name: "Farmer's hat", value: 60, untradeable: true, type: 'armour', slot: 'head', bonus: { def: 2 }, icon: { shape: 'hat', color: '#e0c060' }, color3d: '#e0c060', examine: 'A wide straw hat. A gift from Farmer Giles.' });
 Bus.on('skillSuccess', (skill) => {

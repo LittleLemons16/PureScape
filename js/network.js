@@ -10,6 +10,7 @@ import { Audio } from './audio.js';
 import { combatLevel, levelsSnapshot, SKILLS, totalLevel } from './skills.js';
 import { ITEMS, promptNumber, getBonuses, openModal, closeModal, refreshModal, modalType, slotHtml, addItem, removeItem, countItem, canAdd, freeSlots, choose, closeDialogue, isStack, itemStats } from './inventory.js';
 import { createHumanoid, setHumanoidGear, setToolOverride, animateModel, playOneShot, setOverheadIcon, gearOf } from './player.js';
+import { buildPetModel, followOwner } from './pets3d.js';
 import { makeTextSprite, makeHpBar, registerEntity, unregisterEntity, syncProxy, groundY, regionAt, depleteResource } from './world.js';
 import { shipModel } from './sailing.js';
 import { attackTarget, damagePlayer, hitsplat, spawnGroundItem, activeOverhead, launchProjectile, applyRemoteMobs, applyRemoteMobDead } from './combat.js';
@@ -567,7 +568,7 @@ function createRemote(id, msg) {
 function removeRemote(id) {
   const rp = G.remotePlayers.get(id);
   if (!rp) return;
-  G.scene.remove(rp.model.root); rp.ship?.removeFromParent();
+  G.scene.remove(rp.model.root); rp.ship?.removeFromParent(); rp.petModel?.removeFromParent();
   rp.plate?.userData.dispose?.();
   unregisterEntity(rp);
   G.remotePlayers.delete(id);
@@ -960,6 +961,14 @@ export function updateNetwork(dt) {
     const m = rp.model;
     m.root.position.copy(rp.pos);
     m.root.rotation.y = rp.rot;
+    { // their pet, if they have one in their pet slot
+      const pid = rp.profile && rp.profile.gear && rp.profile.gear.pet;
+      if ((rp.petModel && rp.petModel.userData.pid) !== pid) {
+        if (rp.petModel) { rp.petModel.removeFromParent(); rp.petModel = null; }
+        if (pid) { const pm = buildPetModel(pid); if (pm) { pm.userData.pid = pid; pm.position.set(rp.pos.x - 1, rp.pos.y, rp.pos.z - 1); G.scene.add(pm); rp.petModel = pm; } }
+      }
+      if (rp.petModel) { rp.petModel.visible = m.root.visible !== false && !rp.sailing; followOwner(rp.petModel, rp.pos.x, rp.pos.z, rp.rot, dt, G.time, groundY); }
+    }
     const dist = dist2d(rp.pos.x, rp.pos.z, p.pos.x, p.pos.z);
     m.root.visible = !!rp.tgt && dist < 110;
     if (rp.plate) rp.plate.visible = dist < 90;      // names are readable from far away

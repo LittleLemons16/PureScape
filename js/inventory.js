@@ -1334,6 +1334,7 @@ export function itemStats(id) {
   const parts = Object.entries(d.bonus || {}).filter(([, v]) => v).map(([k, v]) => `${N[k] || k} ${v > 0 ? '+' : ''}${v}`);
   if (d.type === 'weapon') { parts.push(`Speed ${d.speed || 4}`); if (d.range > 2) parts.push(`Reach ${d.range}`); if (d.twoHanded) parts.push('two-handed'); }
   if (d.tool) parts.push(`${d.tool.kind === 'axe' ? 'Woodcutting' : 'Mining'} tool, power ${d.tool.power}`);
+  if (d.xpBoost) parts.push(`+${d.xpBoost.pct}% ${d.xpBoost.skill} XP (full set +2.5%)`);
   if (d.type === 'food' && d.heal) parts.push(`Heals ${d.heal}`);
   if (d.type === 'bones' && d.prayerXp) parts.push(`${d.prayerXp} Prayer XP`);
   if (d.req && Object.keys(d.req).length) parts.push('needs ' + Object.entries(d.req).map(([k, v]) => `${k} ${v}`).join(', '));
@@ -1381,6 +1382,7 @@ export function renderEquipment() {
         <span>Magic</span><b>${fmtB(b.mag)}</b><span>Magic dmg</span><b>${fmtB(b.magDmg)}%</b>
       </div>
       <div class="eqb-weapon">Weapon: <b>${escapeHtml(weaponDef().name)}</b> · Speed ${weaponDef().speed} ticks</div>
+      ${G.xpBonus ? ['woodcutting', 'mining', 'fishing', 'cooking'].map((sk) => [sk, G.xpBonus(sk)]).filter(([, m]) => m > 1).map(([sk, m]) => `<div class="eqb-weapon">Outfit: <b style="color:#ff9cf0">+${((m - 1) * 100).toFixed(1)}% ${sk[0].toUpperCase() + sk.slice(1)} XP</b></div>`).join('') : ''}
     </div>
     <div class="loadouts">${loadouts().map((L, k) => `<div class="lo-row"><span class="lo-name">${L ? escapeHtml(L.name) : 'Empty loadout ' + (k + 1)}</span><button class="btn btn-small" data-lo-wear="${k}" ${L ? '' : 'disabled'}>Wear</button><button class="btn btn-small" data-lo-save="${k}">Save</button></div>`).join('')}</div>`;
   panel.querySelectorAll('[data-lo-save]').forEach((b) => b.addEventListener('click', () => { const k = +b.dataset.loSave; loadouts()[k] = { name: `${weaponDef().name} set`, gear: Object.fromEntries(EQUIP_SLOTS.filter((sl) => G.equipment[sl]).map((sl) => [sl, G.equipment[sl].id])) }; G.dirty = true; Audio.click(); log(`Loadout ${k + 1} saved: what you are wearing now.`, { color: '#9fe0ff' }); renderEquipment(); }));

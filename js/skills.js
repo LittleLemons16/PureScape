@@ -103,7 +103,7 @@ export function levelsSnapshot() {
 export function addXp(id, amount, opts = {}) {
   const sk = G.skills[id];
   if (!sk || amount <= 0) return;
-  const gained = opts.raw ? amount : amount * (G.xpRate || 1);
+  const gained = opts.raw ? amount : amount * (G.xpRate || 1) * (G.xpBonus ? G.xpBonus(id) : 1);   // (xpBonus: skilling outfits)
   const before = sk.level;
   sk.xp = Math.min(MAX_XP, sk.xp + gained);
   sk.level = levelForXp(sk.xp);

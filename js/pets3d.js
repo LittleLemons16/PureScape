@@ -202,9 +202,26 @@ const BUILD = {
 
 /** The 3D model for a pet, or null for an unknown id (the caller falls back to a plain model). */
 export function buildPetModel(id) {
-  const fn = BUILD[id]; if (!fn) return null;
+  const fn = typeof id === 'string' && Object.prototype.hasOwnProperty.call(BUILD, id) ? BUILD[id] : null; if (!fn) return null;   // (ids can come from other players)
   const g = new THREE.Group(); fn(g);
   g.userData.turn = 0;
   return g;
 }
 export const PET_MODEL_IDS = Object.keys(BUILD);
+
+/**
+ * Moves a pet model after its owner (a little behind and to the side) and animates it. Shared by your own pet and
+ * other players' pets. Returns nothing; keeps its state on the model.
+ */
+export function followOwner(g, ox, oz, orot, dt, t, groundFn) {
+  const bx = ox - Math.sin(orot) * 1.6 + Math.cos(orot) * 0.9, bz = oz - Math.cos(orot) * 1.6 - Math.sin(orot) * 0.9;
+  const dx = bx - g.position.x, dz = bz - g.position.z, d = Math.hypot(dx, dz);
+  const ud = g.userData; ud.moving = d > (ud.moving ? 0.35 : 0.7);
+  const turn = (want, k) => { g.rotation.y += ((((want - g.rotation.y) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * k); };
+  if (d > 14) { g.position.x = bx; g.position.z = bz; }
+  else if (ud.moving) { const sp = Math.min(d, (4 + d * 1.6) * dt); g.position.x += dx / d * sp; g.position.z += dz / d * sp; turn(Math.atan2(dx, dz), 10); }
+  else turn(Math.atan2(ox - g.position.x, oz - g.position.z), 3);
+  const gy = groundFn ? groundFn(g.position.x, g.position.z) : g.position.y;
+  g.position.y += (gy - g.position.y) * Math.min(1, dt * 10);
+  if (ud.update) ud.update(t, ud.moving, dt);
+}

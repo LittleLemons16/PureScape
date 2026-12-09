@@ -1325,6 +1325,7 @@ function animateCreature(c, dt, anim, speed) {
 export function gearOf(equipment) {
   const g = {};
   for (const s of ['head', 'cape', 'neck', 'weapon', 'body', 'shield', 'legs', 'boots']) g[s] = equipment[s]?.id || null;
+  if (equipment.pet) g.pet = equipment.pet.id;   // (sent to other players so they see your pet too)
   return g;
 }
 

@@ -3,7 +3,7 @@
 // Long-term goals (like old-school "diary" tasks): skill milestones, kill counts, quests, wealth,
 // plus rare skilling pets and the level-99 celebration. Progress is saved with the character.
 // ============================================================================
-import { buildPetModel } from './pets3d.js';
+import { buildPetModel, followOwner } from './pets3d.js';
 import * as THREE from 'three';
 import { G, Bus, log, popText, escapeHtml, formatNum } from './config.js';
 import { Audio } from './audio.js';
@@ -122,16 +122,12 @@ function dismissPet() { if (follower) { follower.g.removeFromParent(); follower 
 export function updatePet(dt, groundFn) {
   if (!follower || !G.player) return;
   const p = G.player, g = follower.g;
-  const bx = p.pos.x - Math.sin(p.rotY) * 1.6 + Math.cos(p.rotY) * 0.9, bz = p.pos.z - Math.cos(p.rotY) * 1.6 - Math.sin(p.rotY) * 0.9;
+  if (g.userData.update) { followOwner(g, p.pos.x, p.pos.z, p.rotY, dt, G.time, groundFn); follower.moving = g.userData.moving; return; }
+  const bx = p.pos.x - Math.sin(p.rotY) * 1.6 + Math.cos(p.rotY) * 0.9, bz = p.pos.z - Math.cos(p.rotY) * 1.6 - Math.sin(p.rotY) * 0.9;   // (plain fallback model)
   const dx = bx - g.position.x, dz = bz - g.position.z, d = Math.hypot(dx, dz);
-  // it walks while it has a little way to catch up, and stops (and idles) once it is close (a small dead zone so it doesn't flicker)
-  follower.moving = d > (follower.moving ? 0.35 : 0.7);
-  if (d > 14) { g.position.x = bx; g.position.z = bz; }
-  else if (follower.moving) { const sp = Math.min(d, (4 + d * 1.6) * dt); g.position.x += dx / d * sp; g.position.z += dz / d * sp; const want = Math.atan2(dx, dz); g.rotation.y += ((((want - g.rotation.y) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 10); }
-  else { const want = Math.atan2(p.pos.x - g.position.x, p.pos.z - g.position.z); g.rotation.y += ((((want - g.rotation.y) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 3); }   // at rest it turns to look at you
+  if (d > 14) { g.position.x = bx; g.position.z = bz; } else if (d > 0.4) { const sp = Math.min(d, (4 + d * 1.6) * dt); g.position.x += dx / d * sp; g.position.z += dz / d * sp; g.rotation.y = Math.atan2(dx, dz); }
   g.position.y += ((groundFn ? groundFn(g.position.x, g.position.z) : p.pos.y) - g.position.y) * Math.min(1, dt * 10);
-  if (g.userData.update) g.userData.update(G.time, follower.moving, dt);
-  else if (follower.tail) follower.tail.rotation.y = Math.sin(G.time * 8) * 0.4;
+  if (follower.tail) follower.tail.rotation.y = Math.sin(G.time * 8) * 0.4;
 }
 function rollPet(skill) {
   const pet = PETS[skill];

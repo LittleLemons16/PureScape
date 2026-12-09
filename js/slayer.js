@@ -131,12 +131,29 @@ export function openAdventureLog(tab = 'items') {
     const ALL = Object.keys(ITEMS).filter((id) => ITEMS[id] && !ITEMS[id].quest && (ITEMS[id].value || 0) > 0 && id !== 'coins');
     const kills = Object.entries(a.kills || {}).sort((x, y) => y[1] - x[1]);
     const s = S();
-    const tabs = [['items', 'Collection log'], ['bosses', 'Bosses'], ['loot', 'Loot tracker'], ['kills', 'Kill counts'], ['slayer', 'Slayer']];
+    const tabs = [['items', 'Collection log'], ['pets', 'Pets & outfits'], ['bosses', 'Bosses'], ['loot', 'Loot tracker'], ['kills', 'Kill counts'], ['slayer', 'Slayer']];
     let main = '';
     const chip = (id) => (ITEMS[id] ? `<div class="slot ${clog[id] ? 'filled' : 'clog-miss'}" title="${escapeHtml(ITEMS[id].name)}${clog[id] ? ' — obtained ×' + clog[id] : ' — not found yet'}">${slotHtml(id, 1)}</div>` : '');
     if (tab === 'loot') {
       const L = Object.entries(lootLog).sort((x, y) => y[1].value - x[1].value);
       main = `<div class="muted small" style="margin:4px 0">Everything monsters dropped for you this session (whether you picked it up or not). Total: <b>${formatNum(L.reduce((a, [, v]) => a + v.value, 0))} gp</b>. <button class="btn btn-small" id="loot-reset">Reset</button></div>` + (L.length ? L.map(([t, v]) => `<div class="clog-h">${escapeHtml(ENEMY_DEFS[t]?.name || t)} <span class="muted small">× ${v.kills} · ${formatNum(v.value)} gp</span></div><div class="clog-grid">${Object.entries(v.items).sort((x, y) => (ITEMS[y[0]]?.value || 0) * y[1] - (ITEMS[x[0]]?.value || 0) * x[1]).map(([id, q]) => (ITEMS[id] ? `<div class="slot filled" title="${escapeHtml(ITEMS[id].name)} × ${q}">${slotHtml(id, q)}</div>` : '')).join('')}</div>`).join('') : '<p class="muted">Nothing yet. Go and defeat something!</p>');
+    } else if (tab === 'pets') {
+      // the skill pets and the skilling outfits: what you have found, what is still out there, and the XP bonus you are getting
+      const owns = (id) => !!clog[id] || G.inventory.some((s) => s && s.id === id) || (G.bank || []).some((s) => s && s.id === id) || Object.values(G.equipment || {}).some((e) => e && e.id === id);
+      const tile = (id, have, extra = '') => `<div class="slot ${have ? 'filled' : 'clog-miss'}" title="${escapeHtml(ITEMS[id].name)}${have ? '' : ' — not found yet'}${extra}">${slotHtml(id, 1)}</div>`;
+      const pets = Object.keys(ITEMS).filter((id) => ITEMS[id].type === 'pet');
+      const SK = (k) => k[0].toUpperCase() + k.slice(1);
+      const petSkill = (id) => ({ pet_beaver: 'woodcutting', pet_rock_golem: 'mining', pet_heron: 'fishing', pet_chef_rat: 'cooking', pet_rocky: 'thieving', pet_rift: 'runecrafting', pet_owl: 'fletching' })[id] || '';
+      const petsGot = pets.filter((id) => (a.pets || {})[id]);
+      main = `<div class="clog-h">Skill pets <span class="muted small">${petsGot.length}/${pets.length}</span></div>
+        <div class="muted small" style="margin:2px 0 4px">Every successful action in a skill has about a 1 in 3,500 chance of giving its pet. Put a pet in the 🐾 slot of your equipment and it follows you.</div>
+        <div class="clog-grid">${pets.map((id) => tile(id, (a.pets || {})[id], petSkill(id) ? ' (' + SK(petSkill(id)) + ')' : '')).join('')}</div>`;
+      const sets = {};
+      for (const [id, d] of Object.entries(ITEMS)) if (d.xpBoost) (sets[d.xpBoost.skill] = sets[d.xpBoost.skill] || []).push(id);
+      main += `<div class="muted small" style="margin:10px 0 4px">Skilling outfits turn up now and then while you train (about 1 in 380 actions). Each piece you wear gives bonus XP in its skill; the full set gives +2.5%.</div>` + Object.entries(sets).map(([sk, ids]) => {
+        const have = ids.filter(owns).length, mult = G.xpBonus ? G.xpBonus(sk) : 1;
+        return `<div class="clog-h">${escapeHtml(ITEMS[ids[0]].name.split(' ')[0])} outfit <span class="muted small">${SK(sk)} · ${have}/${ids.length}${mult > 1 ? ` · wearing: <b style="color:#ff9cf0">+${((mult - 1) * 100).toFixed(1)}% XP</b>` : ''}</span></div><div class="clog-grid">${ids.map((id) => tile(id, owns(id), ` (+${ITEMS[id].xpBoost.pct}% XP)`)).join('')}</div>`;
+      }).join('');
     } else if (tab === 'bosses') {
       const bosses = Object.entries(ENEMY_DEFS).filter(([, d]) => d.boss).sort((x, y) => x[1].level - y[1].level);
       main = `<div class="muted small" style="margin:4px 0">Kill count and the rare drops of every boss. Greyed-out items are not found yet.</div>` + bosses.map(([t, d]) => {
