@@ -135,6 +135,11 @@ export const CRAFT = [
   { name: 'Leather body', level: 14, xp: 25, needs: { leather: 1, thread: 1 }, out: { id: 'leather_body' } },
   { name: 'Leather chaps', level: 18, xp: 27, needs: { leather: 1, thread: 1 }, out: { id: 'leather_chaps' } },
 ];
+export const SPIN = [
+  { name: 'Ball of wool', level: 1, xp: 2.5, needs: { wool: 1 }, out: { id: 'ball_of_wool' } },
+  { name: 'Bow string', level: 10, xp: 15, needs: { ball_of_wool: 1 }, out: { id: 'bow_string' } },
+];
+export const openSpinning = () => openMake({ title: 'Spinning wheel', skill: 'crafting', recipes: SPIN });
 export const openCrafting = () => openMake({ title: 'Crafting', skill: 'crafting', tool: 'needle', toolName: 'needle', recipes: CRAFT });
 
 function registerActions() {

@@ -737,7 +737,7 @@ export function createCreature(kind, opts = {}) {
     head.add(M(boxGeo(0.24, 0.26, 0.32), face, 0, 0, 0.06));
     head.add(M(sphGeo(0.16, 6, 5), wool, 0, 0.14, -0.04, false));                     // a woolly topknot
     for (const s of [1, -1]) { const ear = M(boxGeo(0.16, 0.05, 0.08), face, s * 0.17, 0.06, 0, false); ear.rotation.z = s * -0.3; head.add(ear); head.add(M(boxGeo(0.04, 0.04, 0.02), mat('#d8c060'), s * 0.08, 0.05, 0.22, false)); }
-    c.head = head;
+    c.head = head; c.fleece = body.children.filter((m) => m.isMesh).map((m) => ({ m, s: m.scale.clone(), y: m.position.y }));
     for (const [x, z] of [[0.17, 0.26], [-0.17, 0.26], [0.17, -0.26], [-0.17, -0.26]]) {
       const leg = new THREE.Group(); leg.position.set(x, 0.5, z);
       leg.add(M(boxGeo(0.08, 0.5, 0.08), face, 0, -0.25, 0));
@@ -1325,6 +1325,7 @@ function animateCreature(c, dt, anim, speed) {
     l.rotation.x = damp(l.rotation.x, (i % 2 === 0 ? 1 : -1) * legA * (i >= 2 ? -1 : 1), 20, dt);
   });
   if (c.fangs) for (const i of [6, 7]) { const l = c.legs[i]; if (l) l.rotation.z = damp(l.rotation.z, (i % 2 ? 1 : -1) * frontLeg, 20, dt); }   // front legs lift as it rears
+  if (c.fleece) { const k = (c.shearedUntil || 0) > G.time ? 0.5 : 1; c.fleeceK = damp(c.fleeceK ?? 1, k, 3, dt); for (const f of c.fleece) { f.m.scale.set(f.s.x * c.fleeceK, f.s.y * c.fleeceK, f.s.z * c.fleeceK); f.m.position.y = 0.45 + (f.y - 0.45) * c.fleeceK; } }   // a shorn sheep is slim; the fleece grows back
   if (c.head) c.head.rotation.x = damp(c.head.rotation.x, headX, 10, dt);
   if (c.kind === 'drake') { if (anim === 'walk' || anim === 'run') wing += Math.sin(c.phase) * 0.08; else wing += Math.sin(t * 1.4) * 0.04; wing = -wing; }   // a drake's wings flare upward (and breathe with it at rest)
   if (c.wings) { c.wings[0].rotation.z = damp(c.wings[0].rotation.z, -wing, c.kind === 'drake' ? 10 : 30, dt); c.wings[1].rotation.z = damp(c.wings[1].rotation.z, wing, c.kind === 'drake' ? 10 : 30, dt); }

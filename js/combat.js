@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { G, CONFIG, Bus, $, log, clamp, randInt, rand, dist2d, escapeHtml, angleLerp } from './config.js';
 import { Audio } from './audio.js';
 import { addXp, getLevel, boostedLevel, combatLevel, renderSkillsTab } from './skills.js';
-import { ITEMS, addItem, removeItem, countItem, hasItem, canAdd, backpackFull, getBonuses, weaponDef, consumeAmmo, getIcon, questDropsFor, renderEquipment } from './inventory.js';
+import { ITEMS, addItem, removeItem, countItem, hasItem, canAdd, backpackFull, getBonuses, weaponDef, consumeAmmo, getIcon, questDropsFor, renderEquipment, farmAction } from './inventory.js';
 import { createHumanoid, createCreature, setHumanoidGear, animateModel, playOneShot, meleeAnimFor, setOverheadIcon, mat, sphGeo } from './player.js';
 import { ENEMY_SPAWNS, roadDist, registerEntity, unregisterEntity, syncProxy, makeTextSprite, makeHpBar, groundY, isWalkable, regionAt, findPath } from './world.js';
 import { setProjectileLights } from './hdfx.js';
@@ -274,6 +274,7 @@ export function createEnemy(type, x, z) {
     height: model.height, moves: true, minimap: '#ff2020',
     options: () => e.dead ? [] : [
       { label: 'Attack', html: `<span class="cm-verb">Attack</span> <span style="color:#ffff00">${escapeHtml(def.name)}</span> <span style="color:${levelColor(def.level)}">(level-${def.level})</span>`, instant: true, fn: () => attackTarget(e) },
+      ...(def.model === 'sheep' ? [{ label: 'Shear', target: def.name, color: '#ffff00', fn: () => farmAction('shear', e) }] : []),
       { label: 'Examine', target: def.name, color: '#ffff00', instant: true, fn: () => log(def.examine) },
       ...(def.drops && (def.drops.table || []).length ? [{ label: 'Drops', target: def.name, color: '#ffff00', instant: true, fn: () => Bus.emit('showDrops', type) }] : []),
     ],

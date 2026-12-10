@@ -9,7 +9,7 @@ import { G, Bus, log, escapeHtml } from './config.js';
 import { Audio } from './audio.js';
 import { biomeAt, townLookAt, waterLevelAt, SEGS, WB, ENEMY_SPAWNS, MAP_LABELS, heightAt, isWalkable, regionAt, roadDist, unregisterEntity, addRoadSegment, nearestRoadPoint, recolorChunks, rerouteRoadsAround, removeRoadsThroughWalls, carveRoads, CITY_SITES, inCity } from './world.js';
 import { openShop, openBank, registerNpcLines, hasItem, addItem, openModal, closeModal } from './inventory.js';
-import { ALTARS, OBSTACLES, craftRunes, agilityObstacle, openGraceShop, bindTiara } from './skills2.js';
+import { ALTARS, OBSTACLES, craftRunes, agilityObstacle, openGraceShop, bindTiara, openSpinning } from './skills2.js';
 import { enterMine } from './essmine.js';
 import { addFarmSite, gardenerActions } from './farming.js';
 import { buildPorts } from './sailing.js';
@@ -118,6 +118,15 @@ function pen(cx, cz, w, d, type, n) {
     const tx = x0 + 1.4, tz = cz + 2.5, ty = H(tx, tz); B.box(0.9, 0.5, 2.4, '#6e4a28', tx, ty + 0.25, tz); B.box(0.7, 0.05, 2.2, '#3a7aa8', tx, ty + 0.46, tz);
     for (let k = 0; k < 3; k++) B.box(0.8, 0.22, 0.6, '#eeebe2', x1 - 1.4, H(x1 - 1.4, z1 - 1.4) + 0.11 + k * 0.22, z1 - 1.4);
     WB.blockRect(sx - 2.2, sz - 1.6, sx + 2.2, sz - 1.2); WB.blockRect(tx - 0.5, tz - 1.3, tx + 0.5, tz + 1.3); WB.blockRect(x0 + 0.5, z0 + 0.8, x0 + 2.3, z0 + 1.6);
+    // a spinning wheel by the gate, outside the fence: a frame, a big wheel, a bobbin and a stool
+    { const wx = cx + 5.5, wz = z1 + 3.2, wy = H(wx, wz);
+      B.box(1.5, 0.12, 0.7, '#6e4a28', wx, wy + 0.5, wz); for (const [a, b2] of [[-0.6, -0.25], [0.6, -0.25], [-0.6, 0.25], [0.6, 0.25]]) B.box(0.1, 0.5, 0.1, '#5e3e22', wx + a, wy + 0.25, wz + b2);
+      B.cyl(0.55, 0.55, 0.08, 12, '#a07a48', wx - 0.4, wy + 1.05, wz, 'solid', 0); B.cyl(0.08, 0.08, 0.2, 6, '#5e3e22', wx - 0.4, wy + 1.05, wz, 'solid', 0);
+      B.box(0.6, 0.12, 0.12, '#5e3e22', wx + 0.45, wy + 0.72, wz); B.cone(0.1, 0.35, 6, '#eeebe2', wx + 0.55, wy + 0.8, wz, 0, 'solid', 0);
+      B.cyl(0.3, 0.3, 0.4, 8, '#7a5a34', wx + 1.5, wy + 0.2, wz + 0.2, 'solid', 0);
+      WB.blockRect(wx - 0.9, wz - 0.5, wx + 0.9, wz + 0.5);
+      WB.registerEntity({ kind: 'object', name: 'Spinning wheel', pos: new THREE.Vector3(wx, wy, wz), radius: 0.9, hitR: 1.2, height: 1.6, range: 2.2, minimap: '#e0d8c0',
+        options: () => [{ label: 'Spin', target: 'Spinning wheel', color: '#00ffff', fn: () => openSpinning() }, { label: 'Examine', target: 'Spinning wheel', color: '#00ffff', instant: true, fn: () => log('Spin wool into balls of wool, then into bow strings.') }] }); }
   } else {
     // chicken coop on legs with a ramp, nest boxes, a feed trough
     const hx = x1 - 2.8, hz = z0 + 2.4, hy = H(hx, hz);

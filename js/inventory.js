@@ -157,7 +157,9 @@ def('ancient_bones', { name: 'Ancient bones', value: 800, type: 'bones', prayerX
 def('leather_cowl', { name: 'Leather cowl', value: 24, type: 'armour', slot: 'head', bonus: { def: 2, rng: 1 }, icon: { shape: 'coif', color: '#8a5a2b' }, color3d: '#8a5a2b', examine: 'Better than no armour!' });
 def('leather_body', { name: 'Leather body', value: 21, type: 'armour', slot: 'body', bonus: { def: 8, rng: 4 }, icon: { shape: 'body', color: '#8a5a2b' }, color3d: '#7a4f26', examine: 'Better than no armour!' });
 def('leather_chaps', { name: 'Leather chaps', value: 20, type: 'armour', slot: 'legs', bonus: { def: 4, rng: 2 }, icon: { shape: 'legs', color: '#8a5a2b' }, color3d: '#6e4520', examine: 'Better than no armour!' });
-def('wool', { name: 'Wool', value: 2, type: 'misc', icon: { shape: 'hide', color: '#eeebe2' }, examine: 'A tuft of soft wool from a sheep.' });
+def('wool', { name: 'Wool', value: 2, stack: true, type: 'misc', icon: { shape: 'hide', color: '#eeebe2' }, examine: 'A tuft of soft wool from a sheep. Spin it at a spinning wheel.' });
+def('ball_of_wool', { name: 'Ball of wool', value: 4, stack: true, type: 'misc', icon: { shape: 'seeds', color: '#e8e4d8' }, examine: 'Spun wool, ready for Crafting.' });
+def('shears', { name: 'Shears', value: 3, type: 'tool', icon: { shape: 'knife', color: '#a8a8b0' }, examine: 'For shearing sheep. Tap a sheep and choose Shear.' });
 def('leather_boots', { name: 'Leather boots', value: 6, type: 'armour', slot: 'boots', bonus: { def: 1 }, icon: { shape: 'boots', color: '#6b4422' }, color3d: '#5a3a1c', examine: 'Comfortable leather boots.' });
 def('wizard_hat', { name: 'Wizard hat', value: 15, type: 'armour', slot: 'head', bonus: { mag: 2 }, icon: { shape: 'hat', color: '#2a3a9a' }, color3d: '#2a3a9a', examine: 'A silly pointed hat.' });
 def('wizard_robe', { name: 'Wizard robe top', value: 15, type: 'armour', slot: 'body', bonus: { mag: 3, def: 1 }, icon: { shape: 'robe', color: '#2a3a9a' }, color3d: '#2a3a9a', examine: 'I can do magic better in this.' });
@@ -1525,7 +1527,7 @@ export function openBank() {
 export const SHOPS = {
   general: {
     name: 'Lumhaven General Store', sellRate: 1.0, buyRate: 0.4,
-    stock: ['bucket', 'tinderbox', 'hammer', 'chisel', 'spade', 'knife', 'needle', 'thread', 'bow_string', 'small_fishing_net', 'fishing_rod', 'fishing_bait', 'feather', 'lobster_pot', 'harpoon',
+    stock: ['bucket', 'tinderbox', 'hammer', 'chisel', 'spade', 'knife', 'needle', 'thread', 'shears', 'bow_string', 'small_fishing_net', 'fishing_rod', 'fishing_bait', 'feather', 'lobster_pot', 'harpoon',
       'bronze_axe', 'iron_axe', 'steel_axe', 'bronze_pickaxe', 'iron_pickaxe', 'steel_pickaxe',
       'air_rune', 'water_rune', 'earth_rune', 'fire_rune', 'mind_rune', 'chaos_rune',
       'bronze_arrow', 'iron_arrow', 'shortbow', 'oak_shortbow', 'staff', 'wizard_hat', 'wizard_robe', 'wizard_skirt',
@@ -1807,17 +1809,24 @@ function nestEggs() {
   return nest.eggs;
 }
 const nestWait = () => Math.max(1, Math.ceil(NEST_REGEN - (G.time - nest.at)));
-const FARM_TIME = { wheat: 1.3, nest: 1.3, milk: 2.0, mill: 2.0 };
-const FARM_TEXT = { wheat: 'Picking wheat...', nest: 'Taking an egg...', milk: 'Milking the cow...', mill: 'Grinding the wheat...' };
+const FARM_TIME = { wheat: 1.3, nest: 1.3, milk: 2.0, mill: 2.0, shear: 1.6 };
+const FARM_TEXT = { wheat: 'Picking wheat...', nest: 'Taking an egg...', milk: 'Milking the cow...', mill: 'Grinding the wheat...', shear: 'Shearing the sheep...' };
+let farmTarget = null;
 let farmBusy = null;
 /** Farm jobs take a moment (with a progress bar), so they can't be spammed. Walking away cancels them. */
-export function farmAction(kind) {
+export function farmAction(kind, target) {
+  farmTarget = target || null;
   if (kind === 'cabbage') { if (!canAdd('cabbage')) { backpackFull(); return; } addItem('cabbage', 1); G.player?.triggerAnim?.('pickup'); log('You pick a cabbage.'); return; }
   const p = G.player;
   if (!p || p.dead) return;
   if (farmBusy) return;                                  // already working: extra clicks do nothing
   // quick checks first, so you never wait for something that can't work
   if (kind === 'milk' && !hasItem('bucket')) { log('You need an empty bucket to milk the cow. The General Store sells them.'); return; }
+  if (kind === 'shear') {
+    if (!hasItem('shears')) { log('You need shears to shear a sheep. The General Store sells them.', { color: '#ff9f6a' }); return; }
+    if (farmTarget && (farmTarget.shearedUntil || 0) > G.time) { log('This sheep has no wool left. It grows back in a little while.', { color: '#ff9f6a' }); return; }
+    if (!canAdd('wool')) { backpackFull(); return; }
+  }
   if (kind === 'wheat' && !canAdd('wheat')) { backpackFull(); return; }
   if (kind === 'mill' && !hasItem('wheat')) { log('You need some wheat to grind. There\'s a wheat field nearby.'); return; }
   if (kind === 'nest') {
@@ -1828,7 +1837,7 @@ export function farmAction(kind) {
   const bar = $('cast-bar'), fill = $('cast-fill'), txt = $('cast-text');
   bar?.classList.remove('hidden'); if (txt) txt.textContent = FARM_TEXT[kind] || 'Working...'; if (fill) fill.style.width = '0%';
   p.stopMoving?.();
-  p.triggerAnim?.(kind === 'milk' || kind === 'mill' ? 'cook' : 'bury');
+  p.triggerAnim?.(kind === 'milk' || kind === 'mill' ? 'cook' : kind === 'shear' ? 'smith' : 'bury');
   const sx = p.pos.x, sz = p.pos.z, t0 = performance.now();
   farmBusy = setInterval(() => {
     const k = (performance.now() - t0) / 1000 / dur;
@@ -1838,6 +1847,16 @@ export function farmAction(kind) {
   }, 50);
 }
 function farmDo(kind) {
+  if (kind === 'shear') {
+    const sh = farmTarget; farmTarget = null;
+    if (!sh || (sh.shearedUntil || 0) > G.time || !hasItem('shears')) return;
+    if (!canAdd('wool')) { backpackFull(); return; }
+    sh.shearedUntil = G.time + 90; if (sh.model) sh.model.shearedUntil = sh.shearedUntil;                       // the fleece grows back after a minute and a half
+    addItem('wool', 1 + (Math.random() < 0.4 ? 1 : 0));
+    Audio.baa(); G.player?.triggerAnim?.('smith');
+    log('You shear the sheep and gather the wool.', { color: '#9fe0ff' });
+    return;
+  }
   if (kind === 'milk') {
     if (!hasItem('bucket')) { log('You need an empty bucket to milk the cow. The General Store sells them.'); return; }
     removeItem('bucket', 1);

@@ -7,6 +7,7 @@
 // ============================================================================
 import * as THREE from 'three';
 import { G } from './config.js';
+import { Audio } from './audio.js';
 import { WB, regionAt, groundY, roadDist, waterLevelAt, heightAt, biomeAt } from './world.js';
 import { isWinter } from './weather.js';
 
@@ -48,6 +49,12 @@ export function updateAmbient(dt, night) {
   if (!ready) init();
   const t = G.time, px = p.pos.x, pz = p.pos.z;
   const reg = regionAt(px, pz), under = !!reg.dungeon, day = night < 0.45 && !under;
+  // ---- a sheep bleats now and then when you are close to the flock ---------------------------------
+  if (!under && t > (updateAmbient.nextBaa || 0)) {
+    updateAmbient.nextBaa = t + 7 + Math.random() * 14;
+    const near = G.enemies.filter((e) => !e.dead && e.def.model === 'sheep' && (e.pos.x - px) ** 2 + (e.pos.z - pz) ** 2 < 24 * 24);
+    if (near.length) Audio.baa();
+  }
   // ---- birds: loose V-ish flocks circling a point that drifts after you ----------------------------
   for (const f of flocks) {
     f.cx += (px - f.cx) * Math.min(1, dt * 0.05); f.cz += (pz - f.cz) * Math.min(1, dt * 0.05);

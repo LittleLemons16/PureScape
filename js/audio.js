@@ -381,6 +381,13 @@ export const Audio = {
     }
     this._musicAt = t + at + (inFight ? 6 : 14 + Math.random() * 14);
   },
+  /** A sheep's 'baa': a wobbly, nasal bleat that dips at the end. */
+  baa() {
+    if (!ready()) return;
+    const base = 300 + Math.random() * 90;
+    tone({ type: 'sawtooth', freq: base * 1.15, freqEnd: base * 0.82, dur: 0.42, vol: 0.035 });
+    tone({ type: 'square', freq: base * 2.3, freqEnd: base * 1.7, dur: 0.38, vol: 0.012, start: 0.02 });
+  },
   bird() {
     if (!ready()) return;
     const base = 2200 + Math.random() * 1400;
