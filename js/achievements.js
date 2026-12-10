@@ -68,7 +68,12 @@ function celebrate99(skillId) {
 const PETS = {
   woodcutting: ['pet_beaver', 'Beaver', '#8a5a2a'], mining: ['pet_rock_golem', 'Rock golem', '#8a8a92'], fishing: ['pet_heron', 'Heron', '#9ab8d8'],
   cooking: ['pet_chef_rat', 'Chef rat', '#c8a46a'], thieving: ['pet_rocky', 'Rocky', '#a0a0a0'], runecrafting: ['pet_rift', 'Rift guardian', '#8a6ae0'], fletching: ['pet_owl', 'Owl', '#c0a070'],
+  farming: ['pet_tangleroot', 'Tangleroot', '#78c850'], herblore: ['pet_herbi', 'Herbi', '#6ad89a'], hunter: ['pet_fennec', 'Fennec', '#e08a3a'],
+  sailing: ['pet_parrot', 'Parrot', '#d83a2a'], construction: ['pet_plank_golem', 'Plank golem', '#b08a5a'],
 };
+// These skills have no single 'success' moment, so their pet is rolled from the XP each action gives: about 1 in 400,000 XP
+// (the same as roughly 1 in 3,500 actions at ~115 XP each). Thieving, Runecrafting and Fletching used to be listed but could never drop.
+const XP_PET_SKILLS = new Set(['thieving', 'runecrafting', 'fletching', 'farming', 'herblore', 'hunter', 'sailing', 'construction']);
 const PET_RATE = 1 / 3500;      // per successful action (old-school pets are rarer still; this keeps them within reach)
 let follower = null;
 let petsRegistered = false;
@@ -129,9 +134,9 @@ export function updatePet(dt, groundFn) {
   g.position.y += ((groundFn ? groundFn(g.position.x, g.position.z) : p.pos.y) - g.position.y) * Math.min(1, dt * 10);
   if (follower.tail) follower.tail.rotation.y = Math.sin(G.time * 8) * 0.4;
 }
-function rollPet(skill) {
+function rollPet(skill, rate = PET_RATE) {
   const pet = PETS[skill];
-  if (!pet || A().pets[pet[0]] || Math.random() > PET_RATE) return;
+  if (!pet || A().pets[pet[0]] || Math.random() > rate) return;
   A().pets[pet[0]] = 1;
   if (!G.equipment.pet) { G.equipment.pet = { id: pet[0], qty: 1 }; Bus.emit('equipment'); }      // straight into the pet slot (it follows you at once)
   else if (!addItem(pet[0], 1)) { (G.bank = G.bank || []).push({ id: pet[0], qty: 1 }); log('Your backpack is full, so your new pet waits in your bank.', { color: '#ff9cf0' }); }
@@ -166,6 +171,7 @@ export function initAchievements() {
   Bus.on('kill', (type) => { A().kills[type] = (A().kills[type] || 0) + 1; dirty = true; });
   Bus.on('xp', (id) => { dirty = true; if (getLevel(id) >= 99 && !A().c99[id]) celebrate99(id); });
   Bus.on('skillSuccess', (skill) => rollPet(skill));
+  Bus.on('xp', (skill, gained) => { if (XP_PET_SKILLS.has(skill)) rollPet(skill, Math.min(0.01, (gained || 0) / 400000)); });
   Bus.on('questComplete', () => { dirty = true; });
   Bus.on('inventory', () => { dirty = true; });
   setInterval(() => { if (dirty) { dirty = false; checkAll(); } }, 1500);

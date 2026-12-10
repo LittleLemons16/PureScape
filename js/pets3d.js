@@ -198,6 +198,70 @@ const BUILD = {
       head.rotation.z = mv ? 0 : Math.sin(t * 0.8) * 0.12;
     };
   },
+  // ---- Tangleroot: a little knot of roots on stubby root-legs with a sprout and leaves on top
+  pet_tangleroot(g) {
+    const bark = '#6a4a2a', dark = '#4a3220', leaf = '#4aa03a', leaf2 = '#78c850';
+    const body = pivot(g, 0, 0.3, 0);
+    P(body, 'sph', bark, 0, 0, 0, 0.2, 0.18, 0.22); P(body, 'sph', dark, 0, -0.06, 0.1, 0.14, 0.1, 0.1);
+    for (let i = 0; i < 5; i++) { const a = i * 1.26; P(body, 'cyl', dark, Math.cos(a) * 0.16, 0.02 + (i % 2) * 0.06, Math.sin(a) * 0.17, 0.025, 0.2, 0.025, Math.sin(a) * 0.8, 0, -Math.cos(a) * 0.8); }   // root tendrils wrapped round it
+    const head = pivot(body, 0, 0.14, 0.14);
+    P(head, 'sph', '#8a6a3a', 0, 0, 0, 0.13, 0.12, 0.12); eyes(head, 0.05, 0.02, 0.1, 0.028);
+    const sprout = pivot(head, 0, 0.12, -0.02); P(sprout, 'cyl', leaf, 0, 0.07, 0, 0.012, 0.14, 0.012);
+    for (const s of [-1, 1]) P(sprout, 'sph', s > 0 ? leaf : leaf2, s * 0.09, 0.16, 0, 0.09, 0.025, 0.05, 0, 0, s * 0.5);
+    const legs = []; for (const [x, z] of [[0.1, 0.1], [-0.1, 0.1], [0.1, -0.1], [-0.1, -0.1]]) { const p = pivot(body, x, -0.1, z); P(p, 'cyl', bark, 0, -0.07, 0, 0.035, 0.16, 0.035); legs.push(p); }
+    g.userData.update = (t, mv) => { const w = mv ? t * 10 : 0; swing4(legs, w, mv ? 0.7 : 0); body.position.y = 0.3 + (mv ? Math.abs(Math.sin(w)) * 0.03 : Math.sin(t * 1.6) * 0.008); sprout.rotation.z = Math.sin(t * 2) * 0.15; sprout.rotation.x = mv ? 0.2 : 0; head.rotation.y = mv ? 0 : Math.sin(t * 0.7) * 0.3; };
+  },
+  // ---- Herbi: a rounded potion flask with a cork, a face, tiny feet and bubbles rising out of it
+  pet_herbi(g) {
+    const glass = '#6ad89a', liquid = '#38b868';
+    const body = pivot(g, 0, 0.3, 0);
+    P(body, 'sph', glass, 0, 0, 0, 0.17, 0.17, 0.17); P(body, 'sph', liquid, 0, -0.04, 0, 0.145, 0.12, 0.145, 0, 0, 0, { glow: true });
+    P(body, 'cyl', glass, 0, 0.2, 0, 0.06, 0.16, 0.06); P(body, 'cyl', '#9a6a3a', 0, 0.31, 0, 0.07, 0.07, 0.07);                       // neck and cork
+    eyes(body, 0.06, 0.02, 0.15, 0.035);
+    P(body, 'box', '#1a5a3a', 0, -0.06, 0.17, 0.06, 0.012, 0.01);                                                                      // a little smile
+    const bubbles = []; for (let i = 0; i < 4; i++) bubbles.push(P(body, 'sph', '#c8ffe0', 0, 0.3, 0, 0.025, 0.025, 0.025, 0, 0, 0, { glow: true }));
+    const feet = []; for (const s of [-1, 1]) { const f = pivot(body, s * 0.08, -0.14, 0.02); P(f, 'sph', '#2a8a58', 0, -0.03, 0.03, 0.05, 0.035, 0.07); feet.push(f); }
+    g.userData.update = (t, mv) => { const w = mv ? t * 11 : 0; feet[0].rotation.x = mv ? Math.sin(w) * 0.8 : 0; feet[1].rotation.x = mv ? -Math.sin(w) * 0.8 : 0; body.position.y = 0.3 + (mv ? Math.abs(Math.sin(w)) * 0.04 : Math.sin(t * 2) * 0.01); body.rotation.z = mv ? Math.sin(w) * 0.1 : Math.sin(t * 1.3) * 0.04;
+      bubbles.forEach((b, i) => { const k = ((t * 0.5 + i / 4) % 1); b.position.set(Math.sin(t * 3 + i * 2) * 0.03, 0.34 + k * 0.28, 0); b.scale.setScalar(0.025 * (1 - k * 0.6)); }); };
+  },
+  // ---- Fennec: a fox cub with huge ears, a cream muzzle and a bushy white-tipped tail
+  pet_fennec(g) {
+    const fur = '#e08a3a', cream = '#f4e4c0', dark = '#3a2418';
+    const body = pivot(g, 0, 0.24, 0); P(body, 'sph', fur, 0, 0, 0, 0.14, 0.13, 0.26); P(body, 'sph', cream, 0, -0.06, 0.05, 0.1, 0.07, 0.18);
+    const head = pivot(body, 0, 0.1, 0.24); P(head, 'sph', fur, 0, 0, 0, 0.13, 0.115, 0.12); P(head, 'cone', cream, 0, -0.03, 0.14, 0.055, 0.12, 0.055, Math.PI / 2, 0, 0); P(head, 'sph', dark, 0, -0.02, 0.2, 0.022);
+    for (const s of [-1, 1]) { P(head, 'cone', fur, s * 0.085, 0.17, -0.02, 0.07, 0.2, 0.03, 0, 0, -s * 0.15); P(head, 'cone', dark, s * 0.085, 0.15, 0.0, 0.04, 0.12, 0.012, 0, 0, -s * 0.15); }
+    eyes(head, 0.055, 0.03, 0.1, 0.026, false);
+    const tail = pivot(body, 0, 0.03, -0.24); P(tail, 'sph', fur, 0, 0.02, -0.14, 0.07, 0.07, 0.16, -0.3, 0, 0); P(tail, 'sph', '#fff8ee', 0, 0.08, -0.29, 0.06, 0.06, 0.08, -0.3, 0, 0);
+    const legs = legs4(body, dark, 0.07, 0.15, -0.14, -0.1, 0.12, 0.03);
+    g.userData.update = (t, mv) => { const w = mv ? t * 14 : 0; swing4(legs, w, mv ? 0.8 : 0); body.position.y = 0.24 + (mv ? Math.abs(Math.sin(w)) * 0.03 : 0); tail.rotation.y = Math.sin(t * (mv ? 8 : 2.5)) * 0.4; tail.rotation.x = mv ? 0.3 : 0;
+      head.rotation.y = mv ? 0 : Math.sin(t * 0.8) * 0.5; head.rotation.x = mv ? 0 : (Math.sin(t * 0.8 + 1) > 0.7 ? -0.3 : 0); };
+  },
+  // ---- Parrot: red body, blue-yellow wings and tail, a curved beak; it hops with its wings half open
+  pet_parrot(g) {
+    const red = '#d83a2a', blue = '#2a6ad8', yellow = '#f0c030', leg = '#a89a80';
+    const legs = []; for (const s of [-1, 1]) { const l = pivot(g, s * 0.05, 0.2, 0); P(l, 'cyl', leg, 0, -0.1, 0, 0.015, 0.2, 0.015); P(l, 'box', leg, 0, -0.2, 0.03, 0.04, 0.012, 0.08); legs.push(l); }
+    const body = pivot(g, 0, 0.3, 0); P(body, 'sph', red, 0, 0, 0, 0.12, 0.17, 0.12, -0.3, 0, 0); P(body, 'sph', '#f0a090', 0, -0.02, 0.07, 0.08, 0.12, 0.05, -0.3, 0, 0);
+    const wings = []; for (const s of [-1, 1]) { const w = pivot(body, s * 0.11, 0.04, -0.01); P(w, 'sph', blue, 0, -0.07, -0.02, 0.03, 0.14, 0.09); P(w, 'sph', yellow, 0, -0.14, -0.03, 0.025, 0.05, 0.07); wings.push(w); }
+    P(body, 'cone', blue, 0, -0.14, -0.16, 0.05, 0.28, 0.03, Math.PI / 2 + 0.6, 0, 0); P(body, 'cone', yellow, 0, -0.18, -0.2, 0.03, 0.22, 0.02, Math.PI / 2 + 0.7, 0, 0);   // the long tail
+    const head = pivot(body, 0, 0.18, 0.04); P(head, 'sph', red, 0, 0, 0, 0.09, 0.09, 0.09); P(head, 'sph', '#f4f0e8', 0.06, 0.01, 0.045, 0.035, 0.035, 0.015); P(head, 'sph', '#f4f0e8', -0.06, 0.01, 0.045, 0.035, 0.035, 0.015);
+    for (const s of [-1, 1]) P(head, 'sph', '#111111', s * 0.065, 0.012, 0.055, 0.015);
+    P(head, 'sph', '#e8e0d0', 0, -0.015, 0.1, 0.05, 0.06, 0.06); P(head, 'cone', '#2a2a2e', 0, -0.05, 0.12, 0.03, 0.07, 0.03, Math.PI * 0.8, 0, 0);   // the hooked beak
+    g.userData.update = (t, mv) => { const w = mv ? t * 12 : 0; legs[0].rotation.x = mv ? Math.sin(w) * 0.6 : 0; legs[1].rotation.x = mv ? -Math.sin(w) * 0.6 : 0; body.position.y = 0.3 + (mv ? Math.abs(Math.sin(w)) * 0.05 : 0);
+      wings.forEach((x, i) => { x.rotation.z = (i ? -1 : 1) * (mv ? 0.4 + Math.sin(w * 2) * 0.35 : Math.max(0, Math.sin(t * 0.6)) * 0.3); }); head.rotation.y = mv ? 0 : Math.sin(t * 0.9) * 0.6; head.rotation.z = mv ? 0 : Math.sin(t * 1.7) * 0.12; };
+  },
+  // ---- Plank golem: a little man of nailed planks in a yellow hard hat, a hammer in one hand
+  pet_plank_golem(g) {
+    const wood = '#b08a5a', wood2 = '#8a6a3a', hat = '#f0c030';
+    const body = pivot(g, 0, 0.4, 0); P(body, 'box', wood, 0, 0, 0, 0.24, 0.26, 0.17); P(body, 'box', wood2, 0, 0.03, 0.088, 0.2, 0.05, 0.012); P(body, 'box', wood2, 0, -0.07, 0.088, 0.2, 0.05, 0.012);
+    for (const [x, y] of [[-0.08, 0.03], [0.08, 0.03], [-0.08, -0.07], [0.08, -0.07]]) P(body, 'sph', '#5a5a60', x, y, 0.1, 0.012);                                  // nails
+    const head = pivot(body, 0, 0.21, 0); P(head, 'box', wood, 0, 0, 0, 0.17, 0.15, 0.15); P(head, 'box', '#ffd070', 0.04, 0.0, 0.078, 0.032, 0.032, 0.01, 0, 0, 0, { glow: true }); P(head, 'box', '#ffd070', -0.04, 0.0, 0.078, 0.032, 0.032, 0.01, 0, 0, 0, { glow: true });
+    P(head, 'sph', hat, 0, 0.09, 0, 0.1, 0.06, 0.1); P(head, 'box', hat, 0, 0.07, 0.07, 0.18, 0.02, 0.07);
+    const arms = []; for (const s of [-1, 1]) { const a = pivot(body, s * 0.15, 0.08, 0); P(a, 'box', wood2, 0, -0.08, 0, 0.05, 0.18, 0.05); arms.push(a); }
+    P(arms[1], 'cyl', '#6a4a2a', 0, -0.17, 0.04, 0.012, 0.16, 0.012, Math.PI / 2, 0, 0); P(arms[1], 'box', '#7a7a82', 0, -0.17, 0.12, 0.05, 0.05, 0.08);                           // the hammer
+    const legs = []; for (const s of [-1, 1]) { const l = pivot(body, s * 0.06, -0.14, 0); P(l, 'box', wood2, 0, -0.08, 0, 0.07, 0.16, 0.07); legs.push(l); }
+    g.userData.update = (t, mv) => { const w = mv ? t * 9 : 0; legs[0].rotation.x = mv ? Math.sin(w) * 0.6 : 0; legs[1].rotation.x = mv ? -Math.sin(w) * 0.6 : 0; arms[0].rotation.x = mv ? -Math.sin(w) * 0.5 : 0;
+      arms[1].rotation.x = mv ? Math.sin(w) * 0.5 : -0.4 + Math.sin(t * 5) * (Math.sin(t * 0.6) > 0.5 ? 0.6 : 0.03); body.position.y = 0.4 + (mv ? Math.abs(Math.sin(w)) * 0.03 : 0); head.rotation.y = mv ? 0 : Math.sin(t * 0.6) * 0.3; };
+  },
 };
 
 /** The 3D model for a pet, or null for an unknown id (the caller falls back to a plain model). */

@@ -143,10 +143,10 @@ export function openAdventureLog(tab = 'items') {
       const tile = (id, have, extra = '') => `<div class="slot ${have ? 'filled' : 'clog-miss'}" title="${escapeHtml(ITEMS[id].name)}${have ? '' : ' — not found yet'}${extra}">${slotHtml(id, 1)}</div>`;
       const pets = Object.keys(ITEMS).filter((id) => ITEMS[id].type === 'pet');
       const SK = (k) => k[0].toUpperCase() + k.slice(1);
-      const petSkill = (id) => ({ pet_beaver: 'woodcutting', pet_rock_golem: 'mining', pet_heron: 'fishing', pet_chef_rat: 'cooking', pet_rocky: 'thieving', pet_rift: 'runecrafting', pet_owl: 'fletching' })[id] || '';
+      const petSkill = (id) => ({ pet_beaver: 'woodcutting', pet_rock_golem: 'mining', pet_heron: 'fishing', pet_chef_rat: 'cooking', pet_rocky: 'thieving', pet_rift: 'runecrafting', pet_owl: 'fletching', pet_tangleroot: 'farming', pet_herbi: 'herblore', pet_fennec: 'hunter', pet_parrot: 'sailing', pet_plank_golem: 'construction' })[id] || '';
       const petsGot = pets.filter((id) => (a.pets || {})[id]);
       main = `<div class="clog-h">Skill pets <span class="muted small">${petsGot.length}/${pets.length}</span></div>
-        <div class="muted small" style="margin:2px 0 4px">Every successful action in a skill has about a 1 in 3,500 chance of giving its pet. Put a pet in the 🐾 slot of your equipment and it follows you.</div>
+        <div class="muted small" style="margin:2px 0 4px">Every skill has a pet: about a 1 in 3,500 chance per action, or roughly 1 in 400,000 XP. Put a pet in the 🐾 slot of your equipment and it follows you.</div>
         <div class="clog-grid">${pets.map((id) => tile(id, (a.pets || {})[id], petSkill(id) ? ' (' + SK(petSkill(id)) + ')' : '')).join('')}</div>`;
       const sets = {};
       for (const [id, d] of Object.entries(ITEMS)) if (d.xpBoost) (sets[d.xpBoost.skill] = sets[d.xpBoost.skill] || []).push(id);
