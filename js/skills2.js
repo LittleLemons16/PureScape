@@ -54,7 +54,7 @@ export function initSkills2() {
     defItem(id, { name, value: 0, untradeable: true, type: 'armour', slot, bonus: { def: 2, pray: 2 }, icon: { shape, color: '#2f8a4f' }, color3d: '#2f8a4f', examine: 'Light as a feather. Wear the full Graceful set for +10% Agility XP.' });
   defItem('rune_essence', { name: 'Rune essence', value: 4, type: 'misc', icon: { shape: 'rune', color: '#d8d0f0', glyph: 'E' }, examine: 'Takes it to an altar to be turned into runes.' });
   const UNSTRUNG = { shortbow: ['Shortbow (u)', 1, '#a8783e'], oak_shortbow: ['Oak shortbow (u)', 20, '#b88a4e'], willow_shortbow: ['Willow shortbow (u)', 35, '#9a9a5a'], maple_shortbow: ['Maple shortbow (u)', 50, '#c0702a'], yew_longbow: ['Yew longbow (u)', 65, '#6b3a1a'] };
-  for (const [id, [name, , color]] of Object.entries(UNSTRUNG)) defItem(id + '_u', { name, value: Math.max(1, Math.round((ITEMS[id]?.value || 50) * 0.7)), type: 'misc', icon: { shape: id.includes('long') ? 'longbow' : 'bow', color, variant: 'unstrung' }, examine: 'It needs a bow string.' });
+  for (const [id, [name, , color]] of Object.entries(UNSTRUNG)) defItem(id + '_u', { name, value: Math.max(1, Math.round((ITEMS[id]?.value || 50) * 0.5)), type: 'misc', icon: { shape: id.includes('long') ? 'longbow' : 'bow', color, variant: 'unstrung' }, examine: 'It needs a bow string.' });
   BELT.add('knife'); BELT.add('needle');
   // mining rune essence
   ROCK_DEFS.essence = { name: 'Rune essence', level: 1, xp: 5, ore: 'rune_essence', base: 0.7, respawn: 3, color: '#d8d0f0', glow: true, mapColor: '#d8d0f0' };

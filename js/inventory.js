@@ -70,7 +70,8 @@ METALS.forEach((m, t) => {
     icon: { shape: 'shield', color: m.color }, examine: `A large ${m.name.toLowerCase()} shield.`,
   });
   def(`${m.id}_arrow`, {
-    name: `${m.name} arrow`, value: Math.max(1, Math.round(1 * v)), stack: true, type: 'ammo', slot: 'ammo', bonus: { rngStr: ARROW_STR[t] }, metal: m.id,
+    name: `${m.name} arrow`, value: Math.min(160, Math.max(1, Math.round(1 * v))),   // (rune was 800 each, ten times adamant: one drop of arrows sold for thousands)
+    stack: true, type: 'ammo', slot: 'ammo', bonus: { rngStr: ARROW_STR[t] }, metal: m.id,
     icon: { shape: 'arrow', color: m.color }, examine: `Arrows with ${m.name.toLowerCase()} heads.`,
   });
   if (m.id !== 'rune') {
@@ -80,7 +81,7 @@ METALS.forEach((m, t) => {
 
 def('smouldering_stone', { name: 'Smouldering stone', value: 120000, type: 'misc', icon: { shape: 'rune', color: '#ff7a1a', glyph: 'S' }, examine: 'A hot stone that glows from within. Combine it with a dragon axe (85 Firemaking) or a dragon pickaxe (85 Smithing).' });
 def('crystal_tool_seed', { name: 'Crystal tool seed', value: 200000, type: 'misc', icon: { shape: 'rune', color: '#9fe8ff', glyph: 'C' }, examine: 'An elven crystal seed. At the singing bowl it can grow into a crystal axe or pickaxe, with a dragon tool and 120 crystal shards.' });
-def('crystal_shard', { name: 'Crystal shard', stack: true, value: 400, type: 'misc', icon: { shape: 'rune', color: '#c8f4ff', glyph: 's' }, examine: 'A shard of elven crystal. Crystal golems shed them.' });
+def('crystal_shard', { name: 'Crystal shard', stack: true, value: 150, type: 'misc', icon: { shape: 'rune', color: '#c8f4ff', glyph: 's' }, examine: 'A shard of elven crystal. Crystal golems shed them.' });
 def('felling_axe_handle', { name: 'Felling axe handle', value: 40, type: 'misc', icon: { shape: 'bait', color: '#8a5a30' }, examine: 'A long handle for a felling axe. Attach it to an axe (you need a hammer).' });
 def('forester_ration', { name: "Forester's ration", stack: true, value: 30, type: 'misc', icon: { shape: 'bread', color: '#c8a050' }, examine: 'A hearty ration. A felling axe eats one every 25 logs and gives 10% more Woodcutting experience while you have one.' });
 // ---- the great tools: dragon, infernal and crystal axes and pickaxes (rare drops from the world's bosses) ----

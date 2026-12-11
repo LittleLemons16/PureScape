@@ -41,7 +41,7 @@ METALS.forEach((m, t) => {
     SMITH_RECIPES.push({ id, metal: m.id, bar: `${m.id}_bar`, bars, level: SMITH_LV[t] + Math.round(off / 3), xp: SMITH_XP[t] * bars, qty: 1 });
   }
   // crossbow bolts for every metal
-  defItem(`${m.id}_bolt`, { name: `${m.name} bolts`, value: Math.max(1, Math.round(v)), stack: true, type: 'ammo', slot: 'ammo', bonus: { rngStr: [7, 10, 16, 22, 31, 49][t] }, metal: m.id, icon: { shape: 'arrow', color: m.color }, examine: `Crossbow bolts tipped with ${m.name.toLowerCase()}.` });
+  defItem(`${m.id}_bolt`, { name: `${m.name} bolts`, value: Math.min(160, Math.max(1, Math.round(v))), stack: true, type: 'ammo', slot: 'ammo', bonus: { rngStr: [7, 10, 16, 22, 31, 49][t] }, metal: m.id, icon: { shape: 'arrow', color: m.color }, examine: `Crossbow bolts tipped with ${m.name.toLowerCase()}.` });
 });
 
 // ---------------------------------------------------------------------------

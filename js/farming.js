@@ -31,7 +31,7 @@ const C = [
   ['marrentill', 'herb', 'Marrentill', 14, 4, 2.0, 13.5, 15, 15, 35, 0, '#5ab07a', '#5ab07a'],
   ['tarromin', 'herb', 'Tarromin', 19, 4, 2.0, 16, 18, 25, 60, 0, '#8ab04a', '#8ab04a'],
   ['harralander', 'herb', 'Harralander', 26, 4, 2.0, 21.5, 24, 60, 140, 0, '#a0a03a', '#a0a03a'],
-  ['ranarr', 'herb', 'Ranarr weed', 32, 4, 2.0, 27, 30.5, 400, 900, 0, '#4a9a5a', '#4a9a5a'],
+  ['ranarr', 'herb', 'Ranarr weed', 32, 4, 2.0, 27, 30.5, 120, 260, 0, '#4a9a5a', '#4a9a5a'],
   ['irit', 'herb', 'Irit leaf', 44, 4, 2.0, 43, 48.5, 150, 350, 0, '#c0c04a', '#c0c04a'],
   ['kwuarm', 'herb', 'Kwuarm', 56, 4, 2.0, 54.5, 69, 250, 550, 0, '#7a8a3a', '#7a8a3a'],
   ['snapdragon', 'herb', 'Snapdragon', 62, 4, 2.0, 87.5, 98.5, 700, 1500, 0, '#e06a4a', '#4a8a3a'],
