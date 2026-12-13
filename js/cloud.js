@@ -6,6 +6,7 @@
 // ============================================================================
 import { Bus, G } from './config.js';
 import { FIREBASE_CONFIG } from './firebase-config.js';
+import { SKILLS, levelForXp, combatLevelFrom } from './skills.js';
 import { readLocalSave, writeLocalSave, listCharacters, removeLocalSave, readTombs, writeTombs, isStale , deviceFriendsSnapshot, mergeCloudFriends } from './save.js';
 
 const OLD_STASH_ID = '__stash';      // the removed Shared Stash: any copy left in the cloud is deleted
@@ -168,6 +169,46 @@ async function pushNow(data) {
     name: data.username, savedAt: data.savedAt || Date.now(), json: JSON.stringify(data),
   });
   mine.set(String(data.username).toLowerCase(), data.savedAt || 0);
+  pushHiscore(data).catch(() => {});
+}
+
+// ---------------------------------------------------------------------------
+// Hiscores (hiscores/{uid}_{name}): one public row per character, readable by anyone, written only by its owner.
+// Needs the "hiscores" Firestore rule (README). Edited saves never go on the board.
+// ---------------------------------------------------------------------------
+const hsDocId = (name) => `${user.uid}_${docId(name)}`;
+const lastHs = new Map();
+export function hiscoreRow(data) {
+  const x = {}; let xp = 0, total = 0; const lv = {};
+  for (const s of SKILLS) { const v = Math.floor(Number((data.skills || {})[s.id]) || 0); x[s.id] = v; xp += v; lv[s.id] = levelForXp(v); total += lv[s.id]; }
+  return { name: String(data.username).slice(0, 16), mode: data.mode || 'normal', total, xp, cb: combatLevelFrom(lv), x, ts: Date.now() };
+}
+async function pushHiscore(data) {
+  if (!user || !fb || !data || !data.username || data.edited) return;
+  const key = String(data.username).toLowerCase();
+  if (Date.now() - (lastHs.get(key) || 0) < 120000) return;     // at most every 2 minutes per character
+  lastHs.set(key, Date.now());
+  await fb.F.setDoc(fb.F.doc(fb.db, 'hiscores', hsDocId(data.username)), hiscoreRow(data));
+}
+/** Top 50 for "overall" or a skill id, plus the rank of `mine` (a hiscoreRow) if given. */
+export async function cloudHiscores(skill, mine) {
+  try {
+    const f = await load(), F = f.F, col = F.collection(f.db, 'hiscores');
+    const field = skill === 'overall' ? 'xp' : `x.${skill}`;
+    const snap = await F.getDocs(F.query(col, F.orderBy(field, 'desc'), F.limit(50)));
+    const rows = []; snap.forEach((d) => rows.push(d.data()));
+    let rank = 0;
+    if (mine && F.getCountFromServer) {
+      const v = skill === 'overall' ? mine.xp : mine.x[skill];
+      try { rank = (await F.getCountFromServer(F.query(col, F.where(field, '>', v)))).data().count + 1; } catch (e) { rank = 0; }
+    }
+    return { ok: true, rows, rank };
+  } catch (e) {
+    const c = String(e && (e.code || e.message) || '');
+    if (c.includes('permission-denied')) return { ok: false, error: 'the World board is not switched on yet (the game owner needs to add the "hiscores" Firestore rule).' };
+    if (/fetch|network|unavailable/i.test(c)) return { ok: false, error: 'no connection to the hiscores server. Check your internet and try again.' };
+    return { ok: false, error: niceError(e) };
+  }
 }
 
 // Mirror every local save to the cloud (at most once every 20 s per character; the last change always goes up).
@@ -188,6 +229,7 @@ document.addEventListener('visibilitychange', () => {
 Bus.on('charDeleted', (name) => {
   if (!user || !fb) return;
   fb.F.deleteDoc(fb.F.doc(fb.db, 'users', user.uid, 'chars', docId(name))).catch(() => {});
+  fb.F.deleteDoc(fb.F.doc(fb.db, 'hiscores', hsDocId(name))).catch(() => {});
   (async () => {     // tell the other devices too
     const ref = fb.F.doc(fb.db, 'users', user.uid, 'chars', DEL_ID);
     const snap = await fb.F.getDoc(ref); let all = {};

@@ -228,6 +228,7 @@ export function renderSkillsTab() {
   }
   html += '</div>';
   html += `<div class="skills-total"><span>Total level: <b>${totalLevel()}</b></span><span>Combat: <b>${combatLevel()}</b></span></div>`;
+  html += '<button class="btn hs-open" style="width:100%;margin:2px 0 6px">🏆 Hiscores</button>';
   if (selectedSkill) {
     const s = SKILL_BY_ID[selectedSkill];
     const sk = G.skills[selectedSkill];
@@ -243,6 +244,7 @@ export function renderSkillsTab() {
     html += '<div class="skill-detail muted">Hover or tap a skill to see XP details.</div>';
   }
   panel.innerHTML = html;
+  panel.querySelector('.hs-open')?.addEventListener('click', () => { Audio.click(); import('./hiscores.js').then((m) => m.openHiscores()); });
   panel.querySelectorAll('.skill-cell').forEach((b) => {
     const id = b.dataset.skill;
     b.addEventListener('click', () => { selectedSkill = id; renderSkillsTab(); Audio.click(); openSkillGuide(id); });

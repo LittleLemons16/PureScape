@@ -1419,3 +1419,16 @@ body.mobile #pl-box { font-size: 10px; min-width: 96px; top: calc(80px + var(--s
 body.txt-l #chat-log, body.txt-l .modal-body, body.txt-l #dialogue, body.txt-l:not(.mobile) #quest-tracker { zoom: 1.18; }
 body.txt-xl #chat-log, body.txt-xl .modal-body, body.txt-xl #dialogue, body.txt-xl:not(.mobile) #quest-tracker { zoom: 1.36; }
 body.cb-mode .farm-bar i { background: linear-gradient(90deg, #2a6acc, #7ab8ff); }
+/* Hiscores */
+.hs-modal { width: min(440px, 94vw); }
+.hs-tabs { display: flex; gap: 4px; margin-bottom: 6px; }
+.hs-tabs .btn { flex: 1; font-size: 12px; padding: 5px 4px; }
+.hs-tabs .btn.sel { outline: 2px solid var(--yellow); }
+.hs-skill { width: 100%; margin-bottom: 6px; padding: 4px; background: #2a241b; color: #eee; border: 1px solid #5a4a32; border-radius: 4px; }
+.hs-list { max-height: 55vh; overflow-y: auto; }
+.hs-note { font-size: 12px; color: var(--muted); margin: 2px 2px 6px; }
+.hs-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.hs-table th { text-align: left; color: var(--yellow); border-bottom: 1px solid #5a4a32; padding: 3px; }
+.hs-table td { padding: 3px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+.hs-table td:nth-child(3), .hs-table td:nth-child(4), .hs-table th:nth-child(3), .hs-table th:nth-child(4) { text-align: right; }
+.hs-table tr.hs-me td { color: #7dff7d; }

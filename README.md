@@ -68,10 +68,13 @@ Off by default. To switch it on (free Firebase plan):
      match /databases/{db}/documents {
        match /users/{uid}/chars/{c} { allow read, write: if request.auth != null && request.auth.uid == uid; }
        match /groups/{g} { allow read, write: if request.auth != null; }
+       match /hiscores/{h} { allow read: if true; allow write: if request.auth != null && h.matches(request.auth.uid + '_.*'); }
      }
    }
    ```
 4. Project settings → Your apps → add a **Web app** and copy its config into `js/firebase-config.js` (`FIREBASE_CONFIG`).
+
+The `hiscores` rule powers the World tab of the Hiscores (🏆 in the Skills tab): anyone can read it, but each player can only write their own characters' rows.
 
 The `groups` rule lets signed-in Group Ironmen keep their group storage online, so members never need to be playing at the same time (without it, group storage still syncs whenever members meet in a world).
 
