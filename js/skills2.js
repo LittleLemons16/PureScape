@@ -212,17 +212,25 @@ export const OBSTACLES = [
   ['Tree branch', 1, 5, 'Climb', 3.0, 2.4, 'climb', 0.1], ['Balancing rope', 1, 11.3, 'Walk-on', 2.5, 2.6, 'balance', 0.18],
   ['Low wall', 1, 8, 'Vault', 1.5, 1.3, 'vault', 0], ['Obstacle pipe', 1, 8.5, 'Squeeze-through', 0, 2.0, 'crawl', 0],
 ];
-const LAP_XP = 39;
-let lap = { next: 0, at: 0, start: 0 };
+// The Thornbury Ridge course: Agility 30, bigger obstacles, more experience and more Marks of grace
+export const OBSTACLES2 = [
+  ['Stepping stones', 30, 14, 'Jump-across', 0.7, 2.4, 'vault', 0.1], ['Climbing wall', 30, 16, 'Climb-up', 3.2, 2.4, 'climb', 0],
+  ['Rope swing', 30, 22, 'Swing-on', 2.4, 2.0, 'balance', 0.12], ['Narrow ledge', 30, 18, 'Shimmy-along', 2.8, 3.0, 'balance', 0.15],
+  ['Zip line', 30, 20, 'Ride', 2.6, 1.8, 'climb', 0], ['Hurdles', 30, 15, 'Leap-over', 1.1, 1.4, 'vault', 0],
+];
+const COURSES = [{ obs: OBSTACLES, lapXp: 39, mark: 0.6 }, { obs: OBSTACLES2, lapXp: 120, mark: 0.85 }];
+let lap = { next: 0, at: 0, start: 0, course: 0 };
 const agi = () => { G.ach = G.ach || {}; return (G.ach.agility = G.ach.agility || { laps: 0, best: 0, marks: 0 }); };
 const GRACEFUL = ['graceful_hood', 'graceful_top', 'graceful_legs', 'graceful_boots'];
 const wearingGraceful = () => GRACEFUL.every((id) => Object.values(G.equipment).some((e) => e && e.id === id));
 const fmtT = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 export function agilityStats() { const a = agi(); return { ...a, next: lap.next, lapTime: lap.next ? G.time - lap.start : 0 }; }
-export function agilityObstacle(i, ent) {
+export function agilityObstacle(i, ent, course = 0) {
   const p = G.player;
   if (!p || p.dead || p.agility) return;
-  const [name, lvl, xp, verb, h, dur, anim, slip] = OBSTACLES[i];
+  const C = COURSES[course] || COURSES[0], OBS = C.obs, LAP_XP = C.lapXp;
+  if (lap.course !== course) lap = { next: 0, at: 0, start: 0, course };   // switching courses starts a fresh lap
+  const [name, lvl, xp, verb, h, dur, anim, slip] = OBS[i];
   if (getLevel('agility') < lvl) { Audio.error(); log(`You need an Agility level of ${lvl} to use the ${name.toLowerCase()}.`, { color: '#ff6060' }); return; }
   p.stopMoving(); p.action = null; p.pending = null;
   const dir = Math.sign(ent.pos.x - p.pos.x) || 1;
@@ -248,17 +256,17 @@ export function agilityObstacle(i, ent) {
     const forward = dir > 0;
     if (forward && i === lap.next && G.time - lap.at < 240 + lap.next * 30) {
       lap.next++; lap.at = G.time;
-      if (lap.next >= OBSTACLES.length) {
+      if (lap.next >= OBS.length) {
         lap.next = 0; const a = agi(), took = G.time - lap.start; a.laps++;
         const best = !a.best || took < a.best; if (best) a.best = took;
         addXp('agility', LAP_XP * bonus);
         log(`Lap ${a.laps} complete in ${fmtT(took)}${best ? ' — a new best time!' : ` (best ${fmtT(a.best)})`}`, { color: '#9fe0ff' });
         popText('Lap complete! +' + Math.round(LAP_XP * bonus) + ' xp');
         // a Mark of grace on most laps: trade them with Coach Fen for the light Graceful outfit
-        if (Math.random() < 0.6) { if (canAdd('mark_of_grace')) { addItem('mark_of_grace', 1, { quiet: true }); a.marks++; log('You find a Mark of grace on the course!', { color: '#ffd24a' }); } }
+        if (Math.random() < C.mark) { if (canAdd('mark_of_grace')) { addItem('mark_of_grace', 1, { quiet: true }); a.marks++; log('You find a Mark of grace on the course!', { color: '#ffd24a' }); } }
         Bus.emit('agilityLap', a.laps);
-      } else log(`Obstacle ${lap.next} of ${OBSTACLES.length} done (${fmtT(G.time - lap.start)}). Next: the ${OBSTACLES[lap.next][0].toLowerCase()}.`, { color: '#9fe0ff' });
-    } else if (forward && i === 0) { lap.next = 1; lap.at = G.time; lap.start = G.time - dur; log(`Lap started. Next: the ${OBSTACLES[1][0].toLowerCase()}.`, { color: '#9fe0ff' }); }
+      } else log(`Obstacle ${lap.next} of ${OBS.length} done (${fmtT(G.time - lap.start)}). Next: the ${OBS[lap.next][0].toLowerCase()}.`, { color: '#9fe0ff' });
+    } else if (forward && i === 0) { lap.next = 1; lap.at = G.time; lap.start = G.time - dur; log(`Lap started. Next: the ${OBS[1][0].toLowerCase()}.`, { color: '#9fe0ff' }); }
     else if (!forward || i !== lap.next) lap.next = 0;
     G.player.runEnergy = Math.min(100, (G.player.runEnergy || 0) + 8);
   } };

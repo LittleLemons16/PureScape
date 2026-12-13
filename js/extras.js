@@ -9,7 +9,7 @@ import { G, Bus, log, escapeHtml } from './config.js';
 import { Audio } from './audio.js';
 import { biomeAt, townLookAt, waterLevelAt, SEGS, WB, ENEMY_SPAWNS, MAP_LABELS, heightAt, isWalkable, regionAt, roadDist, unregisterEntity, addRoadSegment, nearestRoadPoint, recolorChunks, rerouteRoadsAround, removeRoadsThroughWalls, carveRoads, CITY_SITES, inCity } from './world.js';
 import { openShop, openBank, registerNpcLines, hasItem, addItem, openModal, closeModal } from './inventory.js';
-import { ALTARS, OBSTACLES, craftRunes, agilityObstacle, openGraceShop, bindTiara, openSpinning } from './skills2.js';
+import { ALTARS, OBSTACLES, OBSTACLES2, craftRunes, agilityObstacle, openGraceShop, bindTiara, openSpinning } from './skills2.js';
 import { enterMine } from './essmine.js';
 import { addFarmSite, gardenerActions } from './farming.js';
 import { buildPorts } from './sailing.js';
@@ -503,6 +503,43 @@ function buildSkillSites() {
       WB.addNPC('coach_fen', 'Coach Fen', fx, fz, { tunic: '#2f8a4f', legs: '#2f5a3a', hair: '#c8a050' }, { wander: 1.2, extra: [{ label: 'Trade', fn: () => openGraceShop() }] }); }
     void y0;
   }
+}
+
+/**
+ * The Thornbury Ridge Agility course (Agility 30+): six bigger obstacles in a fenced yard south of Thornbury, crossed west to east
+ * like the Lumhaven course. Stepping stones over a pit, a climbing wall, a rope swing, a ledge round a rock, a zip line, hurdles.
+ */
+function buildRidgeCourse() {
+  const near = (x, z) => Math.hypot(x - 330, z + 10) < 120 && !inCity(x, z, 12) && Math.hypot(x, z) > 220;
+  const [site] = findSite(1, { spacing: 60, rad: 28, flatTol: 3.5, roadMin: 8, roadMax: 90, minOrigin: 200, near, level: 34 });
+  if (!site) return;
+  const { cx, cz } = site, B = WB.B, H = (x, z) => heightAt(x, z), n = OBSTACLES2.length;
+  clearArea(cx, cz, 30);
+  G.sites = G.sites || {}; G.sites.ag2 = { x: cx, z: cz };
+  MAP_LABELS.push({ name: 'Ridge Agility Course (30)', x: cx, z: cz - 6, t: 'svc', min: 0.8 });
+  PENS.push([cx, cz, n * 7 + 20, 26]);
+  const x0 = cx - n * 3.5, wood = '#7a5530', stone = '#8a867c', rope = '#c8b070', S = (w, h, d, c, x, y, z, ry = 0) => B.box(w, h, d, c, x, y, z, ry, 'solid', 0);
+  OBSTACLES2.forEach((ob, i) => {
+    const x = x0 + i * 7 + 3.5, z = cz, y = H(x, z);
+    if (i === 0) { S(5.4, 0.3, 4.8, '#3a2e24', x, y - 0.05, z); for (let k = 0; k < 4; k++) B.cyl(0.55, 0.65, 0.5, 8, '#9a968c', x - 2.1 + k * 1.4, y + 0.2, z + (k % 2 ? 0.5 : -0.5), 'solid', 0); }   // stones across a muddy pit
+    else if (i === 1) { S(1.0, 3.2, 4.6, stone, x, y + 1.6, z); S(1.2, 0.25, 4.8, wood, x, y + 3.25, z); for (let k = 0; k < 8; k++) S(0.12, 0.12, 0.2, '#5a564c', x - 0.55, y + 0.5 + (k % 4) * 0.7, z - 1.6 + Math.floor(k / 4) * 3.2 + (k % 2) * 0.4); }   // a wall with hand-holds
+    else if (i === 2) { for (const e of [-2.4, 2.4]) S(0.3, 4.8, 0.3, wood, x, y + 2.4, z + e); S(0.3, 0.3, 5.1, wood, x, y + 4.8, z); S(0.06, 3.0, 0.06, rope, x, y + 3.3, z); S(4.6, 0.12, 4.2, '#4a3a2a', x, y + 0.04, z); }   // a rope swing over a mud pit
+    else if (i === 3) { B.blob(1.7, '#7a766c', x, y + 1.4, z, 0.7, 1.3, 1.5); S(1.8, 0.14, 0.45, wood, x, y + 2.6, z + 2.3); S(1.8, 0.14, 0.45, wood, x, y + 2.6, z - 2.3); }   // a rock outcrop with ledges round it
+    else if (i === 4) { S(0.4, 3.4, 0.4, wood, x - 2.6, y + 1.7, z - 2.2); S(0.4, 2.2, 0.4, wood, x + 2.6, y + 1.1, z - 2.2); B.boxR(5.4, 0.05, 0.05, '#4a4a50', x, y + 2.8, z - 2.2, 0, 0, -0.22, 'solid', 0); S(1.0, 0.1, 4.4, wood, x, y + 0.6, z); S(0.15, 0.6, 0.15, wood, x, y + 0.3, z - 2); S(0.15, 0.6, 0.15, wood, x, y + 0.3, z + 2); }   // a zip line over a low barrier
+    else { for (const dx of [-1.6, 0, 1.6]) { S(0.12, 0.9, 0.12, wood, x + dx, y + 0.45, z - 2.2); S(0.12, 0.9, 0.12, wood, x + dx, y + 0.45, z + 2.2); S(0.1, 0.12, 4.4, '#e8e0c8', x + dx, y + 0.85, z); } }   // hurdles
+    WB.blockRect(x - 0.6, z - 2.4, x + 0.6, z + 2.4);
+    WB.registerEntity({ kind: 'object', name: ob[0], pos: new THREE.Vector3(x, y, z), radius: 0.8, hitR: 2.2, height: 2.4, range: 2.6,
+      options: () => [{ label: ob[3], target: ob[0], color: '#00ffff', fn: () => agilityObstacle(i, { pos: { x, z } }, 1) }, { label: 'Examine', target: ob[0], color: '#00ffff', instant: true, fn: () => log(`${ob[0]}. (Agility level ${ob[1]}: the Ridge course)`) }] });
+  });
+  // a rope fence down both sides and a start sign
+  const W2 = n * 7 + 8, hw = W2 / 2;
+  for (const fz of [cz - 7, cz + 7]) for (let i = 0; i <= 12; i++) {
+    const fx = cx - hw + (W2 * i) / 12, py = H(fx, fz); if (roadDist(fx, fz) < 3.2) continue;
+    S(0.22, 1.3, 0.22, '#6a4a2a', fx, py + 0.6, fz);
+    if (i < 12 && roadDist(fx + W2 / 12, fz) >= 3.2) S(W2 / 12, 0.07, 0.07, rope, fx + W2 / 24, (py + H(fx + W2 / 12, fz)) / 2 + 1.05, fz);
+  }
+  const sx = cx - hw - 1.5, sy = H(sx, cz); S(0.25, 2.2, 0.25, '#6a4a2a', sx, sy + 1.1, cz); S(0.18, 1.0, 3.2, '#8a6a3a', sx, sy + 2.3, cz); S(0.2, 0.5, 2.4, '#c8402a', sx + 0.02, sy + 2.3, cz);
+  WB.blockCircle(sx, cz, 0.4);
 }
 
 /** Clears trees (hand-placed or scattered) that stand on a road or path. */
@@ -1483,6 +1520,7 @@ export function buildExtras() {
     buildRaidEntrance(at, { registerNpcLines, joinRoad, heightAt });
     MAP_LABELS.push({ name: '🌊 Sunken Vault (raid)', x: at[0], z: at[1] - 6, t: 'lm', min: 0.6 });
   });
+  WB.withRng(5170, () => buildRidgeCourse());   // the second Agility course, near Thornbury (own random stream: the world stays put)
   WB.withRng(5155, () => {      // Banner Wars: the arena far out at sea and the Banner Marshal near the Siege Sergeant
     buildBannerArena();
     const at = landmarkSpot(66, -62, 10, 8, 70); if (!at) return;
